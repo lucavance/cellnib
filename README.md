@@ -12,6 +12,8 @@ fn diagram() -> String {
 
 ![CellNib 渲染的带文字方框和右向箭头](verification/fixtures/box-arrow.cellnib.svg)
 
+用浏览器打开本地演示，修改字符或切换示例就能预览、下载 SVG。先按下文构建 JavaScript，再离线打开页面。[交互演示](demo/index.html)
+
 从仓库根目录运行以下命令，可以检查库、测试两种后端，并生成样例 SVG。
 
 ```sh
@@ -21,7 +23,16 @@ moon test --target native
 moon run --target native verification -- "$(cat verification/fixtures/box-arrow.bob)"
 ```
 
-几何兼容范围以 ASCII 网格和 Svgbob 的默认尺寸为准。渲染使用 MoonBit 核心库，黑盒测试用 XML 解析器读取参考图。更多方向的箭头、圆角和浏览器 ES 模块列入后续开发。[Rust 参考图](verification/fixtures/box-arrow.svg) · [验证说明](verification/README.md) · [开发路线](docs/development.md)
+几何兼容范围以 ASCII 网格和 Svgbob 的默认尺寸为准。渲染使用 MoonBit 核心库，黑盒测试用 XML 解析器读取参考图。更多方向的箭头与圆角列入后续开发。[Rust 参考图](verification/fixtures/box-arrow.svg) · [验证说明](verification/README.md) · [开发路线](docs/development.md)
+
+### 重新构建浏览器演示
+
+修改渲染器或页面交互后，在仓库根目录用 Moon 和 Bun 重新生成浏览器脚本。ES 模块导出 `toSvg(input)`，离线演示把该模块与交互代码打包为普通脚本，能直接通过文件方式加载。
+
+```sh
+moon build browser --target js --release
+bun build browser/playground.mjs --target browser --format iife --outfile demo/playground.js
+```
 
 ## 来源与授权
 

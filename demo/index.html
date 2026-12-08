@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>CellNib · 字符图编辑器</title>
+  <style>
+    :root {
+      font-family: "Inter", "Noto Sans CJK SC", system-ui, sans-serif;
+      color: #1b3028;
+      background: #f6f6f0;
+      --stroke: #ccd3c6;
+      --mono: "IBM Plex Mono", "DejaVu Sans Mono", Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    .wrap { max-width: 1220px; width: calc(100% - clamp(32px, 9vw, 144px)); margin: 0 auto; }
+    header { border-bottom: 1px solid var(--stroke); }
+    .brand { height: 72px; display: flex; align-items: center; gap: 12px; font-weight: 700; letter-spacing: -.045em; font-size: 22px; }
+    .mark { width: 27px; height: 22px; border: 2px solid #285b45; border-radius: 3px; position: relative; margin-right: 5px; }
+    .mark::after { content: ""; position: absolute; right: -8px; top: 8px; width: 15px; height: 2px; background: #285b45; }
+    .mark::before { content: ""; position: absolute; right: -8px; top: 5px; width: 6px; height: 6px; border: solid #285b45; border-width: 2px 2px 0 0; transform: rotate(45deg); }
+    main { padding: clamp(28px, 5vw, 68px) 0 36px; }
+    h1 { margin: 0; font-size: clamp(34px, 4.6vw, 62px); line-height: 1.15; font-weight: 650; letter-spacing: -.055em; }
+    p { color: #4e6257; margin: 12px 0 0; line-height: 1.65; }
+    .toolbar, .panel-head, .examples { display: flex; align-items: center; }
+    .toolbar { justify-content: space-between; gap: 12px; margin: 29px 0 15px; }
+    .examples { gap: 10px; font-size: 14px; }
+    select, button, .download { font: inherit; color: inherit; }
+    select { padding: 6px 8px; background: white; border: 1px solid var(--stroke); border-radius: 5px; }
+    .download { background: #275741; color: white; text-decoration: none; padding: 9px 16px; border-radius: 6px; font-weight: 600; font-size: 14px; }
+    .download:hover { background: #183e2c; }
+    .workbench { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 15px; }
+    .panel { min-width: 0; border: 1px solid var(--stroke); border-radius: 10px; overflow: hidden; background: #fff; }
+    .panel-head { justify-content: space-between; gap: 14px; height: 52px; padding: 0 20px; border-bottom: 1px solid var(--stroke); }
+    .panel-head h2, .panel-head label { font-size: 15px; margin: 0; font-weight: 650; }
+    .panel-head button { border: 0; background: transparent; padding: 5px 0 5px 8px; font-size: 13px; color: #475e50; cursor: pointer; }
+    .panel-head button:hover { text-decoration: underline; }
+    output { color: #546659; font: 12px var(--mono); }
+    textarea, .preview { height: clamp(280px, 36vh, 440px); }
+    textarea { display: block; width: 100%; padding: 27px 21px; background: #1c2c26; color: #e2f6d8; caret-color: #c4f68d; border: none; resize: none; font: 17px/1.45 var(--mono); tab-size: 4; }
+    textarea::selection { color: #fff; background: #42634f; }
+    .preview { display: grid; place-items: center; padding: 22px; overflow: hidden; background-color: #edf1e8; background-image: radial-gradient(#c7cfc2 1px, transparent 1px); background-size: 16px 16px; }
+    .preview img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; filter: drop-shadow(0 3px 6px #26392a1a); }
+    footer { margin-top: 18px; text-align: right; font-size: 12px; }
+    footer a { color: #506458; text-underline-offset: 3px; margin-left: 12px; }
+    :focus-visible { outline: 3px solid #8baf57; outline-offset: 2px; }
+    textarea:focus-visible { outline-offset: -3px; }
+    @media (max-width: 720px) {
+      .brand { height: 54px; }
+      .workbench { grid-template-columns: minmax(0, 1fr); }
+      textarea { height: 174px; font-size: 16px; }
+      .preview { height: 220px; }
+      .toolbar { margin-top: 22px; }
+    }
+  </style>
+  <script src="playground.js" defer></script>
+</head>
+<body>
+  <header><div class="wrap brand"><span class="mark" aria-hidden="true"></span>CellNib</div></header>
+  <main class="wrap">
+    <h1>字符图编辑器</h1>
+    <p>试着把 <code>Cell</code> 改成 <code>Moon</code>，看看图里的文字怎样变化。</p>
+    <div class="toolbar">
+      <div class="examples">
+        <label for="example">示例</label>
+        <select id="example">
+          <option value="box">方框与箭头</option>
+          <option value="pipeline">处理流程</option>
+          <option value="branch">分支连线</option>
+        </select>
+      </div>
+      <a class="download" id="download" download="cellnib.svg">下载 SVG</a>
+    </div>
+    <div class="workbench">
+      <section class="panel" aria-labelledby="source-label">
+        <div class="panel-head"><label id="source-label" for="source">字符输入</label><button type="button" id="reset">重置示例</button></div>
+        <textarea id="source" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      </section>
+      <section class="panel" aria-labelledby="preview-label">
+        <div class="panel-head"><h2 id="preview-label">SVG 预览</h2><output id="dimensions" for="source" aria-live="off"></output></div>
+        <div class="preview"><img id="image" alt="当前字符图的渲染结果"></div>
+      </section>
+    </div>
+    <noscript><p>启用 JavaScript 后即可编辑并预览字符图。</p></noscript>
+    <footer><a href="LICENSE">Apache-2.0 许可证</a><a href="NOTICE">组件声明</a></footer>
+  </main>
+</body>
+</html>
