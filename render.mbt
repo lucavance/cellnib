@@ -14,6 +14,20 @@
 /// }
 /// ```
 pub fn to_svg(input : String) -> String {
+  render(input).svg
+}
+
+///|
+/// The standalone SVG and the intrinsic size of its canvas in pixels.
+pub struct Diagram {
+  svg : String
+  width : Int32
+  height : Int32
+}
+
+///|
+/// Renders once and returns both the SVG and its dimensions for preview clients.
+pub fn render(input : String) -> Diagram {
   let grid = Grid::from_text(input)
   let out = StringBuilder()
   out.write_string(
@@ -55,7 +69,7 @@ pub fn to_svg(input : String) -> String {
     }
   }
   out.write_string("</g>\n</svg>")
-  out.to_string()
+  { svg: out.to_string(), width: grid.width, height: grid.height, }
 }
 
 ///|

@@ -12,7 +12,7 @@ fn diagram() -> String {
 
 ![CellNib 渲染的带文字方框和右向箭头](verification/fixtures/box-arrow.cellnib.svg)
 
-用浏览器打开本地演示，修改字符或切换示例就能预览、下载 SVG。先按下文构建 JavaScript，再离线打开页面。[交互演示](demo/index.html)
+浏览器演示提供方框与箭头、处理流程和分支连线三份可编辑的源稿。把默认示例里的 `Cell` 改成 `Moon`，预览会随输入更新，“下载 SVG”会保存当前图形。[演示源码](playground/app/main.mbt)
 
 从仓库根目录运行以下命令，可以检查库、测试两种后端，并生成样例 SVG。
 
@@ -25,14 +25,17 @@ moon run --target native verification -- "$(cat verification/fixtures/box-arrow.
 
 几何兼容范围以 ASCII 网格和 Svgbob 的默认尺寸为准。渲染使用 MoonBit 核心库，黑盒测试用 XML 解析器读取参考图。更多方向的箭头与圆角列入后续开发。[Rust 参考图](verification/fixtures/box-arrow.svg) · [验证说明](verification/README.md) · [开发路线](docs/development.md)
 
-### 重新构建浏览器演示
+### 打开或构建浏览器演示
 
-修改渲染器或页面交互后，在仓库根目录用 Moon 和 Bun 重新生成浏览器脚本。ES 模块导出 `toSvg(input)`，离线演示把该模块与交互代码打包为普通脚本，能直接通过文件方式加载。
+从源码构建时，在仓库根目录运行下列命令。首次构建需要获取 MoonBit 依赖。完成后用浏览器打开 `demo/index.html`。
 
 ```sh
-moon build browser --target js --release
-bun build browser/playground.mjs --target browser --format iife --outfile demo/playground.js
+moon run tools/build-demo.mbtx
 ```
+
+Rabbita 0.17.2 负责页面、输入事件与状态更新。编辑器调用本地 `@cellnib.render`，一次取得 SVG 和画布尺寸。MoonStyle 0.4.0 从 MoonBit 样式声明生成 CSS。两个依赖都在独立的 `playground` 模块中。库同时提供供 JavaScript 调用的 ES 模块接口 `toSvg(input)`。[页面和交互](playground/app/main.mbt) · [示例与状态](playground/app/examples.mbt) · [样式](playground/styles/styles.mbt) · [JavaScript 接口](browser/export.mbt)
+
+构建生成的 JavaScript 和 CSS 位于 `demo/`，打开 `demo/index.html` 即可离线编辑和下载 SVG。
 
 ## 来源与授权
 

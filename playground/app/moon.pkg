@@ -1,0 +1,31 @@
+import {
+  "lampclaw/cellnib",
+  "lampclaw/cellnib-playground/generated" @styles,
+  "lampclaw/moonstyle/rabbita" @css,
+  "lampclaw/moonstyle/runtime",
+  "moonbit-community/rabbita",
+  "moonbit-community/rabbita/dom",
+  "moonbit-community/rabbita/html",
+  "moonbit-community/rabbita/svg",
+  "moonbitlang/core/encoding/base64",
+  "moonbitlang/core/encoding/utf8",
+}
+
+pkgtype(kind: "executable")
+
+supported_targets = "js"
+
+options(
+  link: { "js": { "format": "iife" } },
+)
+
+rule(
+  name: "box-input",
+  command: ":embed -i $input -o $output --name box_input --text",
+)
+
+dev_build(
+  rule: "box-input",
+  input: "../../verification/fixtures/box-arrow.bob",
+  output: "box.generated.mbt",
+)

@@ -1,0 +1,8 @@
+import {
+  "lampclaw/cellnib-playground/styles",
+  "lampclaw/moonstyle/extract/cli",
+}
+
+pkgtype(kind: "executable")
+
+supported_targets = "native"

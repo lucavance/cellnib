@@ -1,4 +1,8 @@
-/_build/
-/.mooncakes/
+_build/
+.mooncakes/
 /box_input_test.mbt
 /box_reference_test.mbt
+/demo/playground.js
+/demo/playground.css
+/playground/generated/styles.generated.mbt
+/playground/app/box.generated.mbt

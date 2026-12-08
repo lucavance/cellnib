@@ -1,3 +1,75 @@
+CellNib 0.1.0
+
+CellNib is a MoonBit port of Svgbob 0.7.6.
+Svgbob is Copyright 2016 Jovansonlee B. Cesar.
+CellNib, Svgbob, Rabbita 0.17.2, MoonBit core and moonbitlang/async 0.22.10
+are distributed under the Apache License, Version 2.0 (see LICENSE).
+
+Rabbita contributors
+https://github.com/moonbit-community/rabbita/tree/rabbita-v0.17.2
+
+MoonBit core and moonbitlang/async include software by
+International Digital Economy Academy.
+https://github.com/moonbitlang/core
+https://github.com/moonbitlang/async
+
+MoonStyle 0.4.0
+https://github.com/lucavance/moonstyle
+
+MIT License
+
+Copyright (c) 2026 MoonStyle contributors
+Copyright (c) Meta Platforms, Inc. and affiliates.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+MoonStyle (lampclaw/moonstyle)
+
+MoonStyle is an independently maintained MoonBit adaptation of selected StyleX
+atomic CSS semantics. Portions of the hashing implementation and semantic
+behavior were ported or derived from StyleX under the MIT License.
+
+Upstream project: https://github.com/meta/stylex
+Reference release: StyleX 0.19.2
+Recorded source commit: d7e6174c5384c64b87bc5fde1f57eedd7c11c5aa
+Copyright (c) Meta Platforms, Inc. and affiliates.
+
+The MurmurHash2 compatibility implementation follows the upstream source at
+packages/@stylexjs/babel-plugin/src/shared/hash.js. That source also credits
+Gary Court and Austin Appleby for MurmurHash2; those credits are retained here.
+
+MoonStyle's MoonBit authoring API, native extraction pipeline, component
+contracts, and project tooling are maintained by the MoonStyle contributors.
+Compatibility covers the documented semantic subset, not the complete StyleX
+JavaScript API. The font-aliases-v1 composition policy is a local extension.
+
+StyleX and its Babel compiler are used only in the isolated maintenance and
+differential-test package. They are not production runtime dependencies or
+included in distributed MoonBit artifacts.
+
+The accompanying LICENSE retains the upstream copyright and MIT permission
+notice. Copies or substantial portions of the derived software must retain
+those notices. Each independently packaged MoonBit module includes LICENSE
+and NOTICE; the root tooling package includes them as well.
+
+MoonBit core notices
+
 This product includes software developed at
 International Digital Economy Academy (https://www.idea.edu.cn/).
 

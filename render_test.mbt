@@ -88,6 +88,16 @@ test "proposal diagram agrees with the SVG rendered by Svgbob 0.7.6" {
 }
 
 ///|
+test "preview dimensions match the exported SVG for empty and nonempty inputs" {
+  for input in ["", box_input, "a\n\n    b"] {
+    let diagram = @cellnib.render(input)
+    let (width, height, _) = scene(diagram.svg)
+    assert_eq((diagram.width, diagram.height), (width, height))
+    assert_eq(diagram.svg, @cellnib.to_svg(input))
+  }
+}
+
+///|
 test "offset, larger box and changed label move the joint and arrow together" {
   check_scene("\n  +---------+\n  | Wider   +--->\n  +---------+\n", 144, 80, [
     Line(20, 24, 100, 24),

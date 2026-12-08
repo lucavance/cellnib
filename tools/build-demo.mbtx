@@ -1,0 +1,54 @@
+----
+import {
+  "moonbitlang/async@0.22.10/fs",
+  "moonbitlang/async@0.22.10/shell",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+async fn moon(args : Array[String]) -> String {
+  let result = @shell.Cmd("moon", args, cwd="playground").output()
+  if result.exit_code() != 0 {
+    fail(result.stdout() + result.stderr())
+  }
+  result.stdout()
+}
+
+///|
+async fn main {
+  ignore(
+    moon([
+      "run", "stylegen", "--target", "native", "--", "--tooling-protocol", "1", "--css-output",
+      "_build/playground.css", "--mappings-output", "generated/styles.generated.mbt",
+      "--mappings-manifest-output", "generated/moon.pkg", "--mappings-package", "lampclaw/cellnib-playground/generated",
+      "--bundle-output", "_build/playground.bundle.json",
+    ]),
+  )
+  let log = moon([
+    "build", "app", "--target", "js", "--release", "--output-json",
+  ])
+  for line in log.split("\n") {
+    let message = @json.parse(line) catch { _ => continue }
+    if message
+      is {
+        "$message_type": "artifact",
+        "package": "lampclaw/cellnib-playground/app",
+        "target_backend": "js",
+        "path": String(path),
+        ..
+      } {
+      @fs.write_file("demo/playground.js", @fs.read_file(path))
+      @fs.write_file(
+        "demo/playground.css",
+        @fs.read_file("playground/_build/playground.css"),
+      )
+      println("Open demo/index.html")
+      return
+    }
+  }
+  fail(
+    "The MoonBit build did not return the playground JavaScript artifact.\n" +
+    log,
+  )
+}

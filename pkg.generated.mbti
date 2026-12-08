@@ -2,11 +2,18 @@
 package "lampclaw/cellnib"
 
 // Values
+pub fn render(String) -> Diagram
+
 pub fn to_svg(String) -> String
 
 // Errors
 
 // Types and methods
+pub struct Diagram {
+  svg : String
+  width : Int32
+  height : Int32
+}
 
 // Type aliases
 
