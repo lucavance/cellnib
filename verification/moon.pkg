@@ -1,0 +1,6 @@
+import {
+  "lampclaw/cellnib",
+  "moonbitlang/core/env",
+}
+
+pkgtype(kind: "executable")

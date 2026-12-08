@@ -2,6 +2,7 @@
 package "lampclaw/cellnib"
 
 // Values
+pub fn to_svg(String) -> String
 
 // Errors
 

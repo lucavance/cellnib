@@ -1,2 +1,4 @@
 /_build/
 /.mooncakes/
+/box_input_test.mbt
+/box_reference_test.mbt

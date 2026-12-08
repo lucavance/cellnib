@@ -1,4 +1,17 @@
-# 复现方框箭头参考图
+# 验证方框箭头图
+
+从仓库根目录运行黑盒测试。构建工具将仓库里的输入和 Rust 参考 SVG 编入测试包，在两种后端上用 XML 解析器读取输出并核对几何元素。首次运行时 Moon 获取测试依赖 `marianoguerra/xml@0.2.2`。渲染库本身只使用 MoonBit 核心库。
+
+```sh
+moon check
+moon test --target js
+moon test --target native
+moon run --target native verification -- "$(cat verification/fixtures/box-arrow.bob)"
+```
+
+最后一条命令将 CellNib SVG 写到标准输出。把目标改为 `js` 可用 Node.js 验证相同的输入。仓库已保留两个实现各自产生的样例。[CellNib 输出](fixtures/box-arrow.cellnib.svg) · [Rust 输出](fixtures/box-arrow.svg)
+
+## 重新生成 Rust 参考图
 
 从 CellNib 仓库根目录运行以下命令。需要 Git、Rust 和 Cargo，首次构建时会下载依赖。上游标签中的三个工作区包在 Cargo.lock 里仍记为 0.7.5，因此在临时副本中让 Cargo 更新锁文件。若本机已有 Svgbob 的 Git 仓库，也可以用其路径替换克隆 URL。[输入文件](fixtures/box-arrow.bob) · [参考 SVG](fixtures/box-arrow.svg)
 
@@ -19,4 +32,13 @@
 
 ## MoonBit 渲染的验收点
 
-默认设置下，画布为 104 × 64，文字为 `Cell`。四条框边围出左上角 (4, 8)、右下角 (60, 40) 的矩形。箭杆从右侧边框上的 (60, 24) 水平延伸至 (88, 24)，箭尖位于 (96, 24)。复现 Rust 基线时比对完整文件，验收 MoonBit 实现时比对这些可见图元和文字。[首轮开发目标](../docs/development.md)
+默认设置下，画布为 104 × 64，文字为 `Cell`。四条框边围出左上角 (4, 8)、右下角 (60, 40) 的矩形。箭杆从右侧边框上的 (60, 24) 水平延伸至 (88, 24)，箭尖位于 (96, 24)。复现 Rust 基线时比对完整文件，验收 MoonBit 实现时比对可见图元和文字，允许节点分组、属性顺序及缩进不同。[首轮测试](../render_test.mbt)
+
+如果比较的是用不同 SVG 路径绘制的等效图形，可以将两份 SVG 在同一环境下栅格化。这张样例在 CairoSVG 2.9.1 下生成的 PNG 已逐字节核对一致。使用已安装的同版本 `cairosvg` 可复核。
+
+```sh
+image_dir=$(mktemp -d)
+cairosvg verification/fixtures/box-arrow.svg -o "$image_dir/rust.png"
+cairosvg verification/fixtures/box-arrow.cellnib.svg -o "$image_dir/cellnib.png"
+cmp "$image_dir/rust.png" "$image_dir/cellnib.png"
+```

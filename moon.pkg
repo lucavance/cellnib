@@ -1,1 +1,27 @@
+import {
+  "marianoguerra/xml",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/string",
+} for "test"
 
+rule(
+  name: "box-input",
+  command: ":embed -i $input -o $output --name box_input --text",
+)
+
+dev_build(
+  rule: "box-input",
+  input: "verification/fixtures/box-arrow.bob",
+  output: "box_input_test.mbt",
+)
+
+rule(
+  name: "box-reference",
+  command: ":embed -i $input -o $output --name box_reference --text",
+)
+
+dev_build(
+  rule: "box-reference",
+  input: "verification/fixtures/box-arrow.svg",
+  output: "box_reference_test.mbt",
+)
