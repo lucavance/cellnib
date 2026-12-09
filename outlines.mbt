@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: Apache-2.0
+// Adapted from crates/svgbob/src/buffer/cell_buffer/endorse.rs in Svgbob 0.7.6.
+// Copyright 2016 Jovansonlee B. Cesar. Changes: Luca, 2026. Trace closed orthogonal contours.
+
+///|
+priv struct Outline {
+  left : Int32
+  top : Int32
+  right : Int32
+  bottom : Int32
+  radius : Int32
+}
+
+///|
+fn identify_outline(
+  fragments : Array[Fragment],
+  loop_edges : Array[Int32],
+) -> Outline? {
+  guard loop_edges.length() is (4 | 8) else { return None }
+  let ((x, y), _) = fragments[loop_edges[0]].ends().unwrap()
+  let mut left = x
+  let mut right = x
+  let mut top = y
+  let mut bottom = y
+  for index in loop_edges {
+    let ((x1, y1), (x2, y2)) = fragments[index].ends().unwrap()
+    left = left.min(x1).min(x2)
+    right = right.max(x1).max(x2)
+    top = top.min(y1).min(y2)
+    bottom = bottom.max(y1).max(y2)
+  }
+  let mut bends = 0
+  for index in loop_edges {
+    match fragments[index] {
+      Segment((x1, y1), (x2, y2), Solid) if (
+          x1 == x2 && (x1 == left || x1 == right)
+        ) ||
+        (y1 == y2 && (y1 == top || y1 == bottom)) => ()
+      Bend(x, y, right=faces_right, down~) if x ==
+        (if faces_right { left } else { right }) &&
+        y == (if down { top } else { bottom }) => bends += 1
+      _ => return None
+    }
+  }
+  guard loop_edges.length() - bends == 4 else { return None }
+  Some({ left, top, right, bottom, radius: if bends == 4 { 4 } else { 0 }, })
+}
+
+///|
+/// A junction on the interior of a line also disqualifies the touching lines.
+/// A crossing where both lines continue has no endpoint at the intersection.
+fn block_branches(
+  fragments : Array[Fragment],
+  endpoints : Map[(Int32, Int32), Array[Int32]],
+) -> Array[Bool] {
+  let blocked = Array::make(fragments.length(), false)
+  for index, edge in fragments {
+    guard edge is Segment((x1, y1), (x2, y2), _) else { continue }
+    let vertical = x1 == x2
+    guard vertical || y1 == y2 else { continue }
+    let (lo, hi) = if vertical {
+      (y1.min(y2), y1.max(y2))
+    } else {
+      (x1.min(x2), x1.max(x2))
+    }
+    for n in (lo + 1)..<hi {
+      let point = if vertical { (x1, n) } else { (n, y1) }
+      if endpoints.get(point) is Some(touching) {
+        for other in touching {
+          if fragments[other] is Segment(_, _, _) {
+            blocked[index] = true
+            blocked[other] = true
+          }
+        }
+      }
+    }
+  }
+  blocked
+}
+
+///|
+fn write_scene(fragments : Array[Fragment], out : StringBuilder) -> Unit {
+  let endpoints : Map[(Int32, Int32), Array[Int32]] = Map([])
+  for i, edge in fragments {
+    if edge.ends() is Some((a, b)) {
+      endpoints.get_or_init(a, fn() { [] }).push(i)
+      endpoints.get_or_init(b, fn() { [] }).push(i)
+    }
+  }
+  let visited = block_branches(fragments, endpoints)
+  let consumed = Array::make(fragments.length(), false)
+  let outlines = []
+  for first, edge in fragments {
+    guard !visited[first] && edge.ends() is Some((start, _)) else { continue }
+    let edges = []
+    let mut current = first
+    let mut entry = start
+    while !visited[current] {
+      visited[current] = true
+      let (a, b) = fragments[current].ends().unwrap()
+      guard endpoints[a].length() == 2 && endpoints[b].length() == 2 else {
+        break
+      }
+      edges.push(current)
+      entry = if a == entry { b } else { a }
+      let pair = endpoints[entry]
+      current = if pair[0] == current { pair[1] } else { pair[0] }
+      if current == first && entry == start {
+        if identify_outline(fragments, edges) is Some(rect) {
+          outlines.push(rect)
+          for i in edges {
+            consumed[i] = true
+          }
+        }
+        break
+      }
+    }
+  }
+  outlines.sort_by_key(rect => (rect.top, rect.left))
+  for rect in outlines {
+    out.write_string(
+      "<rect x=\"\{rect.left}\" y=\"\{rect.top}\" width=\"\{rect.right-rect.left}\" height=\"\{rect.bottom-rect.top}\" rx=\"\{rect.radius}\" fill=\"white\"/>\n",
+    )
+  }
+  for i, edge in fragments {
+    if !consumed[i] {
+      edge.write_svg(out)
+    }
+  }
+}

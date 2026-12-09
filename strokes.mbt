@@ -57,7 +57,7 @@ fn Grid::vertical_piece(
 ///|
 fn Grid::write_vertical(
   self : Grid,
-  out : StringBuilder,
+  out : Array[Fragment],
   x : Int32,
   y : Int32,
 ) -> Unit {
@@ -79,9 +79,9 @@ fn Grid::write_vertical(
   }
   let cx = x * CellWidth + 4
   if dashed {
-    write_line(out, cx, start, cx, end, attributes=" stroke-dasharray=\"8\"")
+    write_line(out, cx, start, cx, end, style=Dashed)
   } else if self.at(x, row) == 'o' && end == row * CellHeight {
-    write_line(out, cx, start, cx, end + 8, attributes=OpenEndAttr)
+    write_line(out, cx, start, cx, end + 8, style=OpenCircle)
   } else {
     write_line(out, cx, start, cx, end)
   }
@@ -90,7 +90,7 @@ fn Grid::write_vertical(
 ///|
 fn Grid::write_horizontal(
   self : Grid,
-  out : StringBuilder,
+  out : Array[Fragment],
   x : Int32,
   y : Int32,
 ) -> Unit {
@@ -114,39 +114,19 @@ fn Grid::write_horizontal(
     self.at(x, y) == '-' &&
     self.at(x - 2, y) != '-' {
     let split = (start + 8).min(end)
-    write_line(out, split, cy, start - 4, cy, attributes=OpenEndAttr)
+    write_line(out, split, cy, start - 4, cy, style=OpenCircle)
     start = split
   }
   if self.at(last + 1, y) == 'o' && self.at(last, y) == '-' {
-    write_line(out, start, cy, end + 4, cy, attributes=OpenEndAttr)
+    write_line(out, start, cy, end + 4, cy, style=OpenCircle)
   } else if start < end {
     write_line(out, start, cy, end, cy)
   }
 }
 
 ///|
-fn write_corner(
-  out : StringBuilder,
-  x : Int32,
-  y : Int32,
-  right~ : Bool,
-  down~ : Bool,
-) -> Unit {
-  let cx = x * CellWidth + 4
-  let cy = y * CellHeight + 8
-  let side = if right { cx + 4 } else { cx - 4 }
-  let sweep = if right { 0 } else { 1 }
-  let path = if down {
-    "M \{side},\{cy} A 4,4 0,0,\{sweep} \{cx},\{cy+4}"
-  } else {
-    "M \{cx},\{cy-4} A 4,4 0,0,\{sweep} \{side},\{cy}"
-  }
-  out.write_string("<path d=\"\{path}\" fill=\"none\"/>\n")
-}
-
-///|
 fn write_vertical_arrow(
-  out : StringBuilder,
+  out : Array[Fragment],
   x : Int32,
   y : Int32,
   down~ : Bool,
@@ -164,7 +144,7 @@ fn write_vertical_arrow(
     } else {
       "\{left},\{base} \{mid},\{tip} \{right},\{base}"
     }
-    out.write_string("<polygon points=\"\{points}\"/>\n")
+    out.push(Triangle(points))
   } else if down {
     write_line(out, left, top, mid, tip)
     write_line(out, right, top, mid, tip)

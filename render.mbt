@@ -39,6 +39,7 @@ pub fn render(input : String) -> Diagram {
   out.write_string(
     "<g stroke=\"black\" stroke-width=\"2\" stroke-linecap=\"round\" fill=\"black\" font-family=\"Iosevka Fixed, monospace\" font-size=\"14\">\n",
   )
+  let fragments = []
   let mut has_marker = false
   for y, row in grid.rows {
     let mut x = 0
@@ -46,44 +47,50 @@ pub fn render(input : String) -> Diagram {
       match grid.mark(x, y) {
         Label => {
           let start = x
-          out.write_string(
-            "<text x=\"\{start * CellWidth + 2}\" y=\"\{y * CellHeight + 12}\" stroke=\"none\">",
-          )
           while grid.mark(x, y) is Label {
-            write_xml_char(out, row[x])
             x += 1
           }
-          out.write_string("</text>\n")
+          let label = String::from_array(row[start:x].to_owned())
+          fragments.push(
+            Text(
+              start * CellWidth + 2,
+              y * CellHeight + 12,
+              label,
+              preserve=false,
+            ),
+          )
           continue
         }
-        Horizontal => grid.write_horizontal(out, x, y)
-        Vertical | BrokenVertical => grid.write_vertical(out, x, y)
+        Horizontal => grid.write_horizontal(fragments, x, y)
+        Vertical | BrokenVertical => grid.write_vertical(fragments, x, y)
         Corner(right~, down~) => {
-          write_corner(out, x, y, right~, down~)
-          grid.write_vertical(out, x, y)
+          fragments.push(
+            Bend(x * CellWidth + 4, y * CellHeight + 8, right~, down~),
+          )
+          grid.write_vertical(fragments, x, y)
         }
         OpenEnd => {
           has_marker = true
           if grid.at(x, y + 1) == '|' && grid.at(x, y - 1) != '|' {
             write_line(
-              out,
+              fragments,
               x * 8 + 4,
               y * 16 + 12,
               x * 8 + 4,
               y * 16 + 8,
-              attributes=OpenEndAttr,
+              style=OpenCircle,
             )
           }
         }
         Join => {
-          grid.write_horizontal(out, x, y)
-          grid.write_vertical(out, x, y)
+          grid.write_horizontal(fragments, x, y)
+          grid.write_vertical(fragments, x, y)
         }
         HorizontalArrow(right~, filled~, outlined~) =>
-          write_arrow(out, x, y, right~, filled~, outlined~)
+          write_arrow(fragments, x, y, right~, filled~, outlined~)
         VerticalArrow(down~, filled~) => {
-          grid.write_vertical(out, x, y)
-          write_vertical_arrow(out, x, y, down~, filled~)
+          grid.write_vertical(fragments, x, y)
+          write_vertical_arrow(fragments, x, y, down~, filled~)
         }
         Space => ()
       }
@@ -92,14 +99,11 @@ pub fn render(input : String) -> Diagram {
   }
   for literal in grid.literals {
     let (x, y, label) = literal
-    out.write_string(
-      "<text x=\"\{x*8+2}\" y=\"\{y*16+12}\" stroke=\"none\" xml:space=\"preserve\">",
+    fragments.push(
+      Text(x * CellWidth + 2, y * CellHeight + 12, label, preserve=true),
     )
-    for ch in label {
-      write_xml_char(out, ch)
-    }
-    out.write_string("</text>\n")
   }
+  write_scene(fragments, out)
   out.write_string("</g>\n")
   if has_marker {
     out.write_string(MarkerDefs)
@@ -110,21 +114,19 @@ pub fn render(input : String) -> Diagram {
 
 ///|
 fn write_line(
-  out : StringBuilder,
+  out : Array[Fragment],
   x1 : Int32,
   y1 : Int32,
   x2 : Int32,
   y2 : Int32,
-  attributes~ : String = "",
+  style~ : Stroke = Solid,
 ) -> Unit {
-  out.write_string(
-    "<line x1=\"\{x1}\" y1=\"\{y1}\" x2=\"\{x2}\" y2=\"\{y2}\"\{attributes}/>\n",
-  )
+  out.push(Segment((x1, y1), (x2, y2), style))
 }
 
 ///|
 fn write_arrow(
-  out : StringBuilder,
+  out : Array[Fragment],
   x : Int32,
   y : Int32,
   right~ : Bool,
@@ -137,9 +139,7 @@ fn write_arrow(
   let top = center - CellHeight / 4
   let bottom = center + CellHeight / 4
   if filled {
-    out.write_string(
-      "<polygon points=\"\{base},\{top} \{tip},\{center} \{base},\{bottom}\"/>\n",
-    )
+    out.push(Triangle("\{base},\{top} \{tip},\{center} \{base},\{bottom}"))
   }
   if outlined {
     write_line(out, base, top, tip, center)
