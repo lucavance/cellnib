@@ -2,7 +2,7 @@
 // Adapted from crates/svgbob/src/buffer/cell_buffer.rs and
 // crates/svgbob/src/map/{ascii_map,unicode_map}.rs
 // in Svgbob 0.7.6. Copyright 2016 Jovansonlee B. Cesar.
-// Changes: Luca, 2026. Use ragged MoonBit rows and classify orthogonal joins.
+// Changes: Luca, 2026. Classify text, stroke endpoints and junctions from neighbouring cells.
 
 ///|
 priv struct Grid {
@@ -74,6 +74,8 @@ priv enum Mark {
   Vertical
   Join
   BrokenVertical
+  VerticalEnd(down~ : Bool)
+  ForwardSlash
   Corner(right~ : Bool, down~ : Bool)
   OpenEnd
   HorizontalArrow(right~ : Bool, filled~ : Bool, outlined~ : Bool)
@@ -81,18 +83,31 @@ priv enum Mark {
 }
 
 ///|
+fn horizontal_stroke(ch : Char) -> Bool {
+  ch is ('-' | '─' | '~')
+}
+
+///|
+fn vertical_stroke(ch : Char) -> Bool {
+  ch is ('|' | '│' | ':')
+}
+
+///|
 fn Grid::is_broken(self : Grid, x : Int32, y : Int32) -> Bool {
   self.at(x, y) == ':' &&
-  (
-    self.at(x, y - 1) is (':' | '|' | '│') ||
-    self.at(x, y + 1) is (':' | '|' | '│')
-  )
+  (vertical_stroke(self.at(x, y - 1)) || vertical_stroke(self.at(x, y + 1)))
 }
 
 ///|
 fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
   match self.at(x, y) {
     '-' | '─' | '~' => Horizontal
+    '/' => ForwardSlash
+    // Beside an upper-right slash, the ASCII bar needs another stroke to draw.
+    '|' if self.at(x + 1, y - 1) == '/' &&
+      self.at(x - 1, y + 1) != '/' &&
+      !horizontal_stroke(self.at(x - 1, y)) &&
+      !horizontal_stroke(self.at(x + 1, y)) => Label
     '|' | '│' => Vertical
     '╭' => Corner(right=true, down=true)
     '╮' => Corner(right=false, down=true)
@@ -110,6 +125,8 @@ fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
       if (right || connects(self.at(x - 1, y), '-')) &&
         (side == ':' || connects(side, '|')) {
         Corner(right~, down~)
+      } else if self.at(x, y) != '`' && vertical_stroke(side) {
+        VerticalEnd(down~)
       } else {
         Label
       }

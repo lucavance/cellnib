@@ -2,10 +2,10 @@
 // Adapted from crates/svgbob/src/map/ascii_map.rs and
 // crates/svgbob/src/buffer/cell_buffer.rs in Svgbob 0.7.6.
 // Copyright 2016 Jovansonlee B. Cesar.
-// Changes: Luca, 2026. Merge orthogonal strokes in the grid and write SVG directly.
+// Changes: Luca, 2026. Merge grid strokes and write SVG directly.
 
 ///|
-/// Renders an ASCII or Unicode box diagram with orthogonal strokes, junctions,
+/// Renders an ASCII or Unicode box diagram with orthogonal strokes, forward slashes, junctions,
 /// arrows, rounded corners, dashed strokes, pointer markers and text. Coordinates use Svgbob's default 8 × 16 pixel cells.
 ///
 /// ```mbt check
@@ -62,7 +62,12 @@ pub fn render(input : String) -> Diagram {
           continue
         }
         Horizontal => grid.write_horizontal(fragments, x, y)
-        Vertical | BrokenVertical => grid.write_vertical(fragments, x, y)
+        Vertical | BrokenVertical | VerticalEnd(down=_) =>
+          grid.write_vertical(fragments, x, y)
+        ForwardSlash => {
+          grid.write_slash(fragments, x, y)
+          grid.write_vertical(fragments, x, y)
+        }
         Corner(right~, down~) => {
           fragments.push(
             Bend(x * CellWidth + 4, y * CellHeight + 8, right~, down~),

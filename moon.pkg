@@ -91,3 +91,25 @@ dev_build(
   input: "verification/course/unsafe-deep-dive--ffi--strategies-2.svg",
   output: "ffi_reference_test.mbt",
 )
+
+rule(
+  name: "box-list-input",
+  command: ":embed -i $input -o $output --name box_list_input --text",
+)
+
+dev_build(
+  rule: "box-list-input",
+  input: "verification/course/smart-pointers--box-2.bob",
+  output: "box_list_input_test.mbt",
+)
+
+rule(
+  name: "box-list-reference",
+  command: ":embed -i $input -o $output --name box_list_reference --text",
+)
+
+dev_build(
+  rule: "box-list-reference",
+  input: "verification/course/smart-pointers--box-2.svg",
+  output: "box_list_reference_test.mbt",
+)

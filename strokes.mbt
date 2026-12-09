@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from crates/svgbob/src/map/ascii_map.rs and buffer/fragment_buffer in Svgbob 0.7.6.
 // Copyright 2016 Jovansonlee B. Cesar.
-// Changes: Luca, 2026. Connect cell-local arcs, dashed runs, and pointer markers.
+// Changes: Luca, 2026. Connect arcs, dashed runs, diagonal strokes and pointer markers.
 
 ///|
 fn Grid::vertical_piece(
@@ -11,7 +11,12 @@ fn Grid::vertical_piece(
 ) -> (Int32, Int32, Bool)? {
   let top = y * CellHeight
   match self.mark(x, y) {
+    Vertical if self.at(x, y) == '|' && self.at(x - 1, y + 1) == '/' =>
+      Some((top, top + CellHeight / 2, false))
+    Vertical if self.at(x, y) == '|' && self.at(x + 1, y - 1) == '/' => None
     Vertical => Some((top, top + 16, false))
+    ForwardSlash if vertical_stroke(self.at(x, y + 1)) =>
+      Some((top + CellHeight / 2, top + CellHeight, self.is_broken(x, y + 1)))
     VerticalArrow(down~, filled=true) =>
       if down {
         Some((top, top + 4, false))
@@ -19,7 +24,7 @@ fn Grid::vertical_piece(
         Some((top + 12, top + 16, false))
       }
     BrokenVertical => Some((top, top + 16, true))
-    Corner(down~, ..) =>
+    Corner(down~, ..) | VerticalEnd(down~) =>
       if down {
         Some((top + 12, top + 16, self.is_broken(x, y + 1)))
       } else {
@@ -88,16 +93,11 @@ fn Grid::write_vertical(
 }
 
 ///|
-fn horizontal_stroke(ch : Char) -> Bool {
-  ch is ('-' | '─' | '~')
-}
-
-///|
 fn Grid::on_horizontal(self : Grid, x : Int32, y : Int32) -> Bool {
   let ch = self.at(x, y)
   connects(ch, '-') ||
   (
-    ch == '|' &&
+    ch is ('|' | '/') &&
     horizontal_stroke(self.at(x - 1, y)) &&
     horizontal_stroke(self.at(x + 1, y))
   )
@@ -122,13 +122,14 @@ fn Grid::write_horizontal(
   let mut start = x * CellWidth
   if self.at(x, y) == '+' {
     start += 4
-  } else if horizontal_stroke(self.at(x, y)) && self.at(x - 1, y) == '|' {
+  } else if horizontal_stroke(self.at(x, y)) && self.at(x - 1, y) is ('|' | '/') {
     start -= 4
   }
   let mut end = (last + 1) * CellWidth
   if self.at(last, y) == '+' {
     end -= 4
-  } else if horizontal_stroke(self.at(last, y)) && self.at(last + 1, y) == '|' {
+  } else if horizontal_stroke(self.at(last, y)) &&
+    self.at(last + 1, y) is ('|' | '/') {
     end += 4
   }
   let cy = y * CellHeight + 8
@@ -151,6 +152,41 @@ fn Grid::write_horizontal(
       style=if dashed { Dashed } else { Solid },
     )
   }
+}
+
+///|
+/// Emit a diagonal once, starting at its upper-right end. A slash that
+/// turns down at its center does not reach the next cell's diagonal.
+fn Grid::write_slash(
+  self : Grid,
+  out : Array[Fragment],
+  x : Int32,
+  y : Int32,
+) -> Unit {
+  let above_right = self.at(x + 1, y - 1)
+  if above_right == '/' && !vertical_stroke(self.at(x + 1, y)) {
+    return
+  }
+  let mut x1 = (x + 1) * CellWidth
+  let mut y1 = y * CellHeight
+  if above_right == '|' {
+    x1 += CellWidth / 2
+    y1 -= CellHeight / 2
+  }
+  let mut column = x
+  let mut row = y
+  while !vertical_stroke(self.at(column, row + 1)) &&
+        self.at(column - 1, row + 1) == '/' {
+    column -= 1
+    row += 1
+  }
+  let mut x2 = column * CellWidth
+  let mut y2 = (row + 1) * CellHeight
+  if vertical_stroke(self.at(column, row + 1)) {
+    x2 += CellWidth / 2
+    y2 -= CellHeight / 2
+  }
+  write_line(out, x1, y1, x2, y2)
 }
 
 ///|

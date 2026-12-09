@@ -1,6 +1,6 @@
 # 课程图兼容报告
 
-通过 27/28，有差异 1 张，待核验 0 张。按相同的字符原稿去重，通过 23/24 份。在同一环境用 CairoSVG 2.9.1 栅格化 Rust 与 MoonBit 输出。PNG 字节不同时，再用 PyPNG 比较 RGB 像素，列出尺寸差异或首个不同像素的坐标。两份 PNG 和本次实际 SVG 保存在 `_build/course-check/`。
+通过 28/28，有差异 0 张，待核验 0 张。按相同的字符原稿去重，通过 24/24 份。在同一环境用 CairoSVG 2.9.1 栅格化 Rust 与 MoonBit 输出。PNG 字节不同时，再用 PyPNG 比较 RGB 像素，列出尺寸差异或首个不同像素的坐标。两份 PNG 和本次实际 SVG 保存在 `_build/course-check/`。
 
 | 课程原文 | 样例 | 结果 | 对照说明 |
 | --- | --- | --- | --- |
@@ -8,7 +8,7 @@
 | [src/chromium/policy.md · L34](https://github.com/google/comprehensive-rust/blob/fe9f54e3e164901c5ada65b8daa39f7e2eba56ca/src/chromium/policy.md#L34) | [输入](course/chromium--policy-2.bob) · [Rust](course/chromium--policy-2.svg) | 通过 | 成对渲染的 PNG 一致 |
 | [src/smart-pointers/rc.md · L34](https://github.com/google/comprehensive-rust/blob/fe9f54e3e164901c5ada65b8daa39f7e2eba56ca/src/smart-pointers/rc.md#L34) | [输入](course/smart-pointers--rc-1.bob) · [Rust](course/smart-pointers--rc-1.svg) | 通过 | 成对渲染的 PNG 一致 |
 | [src/smart-pointers/box.md · L26](https://github.com/google/comprehensive-rust/blob/fe9f54e3e164901c5ada65b8daa39f7e2eba56ca/src/smart-pointers/box.md#L26) | [输入](course/smart-pointers--box-1.bob) · [Rust](course/smart-pointers--box-1.svg) | 通过 | 成对渲染的 PNG 一致 |
-| [src/smart-pointers/box.md · L65](https://github.com/google/comprehensive-rust/blob/fe9f54e3e164901c5ada65b8daa39f7e2eba56ca/src/smart-pointers/box.md#L65) | [输入](course/smart-pointers--box-2.bob) · [Rust](course/smart-pointers--box-2.svg) | 差异 | 额外文字 . @ 234,28，首个不同像素 (234, 26) |
+| [src/smart-pointers/box.md · L65](https://github.com/google/comprehensive-rust/blob/fe9f54e3e164901c5ada65b8daa39f7e2eba56ca/src/smart-pointers/box.md#L65) | [输入](course/smart-pointers--box-2.bob) · [Rust](course/smart-pointers--box-2.svg) | 通过 | 成对渲染的 PNG 一致 |
 | [src/memory-management/move.md · L33](https://github.com/google/comprehensive-rust/blob/fe9f54e3e164901c5ada65b8daa39f7e2eba56ca/src/memory-management/move.md#L33) | [输入](course/memory-management--move-1.bob) · [Rust](course/memory-management--move-1.svg) | 通过 | 成对渲染的 PNG 一致 |
 | [src/memory-management/move.md · L50](https://github.com/google/comprehensive-rust/blob/fe9f54e3e164901c5ada65b8daa39f7e2eba56ca/src/memory-management/move.md#L50) | [输入](course/memory-management--move-2.bob) · [Rust](course/memory-management--move-2.svg) | 通过 | 成对渲染的 PNG 一致 |
 | [src/memory-management/move.md · L131](https://github.com/google/comprehensive-rust/blob/fe9f54e3e164901c5ada65b8daa39f7e2eba56ca/src/memory-management/move.md#L131) | [输入](course/memory-management--move-3.bob) · [Rust](course/memory-management--move-3.svg) | 通过 | 成对渲染的 PNG 一致 |

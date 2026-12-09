@@ -41,3 +41,8 @@ test "round and square reference rectangles are distinct" {
 test "course FFI diagram agrees with the Rust scene including its dashed arrow" {
   assert_eq(scene(@cellnib.to_svg(ffi_input)), scene(ffi_reference))
 }
+
+///|
+test "course Box linked list agrees with the complete Svgbob scene" {
+  assert_eq(scene(@cellnib.to_svg(box_list_input)), scene(box_list_reference))
+}
