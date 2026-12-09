@@ -43,6 +43,10 @@ async fn main {
         "demo/playground.css",
         @fs.read_file("playground/_build/playground.css"),
       )
+      @fs.write_file(
+        "demo/LICENSE-CC-BY",
+        @fs.read_file("verification/course/LICENSE-CC-BY"),
+      )
       println("Open demo/index.html")
       return
     }

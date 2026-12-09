@@ -43,6 +43,16 @@ fn toolbar(
         on_change=emit.map(value => Choose(value)),
         [
           @html.option(
+            value="move-before",
+            selected=example == MoveBefore,
+            text("课程栈堆图 · 移动前"),
+          ),
+          @html.option(
+            value="move-after",
+            selected=example == MoveAfter,
+            text("课程栈堆图 · 移动后"),
+          ),
+          @html.option(
             value="box",
             selected=example == Box,
             text("方框与箭头"),
@@ -168,11 +178,16 @@ fn view(emit : @rabbita.Emit[Msg], model : Model) -> @rabbita.Html {
       [
         @html.h1(attrs=@css.attrs(@styles.title), text("字符图编辑器")),
         @html.p(attrs=@css.attrs(@styles.hint), [
-          text("试着把 "),
-          @html.code(text("Cell")),
-          text(" 改成 "),
-          @html.code(text("Moon")),
-          text("，看看图里的文字怎样变化。"),
+          text(
+            match model.example {
+              MoveBefore | MoveAfter =>
+                "修改栈上的 s1，或切换移动前后两个示例，观察指针的连接。"
+              Box =>
+                "试着把 Cell 改成 Moon，看看图里的文字怎样变化。"
+              Pipeline | Branch =>
+                "编辑左侧的字符图，右侧预览会同步更新。"
+            },
+          ),
         ]),
         toolbar(emit, model.example, url),
         @html.div(attrs=@css.attrs(@styles.workbench), [
@@ -201,7 +216,7 @@ fn view(emit : @rabbita.Emit[Msg], model : Model) -> @rabbita.Html {
 ///|
 fn root() -> @rabbita.Val[@rabbita.Html] {
   let (model, emit) = @rabbita.create_pure_state(
-    Model::from_example(Box),
+    Model::from_example(MoveBefore),
     update~,
   )
   model.view(model => view(emit, model))

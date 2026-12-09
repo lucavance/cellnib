@@ -1,6 +1,8 @@
 ///|
 #derive(Eq)
 priv enum Example {
+  MoveBefore
+  MoveAfter
   Box
   Pipeline
   Branch
@@ -9,6 +11,8 @@ priv enum Example {
 ///|
 fn Example::source(self : Example) -> String {
   match self {
+    MoveBefore => move_before
+    MoveAfter => move_after
     Box => box_input
     Pipeline =>
       (
@@ -50,6 +54,8 @@ fn Model::from_example(example : Example) -> Model {
 fn update(model : Model, message : Msg) -> Model {
   match message {
     Edit(source) => { ..model, source, }
+    Choose("move-before") => Model::from_example(MoveBefore)
+    Choose("move-after") => Model::from_example(MoveAfter)
     Choose("box") => Model::from_example(Box)
     Choose("pipeline") => Model::from_example(Pipeline)
     Choose("branch") => Model::from_example(Branch)

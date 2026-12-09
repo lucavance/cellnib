@@ -29,3 +29,25 @@ dev_build(
   input: "../../verification/fixtures/box-arrow.bob",
   output: "box.generated.mbt",
 )
+
+rule(
+  name: "move-before",
+  command: ":embed -i $input -o $output --name move_before --text",
+)
+
+dev_build(
+  rule: "move-before",
+  input: "../../verification/course/memory-management--move-1.bob",
+  output: "before.generated.mbt",
+)
+
+rule(
+  name: "move-after",
+  command: ":embed -i $input -o $output --name move_after --text",
+)
+
+dev_build(
+  rule: "move-after",
+  input: "../../verification/course/memory-management--move-2.bob",
+  output: "after.generated.mbt",
+)
