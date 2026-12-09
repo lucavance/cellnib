@@ -14,7 +14,9 @@ fn diagram() -> String {
 
 ![CellNib 渲染的带文字方框和右向箭头](verification/fixtures/box-arrow.cellnib.svg)
 
-浏览器默认打开 Google《Comprehensive Rust》移动前的栈堆图。把 `s1` 改成 `s9`，预览和下载都会更新。切换到移动后图，可以看到 `s2` 指向同一段堆内存。选择「课程 FFI · Unicode 框线」，把两个 C 方框之间的 `~` 换成 `-`，可以观察双向箭头从虚线变为实线。28 个课程图块有 **27 个**与 Rust 参考图逐像素一致，按字符原稿去重为 **23/24**。[离线演示源码](playground/app/main.mbt) · [逐图对照报告](verification/course-report.md)
+浏览器默认打开 Google《Comprehensive Rust》移动前的栈堆图。把 `s1` 改成 `s9`，预览和下载都会更新。切换到移动后图，可以看到 `s2` 指向同一段堆内存。选择「课程 FFI · Unicode 框线」，把两个 C 方框之间的 `~` 换成 `-`，可以观察双向箭头从虚线变为实线。参赛源码 `0.3.0` 对应提交 `bc6c13b`，该版课程对照为 **27/28** 个图块、**23/24** 份不同原稿。[离线演示源码](playground/app/main.mbt)
+
+源码提交 `ec6b553` 修复了 Box 链表图的虚线端点和正斜线。固定课程中的 **28/28** 个图块全部与 Svgbob 0.7.6 逐像素一致，按原稿去重为 **24/24**。从源码构建编辑器后，粘贴 Box 原稿即可预览并下载这张图，画布为 696 × 176 像素。[Box 字符原稿](verification/course/smart-pointers--box-2.bob) · [逐图对照报告](verification/course-report.md)
 
 ### 渲染后端
 
@@ -34,7 +36,7 @@ moon test --target all
 moon run --target native verification -- "$(cat verification/fixtures/box-arrow.bob)"
 ```
 
-最小单元格沿用 Svgbob 的 8 × 16 像素。已验证的 Unicode 框线为 `─ │ ╭ ╮ ╰ ╯`。当前每个码点占一列，全角与组合字符的排版仍待处理。课程中仍有一张 Box 链表图的虚线端点和 `//` 斜线与 Rust 有差异。渲染仅使用 MoonBit 核心库，测试使用 XML 解析器。[Rust 参考图](verification/fixtures/box-arrow.svg) · [验证说明](verification/README.md) · [开发路线](docs/development.md)
+最小单元格沿用 Svgbob 的 8 × 16 像素。已验证的 Unicode 框线为 `─ │ ╭ ╮ ╰ ╯`。当前每个码点占一列，全角与组合字符的排版仍待处理。正斜线 `/` 可以连接成连续斜线，需要把 `//` 作为文字时可写成 `"//"`。渲染仅使用 MoonBit 核心库，测试使用 XML 解析器。[Rust 参考图](verification/fixtures/box-arrow.svg) · [验证说明](verification/README.md) · [开发路线](docs/development.md)
 
 ### 打开或构建浏览器演示
 

@@ -1,8 +1,12 @@
 # CellNib 开发路线
 
+## Box 链表图源码修复
+
+提交 `ec6b553` 在四个后端为课程的 Box 链表图核对完整图元。左侧虚线位于 x=236，从 y=28 延伸到 y=148。右侧两个单元格内的两组 `//` 渲染为四条平行线。固定课程对照通过 **28/28** 个图块、**24/24** 份不同原稿。当前成果以 Git 提交交付。[Box 原稿](../verification/course/smart-pointers--box-2.bob) · [Rust 参考图](../verification/course/smart-pointers--box-2.svg) · [逐图报告](../verification/course-report.md)
+
 ## 0.3.0 参赛候选版
 
-本轮的验收目标是让 28 个课程图块中的 24 个与 Svgbob 0.7.6 逐像素一致。闭合轮廓识别将结果从 8/28 提高到 18/28，六个使用 Unicode 框线的图块将结果提高到 24/28，补齐 ASCII 竖边上的横向连接后达到 **27/28**。其中包含课程重复引用的图块，按原稿去重为 **23/24**。[逐图报告](../verification/course-report.md)
+本轮的验收目标是让 28 个课程图块中的 24 个与 Svgbob 0.7.6 逐像素一致。闭合轮廓识别将结果从 8/28 提高到 18/28，六个使用 Unicode 框线的图块将结果提高到 24/28，补齐 ASCII 竖边上的横向连接后达到 **27/28**。其中包含课程重复引用的图块，按原稿去重为 **23/24**。用 `git show bc6c13b:verification/course-report.md` 可查看这一版的报告。
 
 - 直角框或圆角框闭合时，渲染器输出一个 SVG 矩形。共墙、开口、带支线的边框以及带内凹折角的区域保留其连接关系。[轮廓识别](../outlines.mbt) · [轮廓测试](../outlines_test.mbt)
 - 六种 Unicode 框线 `─ │ ╭ ╮ ╰ ╯` 与横向虚线 `~` 可直接用于字符原稿，引号内的符号按文字保留。离线编辑器增加课程 FFI 原图，可切换双向箭头的线型。[Unicode 回归测试](../unicode_test.mbt) · [FFI 原稿](../verification/course/unsafe-deep-dive--ffi--strategies-2.bob)
@@ -25,7 +29,5 @@ Google 课程的 28 张图经过了同一套对照。移动前后两张主图都
 文字目前按 Unicode 码点读取，每个码点占一个网格位置。
 
 ## 后续里程碑
-
-下次先复核 Box 链表图。原稿中，虚线列右上端与相邻短横线之间留有一个空格，当前多出的句点令首个不同像素落在 (234, 26)。图中的两组 `//` 也需要转成斜向线段。分别为端点和斜线提取最小输入，对照 Rust 图元，再重跑 28 个原始图块。[Box 原稿](../verification/course/smart-pointers--box-2.bob) · [Rust 参考图](../verification/course/smart-pointers--box-2.svg)
 
 后续按使用场景安排全角与组合字符宽度、更多斜线连接，以及在真实 MoonBit 文档项目中接入 Markdown 图块。日常移植以 Git 提交记录进展，涉及新能力的版本在通过约定验收后定号。[上游样例](upstream.md)

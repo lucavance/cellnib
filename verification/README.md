@@ -8,7 +8,7 @@
 moon run tools/check-course.mbtx
 ```
 
-课程图块由 0.1.0 的 0/28、0.2.0 的 8/28 提高到 0.3.0 的 **27/28**。按完整字符原稿（含空格与换行）去重后通过 **23/24**。一个原稿的所有出现位置都通过，才计为一份通过。打开 `_build/course-check/` 中同名的 `.rust.png` 和 `.moon.png`，可按报告的像素坐标定位差异。移动前、移动后和 Unicode FFI 三张图另有四后端黑盒测试，直接核对画布、文字位置、圆角、虚线和指针端点。Box 章节第二张图的首个不同像素位于 (234, 26)，其虚线端点和双斜线详见开发路线。[课程回归测试](../course_test.mbt)
+`0.3.0` 对应源码 `bc6c13b`，通过 27/28 个图块，按原稿去重为 23/24。修复提交 `ec6b553` 通过 **28/28** 个图块、**24/24** 份不同原稿。去重依据为完整字符原稿，包括空格和换行。一个原稿的所有出现位置都通过，才计为一份通过。成对的渲染结果保存在 `_build/course-check/`。移动前、移动后、Unicode FFI 和 Box 链表四张图另有四后端整图测试，核对画布、文字坐标和图元。[课程回归测试](../course_test.mbt)
 
 ## 本地回归与方框样例
 
@@ -21,11 +21,20 @@ moon run --target wasm verification -- "$(cat verification/fixtures/box-arrow.bo
 cmp _build/box-arrow.svg verification/fixtures/box-arrow.cellnib.svg
 ```
 
-0.3.0 在四个后端各通过 31 项测试。最后两条命令将 Wasm 后端生成的 SVG 与仓库中的 CellNib 输出逐字节比对。将 `--target wasm` 依次换成 `wasm-gc`、`js` 和 `native`，重复最后两条命令即可复核其他后端。Moon 用 `moonrun` 执行两个 Wasm 目标，用 Node.js 执行 JavaScript 目标。[CellNib 输出](fixtures/box-arrow.cellnib.svg) · [Rust 输出](fixtures/box-arrow.svg)
+`0.3.0` 在四个后端各通过 31 项测试，源码 `ec6b553` 各通过 37 项。最后两条命令将 Wasm 后端生成的 SVG 与仓库中的 CellNib 输出逐字节比对。将 `--target wasm` 依次换成 `wasm-gc`、`js` 和 `native`，重复最后两条命令即可复核其他后端。Moon 用 `moonrun` 执行两个 Wasm 目标，用 Node.js 执行 JavaScript 目标。[CellNib 输出](fixtures/box-arrow.cellnib.svg) · [Rust 输出](fixtures/box-arrow.svg)
 
 要用自己编辑过的图做同样的核对，可以从离线演示下载 SVG，再与各后端的输出比较。[核对浏览器导出与本地构建](../README.md#核对浏览器导出与本地构建)
 
 从 0.3.0 源码构建演示后，浏览器断网打开 `index.html`，可以切换六个示例，编辑、重置并下载 SVG。实际用于逐字节比对的五份下载包括移动前、移动后、把 `s1` 改成 `s9` 的移动前图、原始 FFI 图，以及把 `~` 改成 `-` 的 FFI 图。五份均与 JavaScript 的 `toSvg` 和四个后端 CLI 的 SVG 正文一致。命令行末尾另加一个换行。
+
+要复核最新的 Box 链表图，在源码提交 `ec6b553` 执行 `moon run tools/build-demo.mbtx`，断网打开 `demo/index.html`，将 Box 原稿完整粘贴到编辑框。画布应为 696 × 176，下载文件应为 6,000 字节，SHA-256 为 `8a647af1d54eb018d3f39844d85b72243fef6106fe4e179480a142ad69c6ea02`。将下载文件保存为 `_build/box-list.download.svg` 后，可运行以下命令对照四个后端。[Box 原稿](course/smart-pointers--box-2.bob)
+
+```sh
+for backend in js native wasm wasm-gc; do
+  moon run --target "$backend" verification -- "$(cat verification/course/smart-pointers--box-2.bob)" > "_build/box-list.$backend.svg" || exit 1
+  (cat _build/box-list.download.svg && printf '\n') | cmp - "_build/box-list.$backend.svg" || exit 1
+done
+```
 
 ## 重新生成 Rust 参考图
 
