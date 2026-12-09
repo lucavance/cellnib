@@ -3,6 +3,7 @@
 priv enum Example {
   MoveBefore
   MoveAfter
+  FfiBoundary
   Box
   Pipeline
   Branch
@@ -13,6 +14,7 @@ fn Example::source(self : Example) -> String {
   match self {
     MoveBefore => move_before
     MoveAfter => move_after
+    FfiBoundary => ffi_boundary
     Box => box_input
     Pipeline =>
       (
@@ -56,6 +58,7 @@ fn update(model : Model, message : Msg) -> Model {
     Edit(source) => { ..model, source, }
     Choose("move-before") => Model::from_example(MoveBefore)
     Choose("move-after") => Model::from_example(MoveAfter)
+    Choose("ffi-boundary") => Model::from_example(FfiBoundary)
     Choose("box") => Model::from_example(Box)
     Choose("pipeline") => Model::from_example(Pipeline)
     Choose("branch") => Model::from_example(Branch)

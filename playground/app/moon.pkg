@@ -51,3 +51,14 @@ dev_build(
   input: "../../verification/course/memory-management--move-2.bob",
   output: "after.generated.mbt",
 )
+
+rule(
+  name: "ffi-boundary",
+  command: ":embed -i $input -o $output --name ffi_boundary --text",
+)
+
+dev_build(
+  rule: "ffi-boundary",
+  input: "../../verification/course/unsafe-deep-dive--ffi--strategies-2.bob",
+  output: "ffi.generated.mbt",
+)

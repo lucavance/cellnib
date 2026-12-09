@@ -2,9 +2,14 @@ CellNib 0.2.0
 
 The “Before move to s2” and “After move to s2” diagram sources in the playground
 are from Comprehensive Rust, “Move Semantics”, Copyright 2023 Google LLC.
-They are reproduced as character diagrams and rendered by CellNib under
-CC BY 4.0. See LICENSE-CC-BY and https://creativecommons.org/licenses/by/4.0/.
 https://github.com/google/comprehensive-rust/blob/fe9f54e3e164901c5ada65b8daa39f7e2eba56ca/src/memory-management/move.md
+
+The Unicode FFI boundary diagram is from Comprehensive Rust, “FFI Strategies”,
+Copyright 2026 Google LLC.
+https://github.com/google/comprehensive-rust/blob/fe9f54e3e164901c5ada65b8daa39f7e2eba56ca/src/unsafe-deep-dive/ffi/strategies.md#L28
+
+These character diagrams are reproduced from the course and rendered by CellNib
+under CC BY 4.0. See LICENSE-CC-BY and https://creativecommons.org/licenses/by/4.0/.
 
 CellNib is a MoonBit port of Svgbob 0.7.6.
 Svgbob is Copyright 2016 Jovansonlee B. Cesar.

@@ -6,7 +6,7 @@
 priv enum Stroke {
   Solid
   Dashed
-  OpenCircle
+  OpenCircle(dashed~ : Bool)
 }
 
 ///|
@@ -41,7 +41,8 @@ fn Fragment::write_svg(self : Fragment, out : StringBuilder) -> Unit {
       let attrs = match style {
         Solid => ""
         Dashed => " stroke-dasharray=\"8\""
-        OpenCircle => OpenEndAttr
+        OpenCircle(dashed=false) => OpenEndAttr
+        OpenCircle(dashed=true) => " stroke-dasharray=\"8\"" + OpenEndAttr
       }
       out.write_string(
         "<line x1=\"\{x1}\" y1=\"\{y1}\" x2=\"\{x2}\" y2=\"\{y2}\"\{attrs}/>\n",

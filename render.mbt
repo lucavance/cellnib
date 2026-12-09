@@ -5,8 +5,8 @@
 // Changes: Luca, 2026. Merge orthogonal strokes in the grid and write SVG directly.
 
 ///|
-/// Renders an ASCII diagram with horizontal and vertical strokes, junctions,
-/// arrows, rounded corners, dashed columns, pointer markers and text. Coordinates use Svgbob's default 8 × 16 pixel cells.
+/// Renders an ASCII or Unicode box diagram with orthogonal strokes, junctions,
+/// arrows, rounded corners, dashed strokes, pointer markers and text. Coordinates use Svgbob's default 8 × 16 pixel cells.
 ///
 /// ```mbt check
 /// test {
@@ -78,7 +78,7 @@ pub fn render(input : String) -> Diagram {
               y * 16 + 12,
               x * 8 + 4,
               y * 16 + 8,
-              style=OpenCircle,
+              style=OpenCircle(dashed=false),
             )
           }
         }

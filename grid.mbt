@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from crates/svgbob/src/buffer/cell_buffer.rs and
-// crates/svgbob/src/map/ascii_map.rs
+// crates/svgbob/src/map/{ascii_map,unicode_map}.rs
 // in Svgbob 0.7.6. Copyright 2016 Jovansonlee B. Cesar.
 // Changes: Luca, 2026. Use ragged MoonBit rows and classify orthogonal joins.
 
@@ -59,7 +59,11 @@ fn Grid::at(self : Grid, x : Int32, y : Int32) -> Char {
 
 ///|
 fn connects(ch : Char, stroke : Char) -> Bool {
-  ch == stroke || ch == '+'
+  match stroke {
+    '-' => ch is ('-' | '+' | '─' | '~')
+    '|' => ch is ('|' | '+' | '│')
+    _ => false
+  }
 }
 
 ///|
@@ -79,14 +83,21 @@ priv enum Mark {
 ///|
 fn Grid::is_broken(self : Grid, x : Int32, y : Int32) -> Bool {
   self.at(x, y) == ':' &&
-  (self.at(x, y - 1) is (':' | '|') || self.at(x, y + 1) is (':' | '|'))
+  (
+    self.at(x, y - 1) is (':' | '|' | '│') ||
+    self.at(x, y + 1) is (':' | '|' | '│')
+  )
 }
 
 ///|
 fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
   match self.at(x, y) {
-    '-' => Horizontal
-    '|' => Vertical
+    '-' | '─' | '~' => Horizontal
+    '|' | '│' => Vertical
+    '╭' => Corner(right=true, down=true)
+    '╮' => Corner(right=false, down=true)
+    '╰' => Corner(right=true, down=false)
+    '╯' => Corner(right=false, down=false)
     '+' if connects(self.at(x - 1, y), '-') ||
       connects(self.at(x + 1, y), '-') ||
       connects(self.at(x, y - 1), '|') ||
@@ -103,8 +114,8 @@ fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
         Label
       }
     }
-    'o' if self.at(x - 1, y) == '-' ||
-      self.at(x + 1, y) == '-' ||
+    'o' if self.at(x - 1, y) is ('-' | '~' | '─') ||
+      self.at(x + 1, y) is ('-' | '~' | '─') ||
       self.at(x, y - 1) == '|' ||
       self.at(x, y + 1) == '|' => OpenEnd
     '>' | '<' => {

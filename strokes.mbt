@@ -81,7 +81,7 @@ fn Grid::write_vertical(
   if dashed {
     write_line(out, cx, start, cx, end, style=Dashed)
   } else if self.at(x, row) == 'o' && end == row * CellHeight {
-    write_line(out, cx, start, cx, end + 8, style=OpenCircle)
+    write_line(out, cx, start, cx, end + 8, style=OpenCircle(dashed=false))
   } else {
     write_line(out, cx, start, cx, end)
   }
@@ -98,8 +98,10 @@ fn Grid::write_horizontal(
     return
   }
   let mut last = x
+  let mut dashed = self.at(x, y) == '~'
   while connects(self.at(last + 1, y), '-') {
     last += 1
+    dashed = dashed || self.at(last, y) == '~'
   }
   let mut start = x * CellWidth
   if self.at(x, y) == '+' {
@@ -111,16 +113,23 @@ fn Grid::write_horizontal(
   }
   let cy = y * CellHeight + 8
   if self.at(x - 1, y) == 'o' &&
-    self.at(x, y) == '-' &&
+    self.at(x, y) is ('-' | '~' | '─') &&
     self.at(x - 2, y) != '-' {
     let split = (start + 8).min(end)
-    write_line(out, split, cy, start - 4, cy, style=OpenCircle)
+    write_line(out, split, cy, start - 4, cy, style=OpenCircle(dashed~))
     start = split
   }
-  if self.at(last + 1, y) == 'o' && self.at(last, y) == '-' {
-    write_line(out, start, cy, end + 4, cy, style=OpenCircle)
+  if self.at(last + 1, y) == 'o' && self.at(last, y) is ('-' | '~' | '─') {
+    write_line(out, start, cy, end + 4, cy, style=OpenCircle(dashed~))
   } else if start < end {
-    write_line(out, start, cy, end, cy)
+    write_line(
+      out,
+      start,
+      cy,
+      end,
+      cy,
+      style=if dashed { Dashed } else { Solid },
+    )
   }
 }
 

@@ -132,6 +132,7 @@ async fn main {
   let mut passed = 0
   let mut total = 0
   let mut errors = 0
+  let originals : Map[String,Bool] = Map([])
   for
     row in @fs.read_file("verification/course/index.tsv")
     .text()
@@ -141,8 +142,8 @@ async fn main {
     let id = fields[0].to_owned()
     let prefix = "verification/course/" + id
     let current = work + "/" + id
+    let input = @fs.read_file(prefix + ".bob").text()
     let result = try {
-      let input = @fs.read_file(prefix + ".bob").text()
       let drawing = @shell.Cmd(renderer, [input]).output()
       if drawing.exit_code() != 0 {
         fail(drawing.stderr())
@@ -152,7 +153,6 @@ async fn main {
       raster(current + ".svg", current + ".moon.png")
       if @fs.read_file(current + ".rust.png").binary() ==
         @fs.read_file(current + ".moon.png").binary() {
-        passed += 1
         "通过 | 成对渲染的 PNG 一致"
       } else if pixel_difference(current) is Some(location) {
         "差异 | " +
@@ -169,13 +169,17 @@ async fn main {
         "待核验 | " + e.to_string().replace_all(old="\n", new=" ")
       }
     }
+    let matches = result.has_prefix("通过 |")
+    if matches { passed += 1 }
+    originals[input] = matches && originals.get(input).unwrap_or(true)
     total += 1
     rows.write_string(
       "| [\{fields[1]} · L\{fields[2]}](https://github.com/google/comprehensive-rust/blob/fe9f54e3e164901c5ada65b8daa39f7e2eba56ca/\{fields[1]}#L\{fields[2]}) | [输入](course/\{id}.bob) · [Rust](course/\{id}.svg) | \{result} |\n",
     )
   }
   guard total == 28 else { fail("Expected 28 cases") }
-  let summary = "通过 \{passed}/\{total}，有差异 \{total - passed - errors} 张，待核验 \{errors} 张。"
+  let unique_passed = originals.values().count_if(ok => ok)
+  let summary = "通过 \{passed}/\{total}，有差异 \{total - passed - errors} 张，待核验 \{errors} 张。按相同的字符原稿去重，通过 \{unique_passed}/\{originals.length()} 份。"
   let report = "# 课程图兼容报告\n\n" +
     summary +
     "在同一环境用 CairoSVG 2.9.1 栅格化 Rust 与 MoonBit 输出。PNG 字节不同时，再用 PyPNG 比较 RGB 像素，列出尺寸差异或首个不同像素的坐标。两份 PNG 和本次实际 SVG 保存在 `_build/course-check/`。\n\n| 课程原文 | 样例 | 结果 | 对照说明 |\n| --- | --- | --- | --- |\n" +
