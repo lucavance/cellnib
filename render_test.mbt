@@ -2,6 +2,10 @@
 #derive(Eq, Compare, @debug.Debug)
 priv enum Shape {
   Line(Int32, Int32, Int32, Int32)
+  Broken(Int32, Int32, Int32, Int32)
+  OpenMarker(Int32, Int32, Int32, Int32)
+  Arc(String)
+  RoundedRect(Int32, Int32, Int32, Int32, Int32)
   Polygon(String)
   Label(Int32, Int32, String)
 }
@@ -35,6 +39,10 @@ fn collect_shapes(node : @xml.Element, shapes : Array[Shape]) -> Unit raise {
       let y = coord(node, "y")
       let right = x + coord(node, "width")
       let bottom = y + coord(node, "height")
+      if node.attr("rx") is Some(rx) && rx != "0" {
+        shapes.push(RoundedRect(x, y, right, bottom, @string.parse_int(rx)))
+        return
+      }
       shapes.append([
         Line(x, y, right, y),
         Line(x, y, x, bottom),
@@ -42,15 +50,23 @@ fn collect_shapes(node : @xml.Element, shapes : Array[Shape]) -> Unit raise {
         Line(x, bottom, right, bottom),
       ])
     }
-    "line" =>
-      shapes.push(
-        Line(
-          coord(node, "x1"),
-          coord(node, "y1"),
-          coord(node, "x2"),
-          coord(node, "y2"),
-        ),
-      )
+    "line" => {
+      let a = coord(node, "x1")
+      let b = coord(node, "y1")
+      let c = coord(node, "x2")
+      let d = coord(node, "y2")
+      let classes = node.attr("class").unwrap_or("").split(" ").collect()
+      if classes.contains("broken") ||
+        node.attr("stroke-dasharray") == Some("8") {
+        shapes.push(Broken(a, b, c, d))
+      } else if classes.contains("end_marked_open_circle") ||
+        node.attr("marker-end") == Some("url(#open_circle)") {
+        shapes.push(OpenMarker(a, b, c, d))
+      } else {
+        shapes.push(Line(a, b, c, d))
+      }
+    }
+    "path" => shapes.push(Arc(attr(node, "d")))
     "polygon" => shapes.push(Polygon(attr(node, "points")))
     "text" =>
       shapes.push(

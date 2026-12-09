@@ -6,7 +6,7 @@
 
 ///|
 /// Renders an ASCII diagram with horizontal and vertical strokes, junctions,
-/// right arrows and text. Coordinates use Svgbob's default 8 × 16 pixel cells.
+/// arrows, rounded corners, dashed columns, pointer markers and text. Coordinates use Svgbob's default 8 × 16 pixel cells.
 ///
 /// ```mbt check
 /// test {
@@ -39,6 +39,7 @@ pub fn render(input : String) -> Diagram {
   out.write_string(
     "<g stroke=\"black\" stroke-width=\"2\" stroke-linecap=\"round\" fill=\"black\" font-family=\"Iosevka Fixed, monospace\" font-size=\"14\">\n",
   )
+  let mut has_marker = false
   for y, row in grid.rows {
     let mut x = 0
     while x < row.length() {
@@ -55,60 +56,56 @@ pub fn render(input : String) -> Diagram {
           out.write_string("</text>\n")
           continue
         }
-        Horizontal => grid.write_stroke(out, x, y, '-')
-        Vertical => grid.write_stroke(out, x, y, '|')
-        Join => {
-          grid.write_stroke(out, x, y, '-')
-          grid.write_stroke(out, x, y, '|')
+        Horizontal => grid.write_horizontal(out, x, y)
+        Vertical | BrokenVertical => grid.write_vertical(out, x, y)
+        Corner(right~, down~) => {
+          write_corner(out, x, y, right~, down~)
+          grid.write_vertical(out, x, y)
         }
-        RightArrow(filled~, outlined~) =>
-          write_arrow(out, x, y, filled~, outlined~)
+        OpenEnd => {
+          has_marker = true
+          if grid.at(x, y + 1) == '|' && grid.at(x, y - 1) != '|' {
+            write_line(
+              out,
+              x * 8 + 4,
+              y * 16 + 12,
+              x * 8 + 4,
+              y * 16 + 8,
+              attributes=OpenEndAttr,
+            )
+          }
+        }
+        Join => {
+          grid.write_horizontal(out, x, y)
+          grid.write_vertical(out, x, y)
+        }
+        HorizontalArrow(right~, filled~, outlined~) =>
+          write_arrow(out, x, y, right~, filled~, outlined~)
+        VerticalArrow(down~, filled~) => {
+          grid.write_vertical(out, x, y)
+          write_vertical_arrow(out, x, y, down~, filled~)
+        }
         Space => ()
       }
       x += 1
     }
   }
-  out.write_string("</g>\n</svg>")
+  for literal in grid.literals {
+    let (x, y, label) = literal
+    out.write_string(
+      "<text x=\"\{x*8+2}\" y=\"\{y*16+12}\" stroke=\"none\" xml:space=\"preserve\">",
+    )
+    for ch in label {
+      write_xml_char(out, ch)
+    }
+    out.write_string("</text>\n")
+  }
+  out.write_string("</g>\n")
+  if has_marker {
+    out.write_string(MarkerDefs)
+  }
+  out.write_string("</svg>")
   { svg: out.to_string(), width: grid.width, height: grid.height, }
-}
-
-///|
-/// Emit each run from its first cell. A '+' ends at its center, while a
-/// standalone dash or bar fills its cell from boundary to boundary.
-fn Grid::write_stroke(
-  self : Grid,
-  out : StringBuilder,
-  x : Int32,
-  y : Int32,
-  stroke : Char,
-) -> Unit {
-  let (dx, dy) = if stroke == '-' { (1, 0) } else { (0, 1) }
-  if connects(self.at(x - dx, y - dy), stroke) {
-    return
-  }
-  let mut end_x = x
-  let mut end_y = y
-  while connects(self.at(end_x + dx, end_y + dy), stroke) {
-    end_x += dx
-    end_y += dy
-  }
-  let half_w = CellWidth / 2
-  let half_h = CellHeight / 2
-  let mut x1 = x * CellWidth + half_w
-  let mut y1 = y * CellHeight + half_h
-  let mut x2 = end_x * CellWidth + half_w
-  let mut y2 = end_y * CellHeight + half_h
-  if self.at(x, y) != '+' {
-    x1 -= dx * half_w
-    y1 -= dy * half_h
-  }
-  if self.at(end_x, end_y) != '+' {
-    x2 += dx * half_w
-    y2 += dy * half_h
-  }
-  if x1 != x2 || y1 != y2 {
-    write_line(out, x1, y1, x2, y2)
-  }
 }
 
 ///|
@@ -118,9 +115,10 @@ fn write_line(
   y1 : Int32,
   x2 : Int32,
   y2 : Int32,
+  attributes~ : String = "",
 ) -> Unit {
   out.write_string(
-    "<line x1=\"\{x1}\" y1=\"\{y1}\" x2=\"\{x2}\" y2=\"\{y2}\"/>\n",
+    "<line x1=\"\{x1}\" y1=\"\{y1}\" x2=\"\{x2}\" y2=\"\{y2}\"\{attributes}/>\n",
   )
 }
 
@@ -129,11 +127,12 @@ fn write_arrow(
   out : StringBuilder,
   x : Int32,
   y : Int32,
+  right~ : Bool,
   filled~ : Bool,
   outlined~ : Bool,
 ) -> Unit {
-  let base = x * CellWidth
-  let tip = base + CellWidth
+  let base = if right { x * CellWidth } else { (x + 1) * CellWidth }
+  let tip = if right { (x + 1) * CellWidth } else { x * CellWidth }
   let center = y * CellHeight + CellHeight / 2
   let top = center - CellHeight / 4
   let bottom = center + CellHeight / 4

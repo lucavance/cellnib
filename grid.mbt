@@ -7,6 +7,7 @@
 ///|
 priv struct Grid {
   rows : Array[Array[Char]]
+  literals : Array[(Int32, Int32, String)]
   width : Int32
   height : Int32
 }
@@ -25,10 +26,12 @@ fn blank(ch : Char) -> Bool {
 ///|
 fn Grid::from_text(input : String) -> Grid {
   let rows = []
+  let literals = []
   let mut last_column = 0
   let mut last_row = 0
   for line in input.split("\n") {
     let row = line.iter().collect()
+    extract_literals(row, rows.length(), literals)
     for column, ch in row {
       if !blank(ch) {
         last_column = last_column.max(column)
@@ -39,6 +42,7 @@ fn Grid::from_text(input : String) -> Grid {
   }
   {
     rows,
+    literals,
     width: (last_column + 2) * CellWidth,
     height: (last_row + 2) * CellHeight,
   }
@@ -65,7 +69,17 @@ priv enum Mark {
   Horizontal
   Vertical
   Join
-  RightArrow(filled~ : Bool, outlined~ : Bool)
+  BrokenVertical
+  Corner(right~ : Bool, down~ : Bool)
+  OpenEnd
+  HorizontalArrow(right~ : Bool, filled~ : Bool, outlined~ : Bool)
+  VerticalArrow(down~ : Bool, filled~ : Bool)
+}
+
+///|
+fn Grid::is_broken(self : Grid, x : Int32, y : Int32) -> Bool {
+  self.at(x, y) == ':' &&
+  (self.at(x, y - 1) is (':' | '|') || self.at(x, y + 1) is (':' | '|'))
 }
 
 ///|
@@ -77,13 +91,41 @@ fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
       connects(self.at(x + 1, y), '-') ||
       connects(self.at(x, y - 1), '|') ||
       connects(self.at(x, y + 1), '|') => Join
-    '>' => {
-      let left = self.at(x - 1, y)
-      let shaft_on_left = connects(left, '-')
-      let filled = shaft_on_left || left == '>'
-      let outlined = !shaft_on_left && connects(self.at(x + 1, y), '-')
+    ':' if self.is_broken(x, y) => BrokenVertical
+    '.' | '\'' | '`' => {
+      let down = self.at(x, y) == '.'
+      let side = self.at(x, if down { y + 1 } else { y - 1 })
+      let right = connects(self.at(x + 1, y), '-')
+      if (right || connects(self.at(x - 1, y), '-')) &&
+        (side == ':' || connects(side, '|')) {
+        Corner(right~, down~)
+      } else {
+        Label
+      }
+    }
+    'o' if self.at(x - 1, y) == '-' ||
+      self.at(x + 1, y) == '-' ||
+      self.at(x, y - 1) == '|' ||
+      self.at(x, y + 1) == '|' => OpenEnd
+    '>' | '<' => {
+      let right = self.at(x, y) == '>'
+      let direction = if right { 1 } else { -1 }
+      let behind = self.at(x - direction, y)
+      let shaft = connects(behind, '-')
+      let filled = shaft || behind == self.at(x, y)
+      let outlined = !shaft && connects(self.at(x + direction, y), '-')
       if filled || outlined {
-        RightArrow(filled~, outlined~)
+        HorizontalArrow(right~, filled~, outlined~)
+      } else {
+        Label
+      }
+    }
+    '^' | 'V' | 'v' => {
+      let down = self.at(x, y) != '^'
+      let direction = if down { 1 } else { -1 }
+      let filled = connects(self.at(x, y - direction), '|')
+      if filled || connects(self.at(x, y + direction), '|') {
+        VerticalArrow(down~, filled~)
       } else {
         Label
       }

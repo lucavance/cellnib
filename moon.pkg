@@ -25,3 +25,47 @@ dev_build(
   input: "verification/fixtures/box-arrow.svg",
   output: "box_reference_test.mbt",
 )
+
+rule(
+  name: "move-before",
+  command: ":embed -i $input -o $output --name move_before --text",
+)
+
+dev_build(
+  rule: "move-before",
+  input: "verification/course/memory-management--move-1.bob",
+  output: "before_input_test.mbt",
+)
+
+rule(
+  name: "rust-before",
+  command: ":embed -i $input -o $output --name rust_before --text",
+)
+
+dev_build(
+  rule: "rust-before",
+  input: "verification/course/memory-management--move-1.svg",
+  output: "before_reference_test.mbt",
+)
+
+rule(
+  name: "move-after",
+  command: ":embed -i $input -o $output --name move_after --text",
+)
+
+dev_build(
+  rule: "move-after",
+  input: "verification/course/memory-management--move-2.bob",
+  output: "after_input_test.mbt",
+)
+
+rule(
+  name: "rust-after",
+  command: ":embed -i $input -o $output --name rust_after --text",
+)
+
+dev_build(
+  rule: "rust-after",
+  input: "verification/course/memory-management--move-2.svg",
+  output: "after_reference_test.mbt",
+)
