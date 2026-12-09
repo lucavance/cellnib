@@ -1,4 +1,16 @@
-# 验证方框箭头图
+# 验证 CellNib 的渲染结果
+
+## 28 张课程图
+
+在仓库根目录运行下面的命令，重新生成逐图报告。脚本需要 Moon、uvx 和 Cairo 动态库。首次运行会下载固定版本的 CairoSVG 与 PyPNG，执行比较时使用同一台机器的字体。Git 已保存原始字符图和相应的 Rust 参考 SVG。[逐图报告](course-report.md) · [输入来源与生成方法](course/README.md)
+
+```sh
+moon run tools/check-course.mbtx
+```
+
+0.1.0 的初始对照为 0/28。0.2.0 通过 8/28，余下 20 张均已完成比较。打开 `_build/course-check/` 中同名的 `.rust.png` 和 `.moon.png`，可按报告的像素坐标定位差异。课程移动前、移动后两张图另有四后端黑盒测试，直接核对画布、文字位置、圆角路径、虚线和带标记的线段。[课程回归测试](../course_test.mbt)
+
+## 本地回归与方框样例
 
 从仓库根目录运行黑盒测试。构建工具将仓库里的输入和 Rust 参考 SVG 编入测试包，在 JavaScript、Native、Wasm 和 Wasm GC 上运行同一组测试，用 XML 解析器读取输出并核对几何元素。首次运行时 Moon 获取测试依赖 `marianoguerra/xml@0.2.2`。渲染库本身只使用 MoonBit 核心库。
 
@@ -9,9 +21,11 @@ moon run --target wasm verification -- "$(cat verification/fixtures/box-arrow.bo
 cmp _build/box-arrow.svg verification/fixtures/box-arrow.cellnib.svg
 ```
 
-此次四个后端各通过 14 项测试。最后两条命令将 Wasm 后端生成的 SVG 与仓库中的 CellNib 输出逐字节比对。将 `--target wasm` 依次换成 `wasm-gc`、`js` 和 `native`，重复最后两条命令即可复核其他后端。Moon 用 `moonrun` 执行两个 Wasm 目标，用 Node.js 执行 JavaScript 目标。[CellNib 输出](fixtures/box-arrow.cellnib.svg) · [Rust 输出](fixtures/box-arrow.svg)
+0.2.0 在四个后端各通过 23 项测试。最后两条命令将 Wasm 后端生成的 SVG 与仓库中的 CellNib 输出逐字节比对。将 `--target wasm` 依次换成 `wasm-gc`、`js` 和 `native`，重复最后两条命令即可复核其他后端。Moon 用 `moonrun` 执行两个 Wasm 目标，用 Node.js 执行 JavaScript 目标。[CellNib 输出](fixtures/box-arrow.cellnib.svg) · [Rust 输出](fixtures/box-arrow.svg)
 
 要用自己编辑过的图做同样的核对，可以从离线演示下载 SVG，再与各后端的输出比较。[核对浏览器导出与本地构建](../README.md#核对浏览器导出与本地构建)
+
+从 0.2.0 源码构建演示后，浏览器在屏蔽外部请求的情况下可切换五个示例、重置文字与下载 SVG。移动前、移动后以及移动前将 `s1` 改为 `s9` 的三份下载内容，都与四个后端用相同输入生成的 SVG 正文逐字节一致。命令行末尾另加一个换行。
 
 ## 重新生成 Rust 参考图
 

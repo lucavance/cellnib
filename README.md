@@ -4,7 +4,7 @@ A MoonBit port of Svgbob for rendering ASCII diagrams as SVG.
 
 CellNib 将字符图渲染为 SVG。**MoonBit 可以把同一份渲染核心编译为 JavaScript、原生代码（Native）、Wasm 和 Wasm GC。** 浏览器中的离线编辑器、Node.js 文档脚本和原生构建工具可以共用这套渲染规则。[各后端的调用方式](#渲染后端)
 
-本地模块 `lampclaw/cellnib` 的开发版本为 `0.1.0`。根包函数 `to_svg(input : String) -> String` 支持横线、竖线、直角边框、交点、向右箭头和文字。可以直接把多行文本交给渲染器。
+参赛候选版为 `lampclaw/cellnib@0.2.0`。`to_svg(input : String) -> String` 接收多行字符图。渲染器支持正交连线、四向箭头、圆角、竖向虚线、空心指针端点和双引号文字。
 
 ```moonbit
 fn diagram() -> String {
@@ -14,7 +14,7 @@ fn diagram() -> String {
 
 ![CellNib 渲染的带文字方框和右向箭头](verification/fixtures/box-arrow.cellnib.svg)
 
-浏览器演示提供方框与箭头、处理流程和分支连线三份可编辑的源稿。把默认示例里的 `Cell` 改成 `Moon`，预览会随输入更新，“下载 SVG”会保存当前图形。[演示源码](playground/app/main.mbt)
+浏览器默认打开 Google《Comprehensive Rust》移动前的栈堆图。把 `s1` 改成 `s9`，预览和下载都会更新。切换到移动后图，可以看到 `s2` 指向同一段堆内存。示例菜单也保留了方框、流程和分支。两张栈堆图都与 Rust 参考图逐像素一致，完整课程样例集通过 8/28。[离线演示源码](playground/app/main.mbt) · [逐图对照报告](verification/course-report.md)
 
 ### 渲染后端
 
@@ -34,7 +34,7 @@ moon test --target all
 moon run --target native verification -- "$(cat verification/fixtures/box-arrow.bob)"
 ```
 
-几何兼容范围以 ASCII 网格和 Svgbob 的默认尺寸为准。渲染使用 MoonBit 核心库，黑盒测试用 XML 解析器读取参考图。更多方向的箭头与圆角列入后续开发。[Rust 参考图](verification/fixtures/box-arrow.svg) · [验证说明](verification/README.md) · [开发路线](docs/development.md)
+几何兼容范围以 ASCII 网格和 Svgbob 的默认尺寸为准。渲染使用 MoonBit 核心库，黑盒测试用 XML 解析器读取参考图。Unicode 框线、全角字符宽度及部分复杂连接仍有差异。[Rust 参考图](verification/fixtures/box-arrow.svg) · [验证说明](verification/README.md) · [开发路线](docs/development.md)
 
 ### 打开或构建浏览器演示
 
@@ -63,4 +63,6 @@ moon run --target native verification -- "$(sed 's/Cell/Moon/' verification/fixt
 
 ## 来源与授权
 
-本项目是 Svgbob 0.7.6 的独立 MoonBit 移植，沿用 Apache-2.0。上游版权声明为 `Copyright 2016 Jovansonlee B. Cesar`。直接移植的文件按来源指引注明对应的 Rust 路径和修改内容。[LICENSE](LICENSE) · [来源指引](docs/upstream.md) · [Svgbob 上游](https://github.com/ivanceras/svgbob)
+本项目是 Svgbob 0.7.6 的独立 MoonBit 移植，沿用 Apache-2.0。上游版权声明为 `Copyright 2016 Jovansonlee B. Cesar`。课程字符图、参考 SVG 及演示中的两幅示例按 CC BY 4.0 提供。逐图来源与作者见课程索引。[课程署名与许可证](verification/course/README.md)
+
+直接移植的文件按来源指引注明对应的 Rust 路径和修改内容。[LICENSE](LICENSE) · [来源指引](docs/upstream.md) · [Svgbob 上游](https://github.com/ivanceras/svgbob)
