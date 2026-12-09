@@ -1,10 +1,10 @@
-CellNib 0.2.0
+CellNib 0.3.0
 
 The “Before move to s2” and “After move to s2” diagram sources in the playground
 are from Comprehensive Rust, “Move Semantics”, Copyright 2023 Google LLC.
 https://github.com/google/comprehensive-rust/blob/fe9f54e3e164901c5ada65b8daa39f7e2eba56ca/src/memory-management/move.md
 
-The Unicode FFI boundary diagram is from Comprehensive Rust, “FFI Strategies”,
+The Unicode FFI boundary diagram is from Comprehensive Rust, “Strategies of interop”,
 Copyright 2026 Google LLC.
 https://github.com/google/comprehensive-rust/blob/fe9f54e3e164901c5ada65b8daa39f7e2eba56ca/src/unsafe-deep-dive/ffi/strategies.md#L28
 

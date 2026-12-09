@@ -132,7 +132,7 @@ async fn main {
   let mut passed = 0
   let mut total = 0
   let mut errors = 0
-  let originals : Map[String,Bool] = Map([])
+  let originals : Map[String, Bool] = Map([])
   for
     row in @fs.read_file("verification/course/index.tsv")
     .text()
@@ -142,8 +142,10 @@ async fn main {
     let id = fields[0].to_owned()
     let prefix = "verification/course/" + id
     let current = work + "/" + id
-    let input = @fs.read_file(prefix + ".bob").text()
-    let result = try {
+    let mut original = None
+    let (matches, result) = try {
+      let input = @fs.read_file(prefix + ".bob").text()
+      original = Some(input)
       let drawing = @shell.Cmd(renderer, [input]).output()
       if drawing.exit_code() != 0 {
         fail(drawing.stderr())
@@ -153,25 +155,30 @@ async fn main {
       raster(current + ".svg", current + ".moon.png")
       if @fs.read_file(current + ".rust.png").binary() ==
         @fs.read_file(current + ".moon.png").binary() {
-        "通过 | 成对渲染的 PNG 一致"
+        (true, "通过 | 成对渲染的 PNG 一致")
       } else if pixel_difference(current) is Some(location) {
-        "差异 | " +
-        explain(@fs.read_file(prefix + ".svg").text(), drawing.stdout()) +
-        "，" +
-        location
+        (
+          false,
+          "差异 | " +
+          explain(@fs.read_file(prefix + ".svg").text(), drawing.stdout()) +
+          "，" +
+          location,
+        )
       } else {
-        passed += 1
-        "通过 | 解码后的 RGB 像素一致"
+        (true, "通过 | 解码后的 RGB 像素一致")
       }
     } catch {
       e => {
         errors += 1
-        "待核验 | " + e.to_string().replace_all(old="\n", new=" ")
+        (false, "待核验 | " + e.to_string().replace_all(old="\n", new=" "))
       }
     }
-    let matches = result.has_prefix("通过 |")
-    if matches { passed += 1 }
-    originals[input] = matches && originals.get(input).unwrap_or(true)
+    if matches {
+      passed += 1
+    }
+    if original is Some(input) {
+      originals[input] = matches && originals.get(input).unwrap_or(true)
+    }
     total += 1
     rows.write_string(
       "| [\{fields[1]} · L\{fields[2]}](https://github.com/google/comprehensive-rust/blob/fe9f54e3e164901c5ada65b8daa39f7e2eba56ca/\{fields[1]}#L\{fields[2]}) | [输入](course/\{id}.bob) · [Rust](course/\{id}.svg) | \{result} |\n",
