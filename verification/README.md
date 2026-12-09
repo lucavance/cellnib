@@ -1,15 +1,17 @@
 # 验证方框箭头图
 
-从仓库根目录运行黑盒测试。构建工具将仓库里的输入和 Rust 参考 SVG 编入测试包，在两种后端上用 XML 解析器读取输出并核对几何元素。首次运行时 Moon 获取测试依赖 `marianoguerra/xml@0.2.2`。渲染库本身只使用 MoonBit 核心库。
+从仓库根目录运行黑盒测试。构建工具将仓库里的输入和 Rust 参考 SVG 编入测试包，在 JavaScript、Native、Wasm 和 Wasm GC 上运行同一组测试，用 XML 解析器读取输出并核对几何元素。首次运行时 Moon 获取测试依赖 `marianoguerra/xml@0.2.2`。渲染库本身只使用 MoonBit 核心库。
 
 ```sh
 moon check
-moon test --target js
-moon test --target native
-moon run --target native verification -- "$(cat verification/fixtures/box-arrow.bob)"
+moon test --target all
+moon run --target wasm verification -- "$(cat verification/fixtures/box-arrow.bob)" > _build/box-arrow.svg
+cmp _build/box-arrow.svg verification/fixtures/box-arrow.cellnib.svg
 ```
 
-最后一条命令将 CellNib SVG 写到标准输出。把目标改为 `js` 可用 Node.js 验证相同的输入。仓库已保留两个实现各自产生的样例。[CellNib 输出](fixtures/box-arrow.cellnib.svg) · [Rust 输出](fixtures/box-arrow.svg)
+此次四个后端各通过 14 项测试。最后两条命令将 Wasm 后端生成的 SVG 与仓库中的 CellNib 输出逐字节比对。将 `--target wasm` 依次换成 `wasm-gc`、`js` 和 `native`，重复最后两条命令即可复核其他后端。Moon 用 `moonrun` 执行两个 Wasm 目标，用 Node.js 执行 JavaScript 目标。[CellNib 输出](fixtures/box-arrow.cellnib.svg) · [Rust 输出](fixtures/box-arrow.svg)
+
+要用自己编辑过的图做同样的核对，可以从离线演示下载 SVG，再与各后端的输出比较。[核对浏览器导出与本地构建](../README.md#核对浏览器导出与本地构建)
 
 ## 重新生成 Rust 参考图
 
