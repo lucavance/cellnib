@@ -36,3 +36,8 @@ test "round and square reference rectangles are distinct" {
     scene(square) != scene(square.replace_all(old="rx=\"0\"", new="rx=\"4\"")),
   )
 }
+
+///|
+test "course FFI diagram agrees with the Rust scene including its dashed arrow" {
+  assert_eq(scene(@cellnib.to_svg(ffi_input)), scene(ffi_reference))
+}

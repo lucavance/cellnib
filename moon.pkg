@@ -69,3 +69,25 @@ dev_build(
   input: "verification/course/memory-management--move-2.svg",
   output: "after_reference_test.mbt",
 )
+
+rule(
+  name: "ffi-input",
+  command: ":embed -i $input -o $output --name ffi_input --text",
+)
+
+dev_build(
+  rule: "ffi-input",
+  input: "verification/course/unsafe-deep-dive--ffi--strategies-2.bob",
+  output: "ffi_input_test.mbt",
+)
+
+rule(
+  name: "ffi-reference",
+  command: ":embed -i $input -o $output --name ffi_reference --text",
+)
+
+dev_build(
+  rule: "ffi-reference",
+  input: "verification/course/unsafe-deep-dive--ffi--strategies-2.svg",
+  output: "ffi_reference_test.mbt",
+)

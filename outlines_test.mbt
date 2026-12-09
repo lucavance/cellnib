@@ -19,3 +19,24 @@ test "open corners, shared walls and attached branches remain strokes" {
     assert_false(@cellnib.to_svg(input).contains("<rect x="))
   }
 }
+
+///|
+test "horizontal strokes cross an ASCII vertical bar and end at its center from one side" {
+  check_scene("--|--", 48, 32, [Line(0, 8, 40, 8), Line(20, 0, 20, 16)])
+  check_scene("-||-", 40, 32, [
+    Line(0, 8, 12, 8),
+    Line(12, 0, 12, 16),
+    Line(20, 0, 20, 16),
+    Line(20, 8, 32, 8),
+  ])
+  check_scene("--│--", 48, 32, [
+    Line(0, 8, 16, 8),
+    Line(20, 0, 20, 16),
+    Line(24, 8, 40, 8),
+  ])
+  check_scene("--:--\n  :", 48, 48, [
+    Line(0, 8, 16, 8),
+    Broken(20, 0, 20, 32),
+    Line(24, 8, 40, 8),
+  ])
+}

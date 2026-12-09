@@ -88,28 +88,48 @@ fn Grid::write_vertical(
 }
 
 ///|
+fn horizontal_stroke(ch : Char) -> Bool {
+  ch is ('-' | '─' | '~')
+}
+
+///|
+fn Grid::on_horizontal(self : Grid, x : Int32, y : Int32) -> Bool {
+  let ch = self.at(x, y)
+  connects(ch, '-') ||
+  (
+    ch == '|' &&
+    horizontal_stroke(self.at(x - 1, y)) &&
+    horizontal_stroke(self.at(x + 1, y))
+  )
+}
+
+///|
 fn Grid::write_horizontal(
   self : Grid,
   out : Array[Fragment],
   x : Int32,
   y : Int32,
 ) -> Unit {
-  if connects(self.at(x - 1, y), '-') {
+  if self.on_horizontal(x - 1, y) {
     return
   }
   let mut last = x
   let mut dashed = self.at(x, y) == '~'
-  while connects(self.at(last + 1, y), '-') {
+  while self.on_horizontal(last + 1, y) {
     last += 1
     dashed = dashed || self.at(last, y) == '~'
   }
   let mut start = x * CellWidth
   if self.at(x, y) == '+' {
     start += 4
+  } else if horizontal_stroke(self.at(x, y)) && self.at(x - 1, y) == '|' {
+    start -= 4
   }
   let mut end = (last + 1) * CellWidth
   if self.at(last, y) == '+' {
     end -= 4
+  } else if horizontal_stroke(self.at(last, y)) && self.at(last + 1, y) == '|' {
+    end += 4
   }
   let cy = y * CellHeight + 8
   if self.at(x - 1, y) == 'o' &&

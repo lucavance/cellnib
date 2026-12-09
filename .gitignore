@@ -11,3 +11,5 @@ _build/
 /before_reference_test.mbt
 /after_input_test.mbt
 /after_reference_test.mbt
+/ffi_input_test.mbt
+/ffi_reference_test.mbt
