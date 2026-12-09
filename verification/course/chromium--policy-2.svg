@@ -1,0 +1,209 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="208" class="svgbob">
+  <style>.svgbob line, .svgbob path, .svgbob circle, .svgbob rect, .svgbob polygon {
+  stroke: black;
+  stroke-width: 2;
+  stroke-opacity: 1;
+  fill-opacity: 1;
+  stroke-linecap: round;
+  stroke-linejoin: miter;
+}
+
+.svgbob text {
+  white-space: pre;
+  fill: black;
+  font-family: Iosevka Fixed, monospace;
+  font-size: 14px;
+}
+
+.svgbob rect.backdrop {
+  stroke: none;
+  fill: white;
+}
+
+.svgbob .broken {
+  stroke-dasharray: 8;
+}
+
+.svgbob .filled {
+  fill: black;
+}
+
+.svgbob .bg_filled {
+  fill: white;
+  stroke-width: 1;
+}
+
+.svgbob .nofill {
+  fill: white;
+}
+
+.svgbob .end_marked_arrow {
+  marker-end: url(#arrow);
+}
+
+.svgbob .start_marked_arrow {
+  marker-start: url(#arrow);
+}
+
+.svgbob .end_marked_diamond {
+  marker-end: url(#diamond);
+}
+
+.svgbob .start_marked_diamond {
+  marker-start: url(#diamond);
+}
+
+.svgbob .end_marked_circle {
+  marker-end: url(#circle);
+}
+
+.svgbob .start_marked_circle {
+  marker-start: url(#circle);
+}
+
+.svgbob .end_marked_open_circle {
+  marker-end: url(#open_circle);
+}
+
+.svgbob .start_marked_open_circle {
+  marker-start: url(#open_circle);
+}
+
+.svgbob .end_marked_big_open_circle {
+  marker-end: url(#big_open_circle);
+}
+
+.svgbob .start_marked_big_open_circle {
+  marker-start: url(#big_open_circle);
+}
+
+</style>
+  <defs>
+    <marker id="arrow" viewBox="-2 -2 8 8" refX="4" refY="2" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <polygon points="0,0 0,4 4,2 0,0"></polygon>
+    </marker>
+    <marker id="diamond" viewBox="-2 -2 8 8" refX="4" refY="2" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <polygon points="0,2 2,0 4,2 2,4 0,2"></polygon>
+    </marker>
+    <marker id="circle" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <circle cx="4" cy="4" r="2" class="filled"></circle>
+    </marker>
+    <marker id="open_circle" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <circle cx="4" cy="4" r="2" class="bg_filled"></circle>
+    </marker>
+    <marker id="big_open_circle" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <circle cx="4" cy="4" r="3" class="bg_filled"></circle>
+    </marker>
+  </defs>
+  <rect class="backdrop" x="0" y="0" width="640" height="208"></rect>
+  <rect x="20" y="88" width="128" height="64" class="solid nofill" rx="0"></rect>
+  <line x1="112" y1="120" x2="100" y2="120" class="solid end_marked_open_circle"></line>
+  <rect x="276" y="88" width="136" height="64" class="solid nofill" rx="0"></rect>
+  <polygon points="288,116 296,120 288,124" class="filled"></polygon>
+  <line x1="408" y1="120" x2="396" y2="120" class="solid end_marked_open_circle"></line>
+  <rect x="500" y="88" width="112" height="64" class="solid nofill" rx="0"></rect>
+  <polygon points="520,116 528,120 520,124" class="filled"></polygon>
+  <text x="258" y="12" >Rust</text>
+  <line x1="280" y1="24" x2="288" y2="24" class="solid"></line>
+  <line x1="112" y1="120" x2="288" y2="120" class="solid"></line>
+  <text x="178" y="140" >Language</text>
+  <text x="178" y="156" >boundary</text>
+  <text x="498" y="60" >Existing</text>
+  <text x="498" y="76" >crate</text>
+  <line x1="408" y1="120" x2="520" y2="120" class="solid"></line>
+  <text x="426" y="140" >Crate</text>
+  <text x="426" y="156" >API</text>
+  <line x1="24" y1="24" x2="32" y2="24" class="solid"></line>
+  <line x1="40" y1="24" x2="48" y2="24" class="solid"></line>
+  <line x1="56" y1="24" x2="64" y2="24" class="solid"></line>
+  <line x1="72" y1="24" x2="80" y2="24" class="solid"></line>
+  <line x1="88" y1="24" x2="96" y2="24" class="solid"></line>
+  <line x1="104" y1="24" x2="112" y2="24" class="solid"></line>
+  <line x1="120" y1="24" x2="128" y2="24" class="solid"></line>
+  <line x1="136" y1="24" x2="144" y2="24" class="solid"></line>
+  <line x1="296" y1="24" x2="304" y2="24" class="solid"></line>
+  <line x1="312" y1="24" x2="320" y2="24" class="solid"></line>
+  <line x1="328" y1="24" x2="336" y2="24" class="solid"></line>
+  <line x1="344" y1="24" x2="352" y2="24" class="solid"></line>
+  <line x1="360" y1="24" x2="368" y2="24" class="solid"></line>
+  <line x1="376" y1="24" x2="384" y2="24" class="solid"></line>
+  <line x1="392" y1="24" x2="400" y2="24" class="solid"></line>
+  <line x1="408" y1="24" x2="416" y2="24" class="solid"></line>
+  <line x1="424" y1="24" x2="432" y2="24" class="solid"></line>
+  <line x1="440" y1="24" x2="448" y2="24" class="solid"></line>
+  <line x1="456" y1="24" x2="464" y2="24" class="solid"></line>
+  <line x1="472" y1="24" x2="480" y2="24" class="solid"></line>
+  <line x1="488" y1="24" x2="496" y2="24" class="solid"></line>
+  <line x1="504" y1="24" x2="512" y2="24" class="solid"></line>
+  <line x1="520" y1="24" x2="528" y2="24" class="solid"></line>
+  <line x1="536" y1="24" x2="544" y2="24" class="solid"></line>
+  <line x1="552" y1="24" x2="560" y2="24" class="solid"></line>
+  <line x1="568" y1="24" x2="576" y2="24" class="solid"></line>
+  <line x1="584" y1="24" x2="592" y2="24" class="solid"></line>
+  <line x1="600" y1="24" x2="608" y2="24" class="solid"></line>
+  <text x="18" y="60" >Existing</text>
+  <text x="90" y="60" >Chromium</text>
+  <text x="282" y="60" >Chromium</text>
+  <text x="354" y="60" >Rust</text>
+  <text x="570" y="60" >Rust</text>
+  <line x1="24" y1="184" x2="32" y2="184" class="solid"></line>
+  <line x1="40" y1="184" x2="48" y2="184" class="solid"></line>
+  <line x1="56" y1="184" x2="64" y2="184" class="solid"></line>
+  <line x1="72" y1="184" x2="80" y2="184" class="solid"></line>
+  <line x1="88" y1="184" x2="96" y2="184" class="solid"></line>
+  <line x1="104" y1="184" x2="112" y2="184" class="solid"></line>
+  <line x1="120" y1="184" x2="128" y2="184" class="solid"></line>
+  <line x1="136" y1="184" x2="144" y2="184" class="solid"></line>
+  <line x1="280" y1="184" x2="288" y2="184" class="solid"></line>
+  <line x1="296" y1="184" x2="304" y2="184" class="solid"></line>
+  <line x1="312" y1="184" x2="320" y2="184" class="solid"></line>
+  <line x1="328" y1="184" x2="336" y2="184" class="solid"></line>
+  <line x1="344" y1="184" x2="352" y2="184" class="solid"></line>
+  <line x1="360" y1="184" x2="368" y2="184" class="solid"></line>
+  <line x1="376" y1="184" x2="384" y2="184" class="solid"></line>
+  <line x1="392" y1="184" x2="400" y2="184" class="solid"></line>
+  <line x1="408" y1="184" x2="416" y2="184" class="solid"></line>
+  <line x1="424" y1="184" x2="432" y2="184" class="solid"></line>
+  <line x1="440" y1="184" x2="448" y2="184" class="solid"></line>
+  <line x1="456" y1="184" x2="464" y2="184" class="solid"></line>
+  <line x1="472" y1="184" x2="480" y2="184" class="solid"></line>
+  <line x1="488" y1="184" x2="496" y2="184" class="solid"></line>
+  <line x1="504" y1="184" x2="512" y2="184" class="solid"></line>
+  <line x1="520" y1="184" x2="528" y2="184" class="solid"></line>
+  <line x1="536" y1="184" x2="544" y2="184" class="solid"></line>
+  <line x1="552" y1="184" x2="560" y2="184" class="solid"></line>
+  <line x1="568" y1="184" x2="576" y2="184" class="solid"></line>
+  <line x1="584" y1="184" x2="592" y2="184" class="solid"></line>
+  <line x1="600" y1="184" x2="608" y2="184" class="solid"></line>
+  <text x="2" y="12" >C++</text>
+  <text x="18" y="76" >C++</text>
+  <text x="282" y="76" >wrapper</text>
+  <g>
+    <line x1="152" y1="24" x2="160" y2="24" class="solid"></line>
+    <path d="M 160,24 A 4,4 0,0,1 164,28" class="nofill"></path>
+    <line x1="164" y1="28" x2="164" y2="180" class="broken"></line>
+    <line x1="152" y1="184" x2="160" y2="184" class="solid"></line>
+    <path d="M 164,180 A 4,4 0,0,1 160,184" class="nofill"></path>
+  </g>
+  <g>
+    <path d="M 264,24 A 4,4 0,0,0 260,28" class="nofill"></path>
+    <line x1="260" y1="28" x2="260" y2="180" class="broken"></line>
+    <line x1="264" y1="24" x2="272" y2="24" class="solid"></line>
+    <path d="M 260,180 A 4,4 0,0,0 264,184" class="nofill"></path>
+    <line x1="264" y1="184" x2="272" y2="184" class="solid"></line>
+  </g>
+  <g>
+    <path d="M 8,24 A 4,4 0,0,0 4,28" class="nofill"></path>
+    <line x1="4" y1="28" x2="4" y2="180" class="broken"></line>
+    <line x1="8" y1="24" x2="16" y2="24" class="solid"></line>
+    <path d="M 4,180 A 4,4 0,0,0 8,184" class="nofill"></path>
+    <line x1="8" y1="184" x2="16" y2="184" class="solid"></line>
+  </g>
+  <g>
+    <line x1="616" y1="24" x2="624" y2="24" class="solid"></line>
+    <path d="M 624,24 A 4,4 0,0,1 628,28" class="nofill"></path>
+    <line x1="628" y1="28" x2="628" y2="180" class="broken"></line>
+    <line x1="616" y1="184" x2="624" y2="184" class="solid"></line>
+    <path d="M 628,180 A 4,4 0,0,1 624,184" class="nofill"></path>
+  </g>
+</svg>

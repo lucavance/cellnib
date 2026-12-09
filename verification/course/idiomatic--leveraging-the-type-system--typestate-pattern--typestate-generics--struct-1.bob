@@ -1,0 +1,17 @@
+                                                     +------+
+                                             finish  |      |
+                          serialize          struct  V      |
+                          struct
++--------------------+ --------------> +-------------------------+
+| "Serializer<Root>" |                 | "Serializer<Struct<S>>" |
++--------------------+ <-------------- +-------------------------+
+                         finish struct
+         |                                     serialize   |
+         |                                     property    V
+         |
+finish   |                           +-----------------------------------+
+         V                           | "Serializer<Property<Struct<S>>>" |
+                                     +-----------------------------------+
+     +--------+
+     | String |
+     +--------+

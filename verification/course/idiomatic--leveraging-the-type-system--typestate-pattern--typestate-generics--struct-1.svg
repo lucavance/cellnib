@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="288" class="svgbob">
+  <style>.svgbob line, .svgbob path, .svgbob circle, .svgbob rect, .svgbob polygon {
+  stroke: black;
+  stroke-width: 2;
+  stroke-opacity: 1;
+  fill-opacity: 1;
+  stroke-linecap: round;
+  stroke-linejoin: miter;
+}
+
+.svgbob text {
+  white-space: pre;
+  fill: black;
+  font-family: Iosevka Fixed, monospace;
+  font-size: 14px;
+}
+
+.svgbob rect.backdrop {
+  stroke: none;
+  fill: white;
+}
+
+.svgbob .broken {
+  stroke-dasharray: 8;
+}
+
+.svgbob .filled {
+  fill: black;
+}
+
+.svgbob .bg_filled {
+  fill: white;
+  stroke-width: 1;
+}
+
+.svgbob .nofill {
+  fill: white;
+}
+
+.svgbob .end_marked_arrow {
+  marker-end: url(#arrow);
+}
+
+.svgbob .start_marked_arrow {
+  marker-start: url(#arrow);
+}
+
+.svgbob .end_marked_diamond {
+  marker-end: url(#diamond);
+}
+
+.svgbob .start_marked_diamond {
+  marker-start: url(#diamond);
+}
+
+.svgbob .end_marked_circle {
+  marker-end: url(#circle);
+}
+
+.svgbob .start_marked_circle {
+  marker-start: url(#circle);
+}
+
+.svgbob .end_marked_open_circle {
+  marker-end: url(#open_circle);
+}
+
+.svgbob .start_marked_open_circle {
+  marker-start: url(#open_circle);
+}
+
+.svgbob .end_marked_big_open_circle {
+  marker-end: url(#big_open_circle);
+}
+
+.svgbob .start_marked_big_open_circle {
+  marker-start: url(#big_open_circle);
+}
+
+</style>
+  <defs>
+    <marker id="arrow" viewBox="-2 -2 8 8" refX="4" refY="2" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <polygon points="0,0 0,4 4,2 0,0"></polygon>
+    </marker>
+    <marker id="diamond" viewBox="-2 -2 8 8" refX="4" refY="2" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <polygon points="0,2 2,0 4,2 2,4 0,2"></polygon>
+    </marker>
+    <marker id="circle" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <circle cx="4" cy="4" r="2" class="filled"></circle>
+    </marker>
+    <marker id="open_circle" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <circle cx="4" cy="4" r="2" class="bg_filled"></circle>
+    </marker>
+    <marker id="big_open_circle" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <circle cx="4" cy="4" r="3" class="bg_filled"></circle>
+    </marker>
+  </defs>
+  <rect class="backdrop" x="0" y="0" width="600" height="288"></rect>
+  <rect x="4" y="72" width="168" height="32" class="solid nofill" rx="0"></rect>
+  <text x="18" y="92" >Serializer&lt;Root&gt;</text>
+  <rect x="316" y="72" width="208" height="32" class="solid nofill" rx="0"></rect>
+  <text x="330" y="92" >Serializer&lt;Struct&lt;S&gt;&gt;</text>
+  <rect x="300" y="184" width="288" height="32" class="solid nofill" rx="0"></rect>
+  <text x="314" y="204" >Serializer&lt;Property&lt;Struct&lt;S&gt;&gt;&gt;</text>
+  <rect x="44" y="232" width="72" height="32" class="solid nofill" rx="0"></rect>
+  <text x="58" y="252" >String</text>
+  <polygon points="424,36 432,36 428,48" class="filled"></polygon>
+  <text x="362" y="28" >finish</text>
+  <text x="362" y="44" >struct</text>
+  <text x="210" y="44" >serialize</text>
+  <text x="210" y="60" >struct</text>
+  <line x1="184" y1="72" x2="296" y2="72" class="solid"></line>
+  <polygon points="296,68 304,72 296,76" class="filled"></polygon>
+  <polygon points="192,100 184,104 192,108" class="filled"></polygon>
+  <line x1="192" y1="104" x2="304" y2="104" class="solid"></line>
+  <text x="202" y="124" >finish</text>
+  <text x="258" y="124" >struct</text>
+  <line x1="76" y1="128" x2="76" y2="196" class="solid"></line>
+  <polygon points="72,196 80,196 76,208" class="filled"></polygon>
+  <text x="378" y="140" >serialize</text>
+  <text x="378" y="156" >property</text>
+  <line x1="476" y1="128" x2="476" y2="148" class="solid"></line>
+  <polygon points="472,148 480,148 476,160" class="filled"></polygon>
+  <text x="2" y="188" >finish</text>
+  <g>
+    <line x1="428" y1="8" x2="484" y2="8" class="solid"></line>
+    <line x1="428" y1="8" x2="428" y2="36" class="solid"></line>
+    <line x1="484" y1="8" x2="484" y2="48" class="solid"></line>
+  </g>
+</svg>
