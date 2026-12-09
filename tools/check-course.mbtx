@@ -3,17 +3,31 @@ import {
   "moonbitlang/async@0.22.10/fs",
   "moonbitlang/async@0.22.10/shell",
   "moonbitlang/core/json",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/string",
   "marianoguerra/xml@0.2.2",
 }
 ---
 
 ///|
 async fn native_renderer() -> String {
-  let build = @shell.Cmd("moon", ["build", "verification", "--target", "native", "--output-json"]).output()
-  if build.exit_code() != 0 { fail(build.stderr()) }
+  let build = @shell.Cmd("moon", [
+    "build", "verification", "--target", "native", "--output-json",
+  ]).output()
+  if build.exit_code() != 0 {
+    fail(build.stderr())
+  }
   for line in build.stdout().split("\n") {
     let msg = @json.parse(line) catch { _ => continue }
-    if msg is { "$message_type": "artifact", "package": "lampclaw/cellnib/verification", "path": String(path), .. } { return path }
+    if msg
+      is {
+        "$message_type": "artifact",
+        "package": "lampclaw/cellnib/verification",
+        "path": String(path),
+        ..
+      } {
+      return path
+    }
   }
   fail("Native verification artifact missing")
 }
@@ -21,8 +35,18 @@ async fn native_renderer() -> String {
 ///|
 fn collect_labels(node : @xml.Element, labels : Array[String]) -> Unit {
   match node.name {
-    "text" => labels.push(node.text_content() + " @ " + node.attr("x").unwrap_or("?") + "," + node.attr("y").unwrap_or("?"))
-    "svg" | "g" => for child in node.elements() { collect_labels(child, labels) }
+    "text" =>
+      labels.push(
+        node.text_content() +
+        " @ " +
+        node.attr("x").unwrap_or("?") +
+        "," +
+        node.attr("y").unwrap_or("?"),
+      )
+    "svg" | "g" =>
+      for child in node.elements() {
+        collect_labels(child, labels)
+      }
     _ => ()
   }
 }
@@ -31,19 +55,67 @@ fn collect_labels(node : @xml.Element, labels : Array[String]) -> Unit {
 fn explain(reference : String, actual : String) -> String raise {
   let wanted = @xml.Document::read_from(reference).root
   let got = @xml.Document::read_from(actual).root
-  let size = (n : @xml.Element) => n.attr("width").unwrap_or("?") + " × " + n.attr("height").unwrap_or("?")
-  if size(wanted) != size(got) { return "画布 " + size(wanted) + " → " + size(got) }
+  let size = (n : @xml.Element) => {
+    n.attr("width").unwrap_or("?") + " × " + n.attr("height").unwrap_or("?")
+  }
+  if size(wanted) != size(got) {
+    return "画布 " + size(wanted) + " → " + size(got)
+  }
   let expected = []
   let observed = []
   collect_labels(wanted, expected)
   collect_labels(got, observed)
   for label in observed {
-    if !expected.contains(label) { return "额外文字 " + label.replace_all(old="|", new="\\|") }
+    if !expected.contains(label) {
+      return "额外文字 " + label.replace_all(old="|", new="\\|")
+    }
   }
   for label in expected {
-    if !observed.contains(label) { return "缺少文字 " + label.replace_all(old="|", new="\\|") }
+    if !observed.contains(label) {
+      return "缺少文字 " + label.replace_all(old="|", new="\\|")
+    }
   }
   "标签坐标一致，线条或图元的栅格结果有差异"
+}
+
+///|
+/// PyPNG emits one P6 header line and three bytes per pixel for the opaque course canvas.
+async fn rgb_pixels(path : String) -> (Int32, Int32, BytesView) {
+  let decoded = @shell.Cmd("uvx", [
+    "--from", "pypng==0.20220715.0", "pripngtopam", path,
+  ]).output(max_output_bytes=33554432)
+  if decoded.exit_code() != 0 {
+    fail(decoded.stderr())
+  }
+  let data = decoded.stdout_bytes()
+  guard data.find(b"\n") is Some(end) else { fail("Missing PPM header") }
+  let header = @utf8.decode(data[:end]).split(" ").collect()
+  guard header is ["P6", w, h, "255"] else {
+    fail("Expected 8-bit RGB from PyPNG")
+  }
+  let width = @string.parse_int(w)
+  let height = @string.parse_int(h)
+  let pixels = data[end + 1:]
+  guard pixels.length() == width * height * 3 else {
+    fail("Incomplete RGB data")
+  }
+  (width, height, pixels)
+}
+
+///|
+async fn pixel_difference(prefix : String) -> String? {
+  let (w, h, left) = rgb_pixels(prefix + ".rust.png")
+  let (v, k, right) = rgb_pixels(prefix + ".moon.png")
+  if w != v || h != k {
+    return Some("图像尺寸 \{w} × \{h} → \{v} × \{k}")
+  }
+  for offset in 0..<left.length() {
+    if left[offset] != right[offset] {
+      let pixel = offset / 3
+      return Some("首个不同像素 (\{pixel % w}, \{pixel / w})")
+    }
+  }
+  None
 }
 
 ///|
@@ -60,7 +132,11 @@ async fn main {
   let mut passed = 0
   let mut total = 0
   let mut errors = 0
-  for row in @fs.read_file("verification/course/index.tsv").text().trim_end().split("\n") {
+  for
+    row in @fs.read_file("verification/course/index.tsv")
+    .text()
+    .trim_end()
+    .split("\n") {
     let fields = row.split("\t").collect()
     let id = fields[0].to_owned()
     let prefix = "verification/course/" + id
@@ -68,27 +144,46 @@ async fn main {
     let result = try {
       let input = @fs.read_file(prefix + ".bob").text()
       let drawing = @shell.Cmd(renderer, [input]).output()
-      if drawing.exit_code() != 0 { fail(drawing.stderr()) }
+      if drawing.exit_code() != 0 {
+        fail(drawing.stderr())
+      }
       @fs.write_file(current + ".svg", drawing.stdout())
       raster(prefix + ".svg", current + ".rust.png")
       raster(current + ".svg", current + ".moon.png")
-      if @fs.read_file(current + ".rust.png").binary() == @fs.read_file(current + ".moon.png").binary() {
+      if @fs.read_file(current + ".rust.png").binary() ==
+        @fs.read_file(current + ".moon.png").binary() {
         passed += 1
         "通过 | 成对渲染的 PNG 一致"
+      } else if pixel_difference(current) is Some(location) {
+        "差异 | " +
+        explain(@fs.read_file(prefix + ".svg").text(), drawing.stdout()) +
+        "，" +
+        location
       } else {
-        "差异 | " + explain(@fs.read_file(prefix + ".svg").text(), drawing.stdout())
+        passed += 1
+        "通过 | 解码后的 RGB 像素一致"
       }
     } catch {
-      e => { errors += 1; "待核验 | " + e.to_string().replace_all(old="\n", new=" ") }
+      e => {
+        errors += 1
+        "待核验 | " + e.to_string().replace_all(old="\n", new=" ")
+      }
     }
     total += 1
-    rows.write_string("| [\{fields[1]} · L\{fields[2]}](https://github.com/google/comprehensive-rust/blob/fe9f54e3e164901c5ada65b8daa39f7e2eba56ca/\{fields[1]}#L\{fields[2]}) | [输入](course/\{id}.bob) · [Rust](course/\{id}.svg) | \{result} |\n")
+    rows.write_string(
+      "| [\{fields[1]} · L\{fields[2]}](https://github.com/google/comprehensive-rust/blob/fe9f54e3e164901c5ada65b8daa39f7e2eba56ca/\{fields[1]}#L\{fields[2]}) | [输入](course/\{id}.bob) · [Rust](course/\{id}.svg) | \{result} |\n",
+    )
   }
   guard total == 28 else { fail("Expected 28 cases") }
   let summary = "通过 \{passed}/\{total}，有差异 \{total - passed - errors} 张，待核验 \{errors} 张。"
-  let report = "# 课程图兼容报告\n\n" + summary + " 在同一台机器上用 CairoSVG 2.9.1 的相同字体环境栅格化 Rust 和 MoonBit 输出，逐字节比较生成的 PNG。每张差异图给出首个文字或画布差异，或注明图形差异。两份 PNG 和本次实际 SVG 保存在 `_build/course-check/`。\n\n| 课程原文 | 样例 | 结果 | 对照说明 |\n| --- | --- | --- | --- |\n" + rows.to_string()
-  @fs.write_file(work + "/report.md", report)
+  let report = "# 课程图兼容报告\n\n" +
+    summary +
+    "在同一环境用 CairoSVG 2.9.1 栅格化 Rust 与 MoonBit 输出。PNG 字节不同时，再用 PyPNG 比较 RGB 像素，列出尺寸差异或首个不同像素的坐标。两份 PNG 和本次实际 SVG 保存在 `_build/course-check/`。\n\n| 课程原文 | 样例 | 结果 | 对照说明 |\n| --- | --- | --- | --- |\n" +
+    rows.to_string()
+  @fs.write_file("verification/course-report.md", report)
   println(summary)
-  println(work + "/report.md")
-  if errors > 0 { fail("Some cases could not be compared") }
+  println("verification/course-report.md")
+  if errors > 0 {
+    fail("Some cases could not be compared")
+  }
 }

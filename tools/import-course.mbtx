@@ -11,16 +11,27 @@ import {
 /// Run at the repository root with the course checkout and svgbob_cli path.
 async fn main {
   let args = @env.args()
-  guard args.length() == 3 else { fail("Usage: import-course.mbtx COURSE_DIRECTORY SVGBOB_CLI") }
+  guard args.length() == 3 else {
+    fail("Usage: import-course.mbtx COURSE_DIRECTORY SVGBOB_CLI")
+  }
   let course = args[1]
   let renderer = args[2]
   let version = @shell.Cmd(renderer, ["--version"]).output()
   guard version.exit_code() == 0 && version.stdout().trim() == "svgbob 0.7.6" else {
     fail("Svgbob 0.7.6 is required")
   }
-  let files = @shell.Cmd("rg", ["--files", "--no-ignore", "-g", "*.md", "src"], cwd=course).output()
+  let files = @shell.Cmd(
+    "rg",
+    ["--files", "--no-ignore", "-g", "*.md", "src"],
+    cwd=course,
+  ).output()
   guard files.exit_code() == 0 else { fail(files.stderr()) }
-  let paths = files.stdout().trim_end().split("\n").map(s => s.to_owned()).collect()
+  let paths = files
+    .stdout()
+    .trim_end()
+    .split("\n")
+    .map(s => s.to_owned())
+    .collect()
   paths.sort()
   let dir = "verification/course"
   @fs.mkdir(dir, recursive=true, allow_exist=true)
@@ -34,12 +45,20 @@ async fn main {
     let mut source = StringBuilder()
     for line_no, line in markdown.split("\n").collect() {
       if start == 0 {
-        if line.has_prefix("Copyright ") && credit == "" { credit = line.to_owned() }
-        if line.trim() == "```bob" { start = line_no + 2 }
+        if line.has_prefix("Copyright ") && credit == "" {
+          credit = line.to_owned()
+        }
+        if line.trim() == "```bob" {
+          start = line_no + 2
+        }
       } else if line.trim() == "```" {
         number += 1
         total += 1
-        let stem = path.strip_prefix("src/").unwrap().strip_suffix(".md").unwrap()
+        let stem = path
+          .strip_prefix("src/")
+          .unwrap()
+          .strip_suffix(".md")
+          .unwrap()
         let id = stem.replace_all(old="/", new="--").to_owned() + "-\{number}"
         let prefix = dir + "/" + id
         @fs.write_file(prefix + ".bob", source.to_string())
@@ -52,10 +71,17 @@ async fn main {
         source.write_char('\n')
       }
     }
-    if start != 0 { fail("Unclosed bob block in " + path) }
+    if start != 0 {
+      fail("Unclosed bob block in " + path)
+    }
   }
-  guard total == 28 else { fail("Expected 28 diagrams, found \{total}. Check the course revision.") }
+  guard total == 28 else {
+    fail("Expected 28 diagrams, found \{total}. Check the course revision.")
+  }
   @fs.write_file(dir + "/index.tsv", index.to_string())
-  @fs.write_file(dir + "/LICENSE-CC-BY", @fs.read_file(course + "/LICENSE-CC-BY"))
+  @fs.write_file(
+    dir + "/LICENSE-CC-BY",
+    @fs.read_file(course + "/LICENSE-CC-BY"),
+  )
   println("Imported \{total} diagrams")
 }
