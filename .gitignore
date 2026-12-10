@@ -15,3 +15,4 @@ _build/
 /ffi_reference_test.mbt
 /box_list_input_test.mbt
 /box_list_reference_test.mbt
+/chinese_flow_input_test.mbt

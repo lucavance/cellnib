@@ -58,6 +58,11 @@ fn toolbar(
             text("课程 FFI · Unicode 框线"),
           ),
           @html.option(
+            value="chinese-flow",
+            selected=example == ChineseFlow,
+            text("中文流程图"),
+          ),
+          @html.option(
             value="box",
             selected=example == Box,
             text("方框与箭头"),
@@ -187,6 +192,8 @@ fn view(emit : @rabbita.Emit[Msg], model : Model) -> @rabbita.Html {
             match model.example {
               MoveBefore | MoveAfter =>
                 "修改栈上的 s1，或切换移动前后两个示例，观察指针的连接。"
+              ChineseFlow =>
+                "把“输入”改成“采集”，观察框边和箭头的位置。"
               FfiBoundary =>
                 "把两个 C 方框之间的 ~ 换成 -，观察双向箭头从虚线变为实线。"
               Box =>

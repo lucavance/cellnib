@@ -10,4 +10,5 @@ description = "Render ASCII and Unicode box diagrams as SVG in MoonBit, ported f
 
 import {
   "marianoguerra/xml@0.2.2",
+  "moonbit-community/unicodewidth@0.2.1",
 }

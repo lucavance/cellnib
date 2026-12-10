@@ -16,6 +16,11 @@ Svgbob is Copyright 2016 Jovansonlee B. Cesar.
 CellNib, Svgbob, Rabbita 0.17.2, MoonBit core and moonbitlang/async 0.22.10
 are distributed under the Apache License, Version 2.0 (see LICENSE).
 
+Unicode display widths use moonbit-community/unicodewidth 0.2.1 (Apache-2.0).
+Copyright 2012-2025 The Rust Project Developers
+Copyright 2025 International Digital Economy Academy
+https://github.com/moonbit-community/unicodewidth.mbt
+
 Rabbita contributors
 https://github.com/moonbit-community/rabbita/tree/rabbita-v0.17.2
 

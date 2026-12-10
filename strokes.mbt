@@ -30,30 +30,23 @@ fn Grid::vertical_piece(
       } else {
         Some((top, top + 4, self.is_broken(x, y - 1)))
       }
+    BoxJoin(edges) => {
+      let (start, end) = axis_span(
+        top,
+        CellHeight,
+        (edges & TopEdge) != 0,
+        (edges & BottomEdge) != 0,
+      ).unwrap()
+      Some((start, end, false))
+    }
     Join => {
       let above = self.at(x, y - 1)
       let below = self.at(x, y + 1)
-      let up = connects(above, '|') || above == ':'
-      let down = connects(below, '|') || below == ':'
-      if !up && !down {
-        None
-      } else {
-        Some(
-          (
-            if up {
-              top
-            } else {
-              top + 8
-            },
-            if down {
-              top + 16
-            } else {
-              top + 8
-            },
-            self.is_broken(x, y - 1) || self.is_broken(x, y + 1),
-          ),
-        )
-      }
+      let up = connects(above, BottomEdge) || above == ':'
+      let down = connects(below, TopEdge) || below == ':'
+      axis_span(top, CellHeight, up, down).map(span => {
+        (span.0, span.1, self.is_broken(x, y - 1) || self.is_broken(x, y + 1))
+      })
     }
     _ => None
   }
@@ -93,14 +86,37 @@ fn Grid::write_vertical(
 }
 
 ///|
-fn Grid::on_horizontal(self : Grid, x : Int32, y : Int32) -> Bool {
-  let ch = self.at(x, y)
-  connects(ch, '-') ||
-  (
-    ch is ('|' | '/') &&
-    horizontal_stroke(self.at(x - 1, y)) &&
-    horizontal_stroke(self.at(x + 1, y))
-  )
+fn Grid::horizontal_piece(self : Grid, x : Int32, y : Int32) -> (Int32, Int32)? {
+  let left = x * CellWidth
+  match self.at(x, y) {
+    '-' | '─' | '~' => Some((left, left + CellWidth))
+    '+' =>
+      axis_span(
+        left,
+        CellWidth,
+        connects(self.at(x - 1, y), RightEdge),
+        connects(self.at(x + 1, y), LeftEdge),
+      )
+    '|' | '/' => {
+      let before = self.at(x - 1, y)
+      let after = self.at(x + 1, y)
+      axis_span(
+        left,
+        CellWidth,
+        supports_horizontal(before, RightEdge),
+        supports_horizontal(after, LeftEdge),
+      )
+    }
+    ch => {
+      let edges = box_edges(ch)
+      axis_span(
+        left,
+        CellWidth,
+        (edges & LeftEdge) != 0,
+        (edges & RightEdge) != 0,
+      )
+    }
+  }
 }
 
 ///|
@@ -110,27 +126,18 @@ fn Grid::write_horizontal(
   x : Int32,
   y : Int32,
 ) -> Unit {
-  if self.on_horizontal(x - 1, y) {
+  guard self.horizontal_piece(x, y) is Some((first, end0)) else { return }
+  if self.horizontal_piece(x - 1, y) is Some((_, previous)) && previous == first {
     return
   }
   let mut last = x
+  let mut start = first
+  let mut end = end0
   let mut dashed = self.at(x, y) == '~'
-  while self.on_horizontal(last + 1, y) {
+  while self.horizontal_piece(last + 1, y) is Some((next, limit)) && next == end {
     last += 1
+    end = limit
     dashed = dashed || self.at(last, y) == '~'
-  }
-  let mut start = x * CellWidth
-  if self.at(x, y) == '+' {
-    start += 4
-  } else if horizontal_stroke(self.at(x, y)) && self.at(x - 1, y) is ('|' | '/') {
-    start -= 4
-  }
-  let mut end = (last + 1) * CellWidth
-  if self.at(last, y) == '+' {
-    end -= 4
-  } else if horizontal_stroke(self.at(last, y)) &&
-    self.at(last + 1, y) is ('|' | '/') {
-    end += 4
   }
   let cy = y * CellHeight + 8
   if self.at(x - 1, y) == 'o' &&

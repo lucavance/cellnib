@@ -6,7 +6,7 @@
 
 ///|
 priv struct Grid {
-  rows : Array[Array[Char]]
+  rows : Array[DisplayRow]
   literals : Array[(Int32, Int32, String)]
   width : Int32
   height : Int32
@@ -30,11 +30,18 @@ fn Grid::from_text(input : String) -> Grid {
   let mut last_column = 0
   let mut last_row = 0
   for line in input.split("\n") {
-    let row = line.iter().collect()
-    extract_literals(row, rows.length(), literals)
-    for column, ch in row {
+    let row = DisplayRow::from_line(
+      line.iter().collect(),
+      rows.length(),
+      literals,
+    )
+    if extract_literals(row, rows.length(), literals) is Some(column) {
+      last_column = last_column.max(column)
+      last_row = rows.length()
+    }
+    for column, ch in row.cells {
       if !blank(ch) {
-        last_column = last_column.max(column)
+        last_column = last_column.max(column + display_width(ch) - 1)
         last_row = rows.length()
       }
     }
@@ -50,19 +57,13 @@ fn Grid::from_text(input : String) -> Grid {
 
 ///|
 fn Grid::at(self : Grid, x : Int32, y : Int32) -> Char {
-  if y < 0 || y >= self.rows.length() || x < 0 || x >= self.rows[y].length() {
+  if y < 0 ||
+    y >= self.rows.length() ||
+    x < 0 ||
+    x >= self.rows[y].cells.length() {
     ' '
   } else {
-    self.rows[y][x]
-  }
-}
-
-///|
-fn connects(ch : Char, stroke : Char) -> Bool {
-  match stroke {
-    '-' => ch is ('-' | '+' | '─' | '~')
-    '|' => ch is ('|' | '+' | '│')
-    _ => false
+    self.rows[y].cells[x]
   }
 }
 
@@ -73,6 +74,7 @@ priv enum Mark {
   Horizontal
   Vertical
   Join
+  BoxJoin(Int32)
   BrokenVertical
   VerticalEnd(down~ : Bool)
   ForwardSlash
@@ -106,24 +108,25 @@ fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
     // Beside an upper-right slash, the ASCII bar needs another stroke to draw.
     '|' if self.at(x + 1, y - 1) == '/' &&
       self.at(x - 1, y + 1) != '/' &&
-      !horizontal_stroke(self.at(x - 1, y)) &&
-      !horizontal_stroke(self.at(x + 1, y)) => Label
+      !supports_horizontal(self.at(x - 1, y), RightEdge) &&
+      !supports_horizontal(self.at(x + 1, y), LeftEdge) => Label
     '|' | '│' => Vertical
     '╭' => Corner(right=true, down=true)
     '╮' => Corner(right=false, down=true)
     '╰' => Corner(right=true, down=false)
     '╯' => Corner(right=false, down=false)
-    '+' if connects(self.at(x - 1, y), '-') ||
-      connects(self.at(x + 1, y), '-') ||
-      connects(self.at(x, y - 1), '|') ||
-      connects(self.at(x, y + 1), '|') => Join
+    ch if box_edges(ch) != 0 => BoxJoin(box_edges(ch))
+    '+' if connects(self.at(x - 1, y), RightEdge) ||
+      connects(self.at(x + 1, y), LeftEdge) ||
+      connects(self.at(x, y - 1), BottomEdge) ||
+      connects(self.at(x, y + 1), TopEdge) => Join
     ':' if self.is_broken(x, y) => BrokenVertical
     '.' | '\'' | '`' => {
       let down = self.at(x, y) == '.'
       let side = self.at(x, if down { y + 1 } else { y - 1 })
-      let right = connects(self.at(x + 1, y), '-')
-      if (right || connects(self.at(x - 1, y), '-')) &&
-        (side == ':' || connects(side, '|')) {
+      let right = connects(self.at(x + 1, y), LeftEdge)
+      if (right || connects(self.at(x - 1, y), RightEdge)) &&
+        (side == ':' || connects(side, if down { TopEdge } else { BottomEdge })) {
         Corner(right~, down~)
       } else if self.at(x, y) != '`' && vertical_stroke(side) {
         VerticalEnd(down~)
@@ -139,9 +142,17 @@ fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
       let right = self.at(x, y) == '>'
       let direction = if right { 1 } else { -1 }
       let behind = self.at(x - direction, y)
-      let shaft = connects(behind, '-')
+      let shaft = connects(behind, if right { RightEdge } else { LeftEdge })
       let filled = shaft || behind == self.at(x, y)
-      let outlined = !shaft && connects(self.at(x + direction, y), '-')
+      let outlined = !shaft &&
+        connects(
+          self.at(x + direction, y),
+          if right {
+            LeftEdge
+          } else {
+            RightEdge
+          },
+        )
       if filled || outlined {
         HorizontalArrow(right~, filled~, outlined~)
       } else {
@@ -151,8 +162,23 @@ fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
     '^' | 'V' | 'v' => {
       let down = self.at(x, y) != '^'
       let direction = if down { 1 } else { -1 }
-      let filled = connects(self.at(x, y - direction), '|')
-      if filled || connects(self.at(x, y + direction), '|') {
+      let filled = connects(
+        self.at(x, y - direction),
+        if down {
+          BottomEdge
+        } else {
+          TopEdge
+        },
+      )
+      if filled ||
+        connects(
+          self.at(x, y + direction),
+          if down {
+            TopEdge
+          } else {
+            BottomEdge
+          },
+        ) {
         VerticalArrow(down~, filled~)
       } else {
         Label

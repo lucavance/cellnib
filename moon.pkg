@@ -1,4 +1,8 @@
 import {
+  "moonbit-community/unicodewidth",
+}
+
+import {
   "marianoguerra/xml",
   "moonbitlang/core/debug",
   "moonbitlang/core/string",
@@ -112,4 +116,15 @@ dev_build(
   rule: "box-list-reference",
   input: "verification/course/smart-pointers--box-2.svg",
   output: "box_list_reference_test.mbt",
+)
+
+rule(
+  name: "chinese-flow",
+  command: ":embed -i $input -o $output --name chinese_flow --text",
+)
+
+dev_build(
+  rule: "chinese-flow",
+  input: "verification/fixtures/chinese-flow.bob",
+  output: "chinese_flow_input_test.mbt",
 )

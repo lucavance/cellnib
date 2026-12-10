@@ -62,3 +62,14 @@ dev_build(
   input: "../../verification/course/unsafe-deep-dive--ffi--strategies-2.bob",
   output: "ffi.generated.mbt",
 )
+
+rule(
+  name: "chinese-flow",
+  command: ":embed -i $input -o $output --name chinese_flow --text",
+)
+
+dev_build(
+  rule: "chinese-flow",
+  input: "../../verification/fixtures/chinese-flow.bob",
+  output: "chinese_flow.generated.mbt",
+)

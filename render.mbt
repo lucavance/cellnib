@@ -43,14 +43,14 @@ pub fn render(input : String) -> Diagram {
   let mut has_marker = false
   for y, row in grid.rows {
     let mut x = 0
-    while x < row.length() {
+    while x < row.cells.length() {
       match grid.mark(x, y) {
         Label => {
           let start = x
           while grid.mark(x, y) is Label {
             x += 1
           }
-          let label = String::from_array(row[start:x].to_owned())
+          let label = row.label(start, x)
           fragments.push(
             Text(
               start * CellWidth + 2,
@@ -62,10 +62,15 @@ pub fn render(input : String) -> Diagram {
           continue
         }
         Horizontal => grid.write_horizontal(fragments, x, y)
-        Vertical | BrokenVertical | VerticalEnd(down=_) =>
+        Vertical => {
+          grid.write_vertical(fragments, x, y)
+          grid.write_horizontal(fragments, x, y)
+        }
+        BrokenVertical | VerticalEnd(down=_) =>
           grid.write_vertical(fragments, x, y)
         ForwardSlash => {
           grid.write_slash(fragments, x, y)
+          grid.write_horizontal(fragments, x, y)
           grid.write_vertical(fragments, x, y)
         }
         Corner(right~, down~) => {
@@ -87,7 +92,7 @@ pub fn render(input : String) -> Diagram {
             )
           }
         }
-        Join => {
+        Join | BoxJoin(_) => {
           grid.write_horizontal(fragments, x, y)
           grid.write_vertical(fragments, x, y)
         }
