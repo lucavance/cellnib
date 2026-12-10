@@ -1,5 +1,13 @@
 # CellNib 开发路线
 
+## 0.3.0 中文排版与方框连接
+
+功能提交 `27a48cb` 使用 `moonbit-community/unicodewidth@0.2.1` 计算显示列，保留原始文字供 SVG 输出。汉字和全角字母占两列，组合重音与前面的字母共用一列，歧义宽度按窄字符处理。双引号占据原稿位置，引号中的标点可作为文字显示。[显示列实现](../display_row.mbt) · [引号处理](../literals.mbt)
+
+九个符号 `┌ ┐ └ ┘ ├ ┤ ┬ ┴ ┼` 按各自方向连接半个单元格，可组成直角框、共边表格和交叉点，也能衔接 ASCII 箭头。浏览器新增第七个示例「中文流程图」，与四后端回归测试共用一份字符原稿。[框线实现](../box_lines.mbt) · [中文流程图](../verification/fixtures/chinese-flow.bob) · [回归测试](../display_test.mbt)
+
+JavaScript、Native、Wasm、Wasm GC 各通过 42 项测试，固定课程仍为 **28/28** 个图块、**24/24** 份不同原稿。宽字符、带引号的宽字符、组合重音紧邻箭杆时，三个样例的起笔横坐标分别为 16、32、8 像素。后两项记录了 CellNib 的排版选择与 Svgbob 0.7.6 的差异。[验收方法和坐标对照](../verification/README.md#中文排版与框线)
+
 ## Box 链表图源码修复
 
 提交 `ec6b553` 在四个后端为课程的 Box 链表图核对完整图元。左侧虚线位于 x=236，从 y=28 延伸到 y=148。右侧两个单元格内的两组 `//` 渲染为四条平行线。固定课程对照通过 **28/28** 个图块、**24/24** 份不同原稿。当前成果以 Git 提交交付。[Box 原稿](../verification/course/smart-pointers--box-2.bob) · [Rust 参考图](../verification/course/smart-pointers--box-2.svg) · [逐图报告](../verification/course-report.md)
@@ -26,8 +34,6 @@ Google 课程的 28 张图经过了同一套对照。移动前后两张主图都
 | 与 Svgbob 0.7.6 对照 | 在 JavaScript、Native、Wasm 和 Wasm GC 上解析参考 SVG 和实际输出，比较画布、线段坐标、箭头和文字。四个后端生成的参赛样例 SVG 逐字节相同。[黑盒测试](../render_test.mbt) · [复现说明](../verification/README.md) |
 | 浏览器预览 | Rabbita 在 MoonBit 中处理编辑、示例切换与重置，调用 `@cellnib.render` 同步更新预览和下载内容。MoonStyle 定义桌面双栏和手机单栏布局。[页面源码](../playground/app/main.mbt) · [源码构建说明](../README.md#打开或构建浏览器演示) |
 
-文字目前按 Unicode 码点读取，每个码点占一个网格位置。
-
 ## 后续里程碑
 
-后续按使用场景安排全角与组合字符宽度、更多斜线连接，以及在真实 MoonBit 文档项目中接入 Markdown 图块。日常移植以 Git 提交记录进展，涉及新能力的版本在通过约定验收后定号。[上游样例](upstream.md)
+下一轮可用上游样例验证更多斜线与交叉连接，并在真实 MoonBit 文档项目中接入 Markdown 图块。日常移植以 Git 提交记录进展，涉及新能力的版本在通过约定验收后定号。[上游样例](upstream.md)

@@ -8,26 +8,26 @@
 moon run tools/check-course.mbtx
 ```
 
-`0.3.0` 对应源码 `bc6c13b`，通过 27/28 个图块，按原稿去重为 23/24。修复提交 `ec6b553` 通过 **28/28** 个图块、**24/24** 份不同原稿。去重依据为完整字符原稿，包括空格和换行。一个原稿的所有出现位置都通过，才计为一份通过。成对的渲染结果保存在 `_build/course-check/`。移动前、移动后、Unicode FFI 和 Box 链表四张图另有四后端整图测试，核对画布、文字坐标和图元。[课程回归测试](../course_test.mbt)
+中文排版功能提交 `27a48cb` 通过 **28/28** 个图块、**24/24** 份不同原稿。`0.3.0` 初次候选提交 `bc6c13b` 为 27/28，随后 `ec6b553` 修复了最后一张 Box 链表图。去重依据为完整字符原稿，包括空格和换行。一个原稿的所有出现位置都通过，才计为一份通过。成对的渲染结果保存在 `_build/course-check/`。移动前、移动后、Unicode FFI 和 Box 链表四张图另有四后端整图测试，核对画布、文字坐标和图元。[课程回归测试](../course_test.mbt)
 
 ## 本地回归与方框样例
 
-从仓库根目录运行黑盒测试。构建工具将仓库里的输入和 Rust 参考 SVG 编入测试包，在 JavaScript、Native、Wasm 和 Wasm GC 上运行同一组测试，用 XML 解析器读取输出并核对几何元素。首次运行时 Moon 获取测试依赖 `marianoguerra/xml@0.2.2`。渲染库本身只使用 MoonBit 核心库。
+从仓库根目录运行黑盒测试。构建工具将仓库里的输入和 Rust 参考 SVG 编入测试包，在 JavaScript、Native、Wasm 和 Wasm GC 上运行同一组测试，用 XML 解析器读取输出并核对几何元素。渲染核心使用纯 MoonBit 字宽库 `moonbit-community/unicodewidth@0.2.1`，回归测试用 `marianoguerra/xml@0.2.2` 读取 SVG。首次运行需要联网获取依赖。
 
 ```sh
-moon check
-moon test --target all
+moon check --target all --deny-warn --no-mbti
+moon test --target all --deny-warn
 moon run --target wasm verification -- "$(cat verification/fixtures/box-arrow.bob)" > _build/box-arrow.svg
 cmp _build/box-arrow.svg verification/fixtures/box-arrow.cellnib.svg
 ```
 
-`0.3.0` 在四个后端各通过 31 项测试，源码 `ec6b553` 各通过 37 项。最后两条命令将 Wasm 后端生成的 SVG 与仓库中的 CellNib 输出逐字节比对。将 `--target wasm` 依次换成 `wasm-gc`、`js` 和 `native`，重复最后两条命令即可复核其他后端。Moon 用 `moonrun` 执行两个 Wasm 目标，用 Node.js 执行 JavaScript 目标。[CellNib 输出](fixtures/box-arrow.cellnib.svg) · [Rust 输出](fixtures/box-arrow.svg)
+四个后端各通过 42 项测试，包括原有 37 项以及新增的 5 组显示宽度、框线方向和中文图形回归。最后两条命令将 Wasm 后端生成的 SVG 与仓库中的 CellNib 输出逐字节比对。将 `--target wasm` 依次换成 `wasm-gc`、`js` 和 `native`，重复最后两条命令即可复核其他后端。Moon 用 `moonrun` 执行两个 Wasm 目标，用 Node.js 执行 JavaScript 目标。[CellNib 输出](fixtures/box-arrow.cellnib.svg) · [Rust 输出](fixtures/box-arrow.svg)
 
 要用自己编辑过的图做同样的核对，可以从离线演示下载 SVG，再与各后端的输出比较。[核对浏览器导出与本地构建](../README.md#核对浏览器导出与本地构建)
 
-从 0.3.0 源码构建演示后，浏览器断网打开 `index.html`，可以切换六个示例，编辑、重置并下载 SVG。实际用于逐字节比对的五份下载包括移动前、移动后、把 `s1` 改成 `s9` 的移动前图、原始 FFI 图，以及把 `~` 改成 `-` 的 FFI 图。五份均与 JavaScript 的 `toSvg` 和四个后端 CLI 的 SVG 正文一致。命令行末尾另加一个换行。
+当前演示可切换七个示例。课程图的浏览器复核覆盖五份下载，包括移动前、移动后、把 `s1` 改成 `s9` 的移动前图、原始 FFI 图，以及把 `~` 改成 `-` 的 FFI 图。五份均与 JavaScript 的 `toSvg` 和四个后端 CLI 的 SVG 正文一致。命令行末尾另加一个换行。
 
-要复核最新的 Box 链表图，在源码提交 `ec6b553` 执行 `moon run tools/build-demo.mbtx`，断网打开 `demo/index.html`，将 Box 原稿完整粘贴到编辑框。画布应为 696 × 176，下载文件应为 6,000 字节，SHA-256 为 `8a647af1d54eb018d3f39844d85b72243fef6106fe4e179480a142ad69c6ea02`。将下载文件保存为 `_build/box-list.download.svg` 后，可运行以下命令对照四个后端。[Box 原稿](course/smart-pointers--box-2.bob)
+要复核 Box 链表图，在源码根目录执行 `moon run tools/build-demo.mbtx`，断网打开 `demo/index.html`，将 Box 原稿完整粘贴到编辑框。画布应为 696 × 176，下载文件应为 6,000 字节，SHA-256 为 `8a647af1d54eb018d3f39844d85b72243fef6106fe4e179480a142ad69c6ea02`。将下载文件保存为 `_build/box-list.download.svg` 后，可运行以下命令对照四个后端。[Box 原稿](course/smart-pointers--box-2.bob)
 
 ```sh
 for backend in js native wasm wasm-gc; do
@@ -35,6 +35,22 @@ for backend in js native wasm wasm-gc; do
   (cat _build/box-list.download.svg && printf '\n') | cmp - "_build/box-list.$backend.svg" || exit 1
 done
 ```
+
+## 中文排版与框线
+
+三份最短输入核对箭杆起点。每列宽 8 像素。用 `moon run --target native verification -- '中-->'` 可以查看 SVG 中的 `line` 坐标。[回归样例](../display_test.mbt)
+
+| 输入 | CellNib 箭杆起点 x | Svgbob 0.7.6 箭杆起点 x |
+| --- | ---: | ---: |
+| `中-->` | 16 | 16 |
+| `"中"-->` | 32 | 40 |
+| `e` + U+0301 + `-->` | 8 | 16 |
+
+CellNib 保留引号在原稿中各占的一列。最后一行的重音符保留在 SVG 文字中，与 `e` 共占一列。这两项是与 Rust 基线有意保留的排版差异。
+
+1. 在源码仓库运行 `moon run tools/build-demo.mbtx`。构建完成后断网，用浏览器打开 `demo/index.html`。
+2. 选择「中文流程图」，预览显示 208 × 64。点击“下载 SVG”，再把「输入」改成「采集」并下载。点击“重置”后再次下载。
+3. 原稿和重置图的 SHA-256 均为 `d7c23aa061b03d1b04dfa45f8c035cb140c65f2f7150c2f7027b99705d43b768`。改字后为 `73c2b5799a515f1a9aca851c15bc2c2dc21adaee4cf63192d5904f5f16b564e7`。三份下载均为 748 字节，和相同输入经 `toSvg` 及四个后端 CLI 生成的 SVG 正文逐字节一致。原稿在 CairoSVG 2.9.1 下也与 Rust 参考结果逐像素一致。[流程图原稿](fixtures/chinese-flow.bob) · [JavaScript 导出](../browser/export.mbt)
 
 ## 重新生成 Rust 参考图
 
