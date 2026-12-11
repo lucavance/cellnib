@@ -1,5 +1,11 @@
 # 验证 CellNib 的渲染结果
 
+## 上游样例与四后端
+
+在仓库根目录执行 `moon run tools/check-upstream.mbtx`。需要 Moon、Node.js、Rust/Cargo、Git、uvx 和 Cairo。首次运行会将 Svgbob 0.7.6 克隆到 `_build/upstream-check/`，核对提交号后在副本中构建参考程序。如果已有该标签的本地 Git 仓库，可在首次运行时设置 `SVGBOB_SOURCE=../svgbob`。[上游报告](upstream-report.md) · [验收脚本](../tools/check-upstream.mbtx)
+
+14 个输入直接读取固定源码，包含全部八个 `.bob` 综合样例、五个基础图形和一个样式测试。每个输入先核对四后端输出的 SVG 字节，再比较 Rust 与 Native 的画布和 RGB 像素。高图按 2048 像素分条，遇到差异给出首次出现的坐标。脚本对后端分歧、验收样例退化或执行失败返回非零状态。
+
 ## 28 张课程图
 
 在仓库根目录运行下面的命令，重新生成逐图报告。脚本需要 Moon、uvx 和 Cairo 动态库。首次运行会下载固定版本的 CairoSVG 与 PyPNG，执行比较时使用同一台机器的字体。Git 已保存原始字符图和相应的 Rust 参考 SVG。[逐图报告](course-report.md) · [输入来源与生成方法](course/README.md)

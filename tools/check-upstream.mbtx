@@ -1,0 +1,247 @@
+---
+import {
+  "moonbitlang/async@0.22.10/fs",
+  "moonbitlang/async@0.22.10/shell",
+  "moonbitlang/core/env",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/string",
+  "marianoguerra/xml@0.2.2",
+}
+---
+
+///|
+const Pin = "04a9d85c4b1879051f205e9e434e058864c3d36f"
+
+///|
+const Work = "_build/upstream-check"
+
+///|
+async fn output(cmd : String, args : Array[String]) -> String {
+  let result = @shell.Cmd(cmd, args).output(max_output_bytes=8388608)
+  guard result.exit_code() == 0 else { fail(cmd + ": " + result.stderr()) }
+  result.stdout()
+}
+
+///|
+async fn build_reference() -> String {
+  let dir = Work + "/svgbob"
+  if !@fs.exists(dir) {
+    let source = @env.get_env_var("SVGBOB_SOURCE").unwrap_or(
+      "https://github.com/ivanceras/svgbob.git",
+    )
+    @shell.Cmd("git", ["clone", "--quiet", "--branch", "0.7.6", source, dir]).run()
+  }
+  guard output("git", ["-C", dir, "rev-parse", "HEAD"]).trim() == Pin else {
+    fail("Expected Svgbob " + Pin + " in " + dir)
+  }
+  // The tag still records 0.7.5 for the workspace crates in Cargo.lock.
+  @shell.Cmd("git", [
+    "-C", dir, "diff", "--quiet", "HEAD", "--", "crates", "Cargo.toml",
+  ]).run()
+  @shell.Cmd("cargo", [
+    "build",
+    "--quiet",
+    "--manifest-path",
+    dir + "/Cargo.toml",
+    "-p",
+    "svgbob_cli",
+    "--target-dir",
+    Work + "/rust",
+  ]).run()
+  dir + "/crates/svgbob"
+}
+
+///|
+/// Extract the exact raw string (including indentation) from the pinned Rust test.
+fn test_input(source : String, name : String) -> String raise {
+  let signature = "fn " + name + "() {"
+  guard source.split(signature).nth(1) is Some(body) &&
+    body.split("let bob = r#\"").nth(1) is Some(raw) &&
+    raw.find("\"#;") is Some(end) else {
+    fail("Missing upstream input " + name)
+  }
+  raw[:end].to_owned()
+}
+
+///|
+fn size(svg : String) -> (Int32, Int32) raise {
+  let root = @xml.Document::read_from(svg).root
+  (
+    @string.parse_int(root.attr("width").unwrap()),
+    @string.parse_int(root.attr("height").unwrap()),
+  )
+}
+
+///|
+/// Clip the unchanged original SVG in its own viewport. Percentages, text and
+/// geometry still use the original coordinates, even on canvases taller than Cairo's limit.
+async fn raster_strip(
+  svg : String,
+  path : String,
+  w : Int32,
+  y : Int32,
+  h : Int32,
+) -> Unit {
+  @fs.write_file(
+    path + ".svg",
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"\{w}\" height=\"\{h}\"><g transform=\"translate(0,-\{y})\">\{svg}</g></svg>",
+  )
+  @shell.Cmd("uvx", [
+    "--from",
+    "cairosvg==2.9.1",
+    "cairosvg",
+    path + ".svg",
+    "-o",
+    path + ".png",
+  ]).run()
+}
+
+///|
+async fn rgb(path : String, w : Int32, h : Int32) -> BytesView {
+  let data = @shell.Cmd("uvx", [
+    "--from",
+    "pypng==0.20220715.0",
+    "pripngtopam",
+    path + ".png",
+  ]).output(max_output_bytes=w * h * 3 + 128)
+  guard data.exit_code() == 0 else { fail(data.stderr()) }
+  let bytes = data.stdout_bytes()
+  guard bytes.find(b"\n") is Some(end) &&
+    @utf8.decode(bytes[:end]) == "P6 \{w} \{h} 255" &&
+    bytes.length() - end - 1 == w * h * 3 else {
+    fail("Invalid RGB strip " + path)
+  }
+  bytes[end + 1:]
+}
+
+///|
+async fn first_difference(
+  rust : String,
+  moon : String,
+  w : Int32,
+  h : Int32,
+) -> (Int32, Int32)? {
+  let a = Work + "/reference-strip"
+  let b = Work + "/cellnib-strip"
+  for y = 0; y < h; y = y + 2048 {
+    let rows = (h - y).min(2048)
+    raster_strip(rust, a, w, y, rows)
+    raster_strip(moon, b, w, y, rows)
+    if @fs.read_file(a + ".png").binary() != @fs.read_file(b + ".png").binary() {
+      let lhs = rgb(a, w, rows)
+      let rhs = rgb(b, w, rows)
+      for i in 0..<lhs.length() {
+        if lhs[i] != rhs[i] {
+          return Some((i / 3 % w, y + i / 3 / w))
+        }
+      }
+    }
+  }
+  None
+}
+
+///|
+async fn main {
+  @fs.mkdir(Work, recursive=true, allow_exist=true)
+  let src = build_reference()
+  let cases : Array[(String, String, Bool, Bool)] = []
+  let basic = @fs.read_file(src + "/tests/simple_shapes.rs").text()
+  for name in ["rect1", "escaped_shape", "rounded_rect", "just_v", "arrow_down"] {
+    cases.push((name, test_input(basic, name), true, true))
+  }
+  cases.push(
+    (
+      "styling",
+      test_input(
+        @fs.read_file(src + "/tests/styling.rs").text(),
+        "test_styling",
+      ),
+      false,
+      false,
+    ),
+  )
+  for
+    name in [
+      "circles", "circles_generated", "circuits", "demo", "example", "long", "merge",
+      "simple",
+    ] {
+    let require_size = !(name is ("demo" | "example" | "simple"))
+    cases.push(
+      (
+        name + ".bob",
+        @fs.read_file(src + "/test_data/" + name + ".bob").text(),
+        require_size,
+        false,
+      ),
+    )
+  }
+  let rows = StringBuilder()
+  let mut matching = 0
+  let mut sizes = 0
+  let mut backends = 0
+  let failures = []
+  for case in cases {
+    let (name, input, require_size, require_pixels) = case
+    @fs.write_file(Work + "/input.bob", input)
+    let rust = output(Work + "/rust/debug/svgbob_cli", [Work + "/input.bob"])
+    let draw = async fn(target) {
+      output("moon", ["run", "--target", target, "verification", "--", input])
+    }
+    let moon = draw("native")
+    let different = []
+    for target in ["js", "wasm", "wasm-gc"] {
+      if draw(target) != moon {
+        different.push(target)
+      }
+    }
+    if different.is_empty() {
+      backends += 1
+    } else {
+      failures.push(name + " backends: " + different.join(", "))
+    }
+    let (rw, rh) = size(rust)
+    let (mw, mh) = size(moon)
+    let equal_size = rw == mw && rh == mh
+    if equal_size {
+      sizes += 1
+    } else if require_size {
+      failures.push(name + " canvas")
+    }
+    let diff = first_difference(rust, moon, rw.min(mw), rh.min(mh))
+    if equal_size && diff is None {
+      matching += 1
+    } else if require_pixels {
+      failures.push(name + " pixels")
+    }
+    let pixels = match diff {
+      Some((x, y)) => "首个差异 (\{x}, \{y})"
+      None if equal_size => "一致"
+      None => "重叠区域一致"
+    }
+    let targets = if different.is_empty() {
+      "一致"
+    } else {
+      different.join(", ")
+    }
+    rows.write_string(
+      "| \{name} | \{targets} | \{rw} × \{rh} | \{mw} × \{mh} | \{pixels} |\n",
+    )
+    println("\{name}  \{rw}×\{rh} / \{mw}×\{mh}  \{pixels}")
+  }
+  let total = cases.length()
+  let summary = "四后端 SVG 字节一致 \{backends}/\{total}，与 Rust 画布尺寸一致 \{sizes}/\{total}，整张图像素一致 \{matching}/\{total}。"
+  @fs.write_file(
+    "verification/upstream-report.md",
+    "# Svgbob 0.7.6 上游对照\n\n" +
+    summary +
+    "使用同一环境的 CairoSVG 2.9.1 按原始比例分条栅格化，坐标从左上角计。画布大小不同时只比较两者的重叠区域。[固定源码](https://github.com/ivanceras/svgbob/tree/" +
+    Pin +
+    "/crates/svgbob) · [复现步骤](README.md#上游样例与四后端)\n\n" +
+    "| 原稿 | 四后端 SVG | Rust 画布 | CellNib 画布 | RGB 像素 |\n| --- | --- | --- | --- | --- |\n" +
+    rows.to_string(),
+  )
+  println(summary)
+  if !failures.is_empty() {
+    fail("Upstream regression: " + failures.join(", "))
+  }
+}
