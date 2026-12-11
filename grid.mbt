@@ -8,6 +8,7 @@
 priv struct Grid {
   rows : Array[DisplayRow]
   literals : Array[(Int32, Int32, String)]
+  legend : Array[(String, String)]
   width : Int32
   height : Int32
 }
@@ -25,11 +26,12 @@ fn blank(ch : Char) -> Bool {
 
 ///|
 fn Grid::from_text(input : String) -> Grid {
+  let (drawing, legend) = split_legend(input)
   let rows = []
   let literals = []
   let mut last_column = 0
   let mut last_row = 0
-  for line in input.split("\n") {
+  for line in drawing.split("\n") {
     let row = DisplayRow::from_line(
       line.iter().collect(),
       rows.length(),
@@ -50,6 +52,7 @@ fn Grid::from_text(input : String) -> Grid {
   {
     rows,
     literals,
+    legend,
     width: (last_column + 2) * CellWidth,
     height: (last_row + 2) * CellHeight,
   }

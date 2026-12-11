@@ -29,18 +29,57 @@ pub struct Diagram {
 /// Renders once and returns both the SVG and its dimensions for preview clients.
 pub fn render(input : String) -> Diagram {
   let grid = Grid::from_text(input)
+  let settings = Settings::default()
+  let svg = render_grid(
+    grid,
+    settings,
+    grid.width.to_double(),
+    grid.height.to_double(),
+  )
+  { svg, width: grid.width, height: grid.height, }
+}
+
+///|
+/// Render with configurable presentation and an intrinsic canvas.
+pub fn to_svg_with_settings(input : String, settings : Settings) -> String {
+  let grid = Grid::from_text(input)
+  render_grid(grid, settings, settings.px(grid.width), settings.px(grid.height))
+}
+
+///|
+/// Set the viewport in pixels. Geometry still uses the configured scale.
+pub fn to_svg_with_override_size(
+  input : String,
+  settings : Settings,
+  width : Double,
+  height : Double,
+) -> String {
+  render_grid(Grid::from_text(input), settings, width, height)
+}
+
+///|
+fn render_grid(
+  grid : Grid,
+  settings : Settings,
+  width : Double,
+  height : Double,
+) -> String {
   let out = StringBuilder()
   out.write_string(
-    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"\{grid.width}\" height=\"\{grid.height}\">\n",
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"\{width}\" height=\"\{height}\" class=\"cellnib\">\n",
   )
-  out.write_string(
-    "<rect class=\"backdrop\" width=\"100%\" height=\"100%\" fill=\"white\"/>\n",
-  )
-  out.write_string(
-    "<g stroke=\"black\" stroke-width=\"2\" stroke-linecap=\"round\" fill=\"black\" font-family=\"Iosevka Fixed, monospace\" font-size=\"14\">\n",
-  )
+  if settings.include_styles {
+    settings.write_styles(grid.legend, out)
+  }
+  if settings.include_defs {
+    out.write_string(MarkerDefs)
+  }
+  if settings.include_backdrop {
+    out.write_string(
+      "<rect class=\"backdrop\" width=\"100%\" height=\"100%\"/>\n",
+    )
+  }
   let fragments = []
-  let mut has_marker = false
   for y, row in grid.rows {
     let mut x = 0
     while x < row.cells.length() {
@@ -79,8 +118,7 @@ pub fn render(input : String) -> Diagram {
           )
           grid.write_vertical(fragments, x, y)
         }
-        OpenEnd => {
-          has_marker = true
+        OpenEnd =>
           if grid.at(x, y + 1) == '|' && grid.at(x, y - 1) != '|' {
             write_line(
               fragments,
@@ -91,7 +129,6 @@ pub fn render(input : String) -> Diagram {
               style=OpenCircle(dashed=false),
             )
           }
-        }
         Join | BoxJoin(_) => {
           grid.write_horizontal(fragments, x, y)
           grid.write_vertical(fragments, x, y)
@@ -113,13 +150,9 @@ pub fn render(input : String) -> Diagram {
       Text(x * CellWidth + 2, y * CellHeight + 12, label, preserve=true),
     )
   }
-  write_scene(fragments, out)
-  out.write_string("</g>\n")
-  if has_marker {
-    out.write_string(MarkerDefs)
-  }
+  write_scene(fragments, settings, out)
   out.write_string("</svg>")
-  { svg: out.to_string(), width: grid.width, height: grid.height, }
+  out.to_string()
 }
 
 ///|
@@ -149,7 +182,7 @@ fn write_arrow(
   let top = center - CellHeight / 4
   let bottom = center + CellHeight / 4
   if filled {
-    out.push(Triangle("\{base},\{top} \{tip},\{center} \{base},\{bottom}"))
+    out.push(Triangle((base, top), (tip, center), (base, bottom)))
   }
   if outlined {
     write_line(out, base, top, tip, center)

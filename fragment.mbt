@@ -13,7 +13,7 @@ priv enum Stroke {
 priv enum Fragment {
   Segment((Int32, Int32), (Int32, Int32), Stroke)
   Bend(Int32, Int32, right~ : Bool, down~ : Bool)
-  Triangle(String)
+  Triangle((Int32, Int32), (Int32, Int32), (Int32, Int32))
   Text(Int32, Int32, String, preserve~ : Bool)
 }
 
@@ -35,30 +35,39 @@ fn Fragment::ends(self : Fragment) -> ((Int32, Int32), (Int32, Int32))? {
 }
 
 ///|
-fn Fragment::write_svg(self : Fragment, out : StringBuilder) -> Unit {
+fn Fragment::write_svg(
+  self : Fragment,
+  settings : Settings,
+  out : StringBuilder,
+) -> Unit {
   match self {
     Segment((x1, y1), (x2, y2), style) => {
       let attrs = match style {
-        Solid => ""
-        Dashed => " stroke-dasharray=\"8\""
-        OpenCircle(dashed=false) => OpenEndAttr
-        OpenCircle(dashed=true) => " stroke-dasharray=\"8\"" + OpenEndAttr
+        Solid => "solid"
+        Dashed => "broken"
+        OpenCircle(dashed=false) => "solid end_marked_open_circle"
+        OpenCircle(dashed=true) => "broken end_marked_open_circle"
       }
       out.write_string(
-        "<line x1=\"\{x1}\" y1=\"\{y1}\" x2=\"\{x2}\" y2=\"\{y2}\"\{attrs}/>\n",
+        "<line x1=\"\{settings.px(x1)}\" y1=\"\{settings.px(y1)}\" x2=\"\{settings.px(x2)}\" y2=\"\{settings.px(y2)}\" class=\"\{attrs}\"/>\n",
       )
     }
     Bend(_, _, right~, ..) => {
       let ((x1, y1), (x2, y2)) = self.ends().unwrap()
       let sweep = if right { 0 } else { 1 }
       out.write_string(
-        "<path d=\"M \{x1},\{y1} A 4,4 0,0,\{sweep} \{x2},\{y2}\" fill=\"none\"/>\n",
+        "<path d=\"M \{settings.px(x1)},\{settings.px(y1)} A \{settings.px(4)},\{settings.px(4)} 0,0,\{sweep} \{settings.px(x2)},\{settings.px(y2)}\" class=\"nofill\"/>\n",
       )
     }
-    Triangle(points) => out.write_string("<polygon points=\"\{points}\"/>\n")
+    Triangle((ax, ay), (bx, by), (cx, cy)) =>
+      out.write_string(
+        "<polygon points=\"\{settings.px(ax)},\{settings.px(ay)} \{settings.px(bx)},\{settings.px(by)} \{settings.px(cx)},\{settings.px(cy)}\" class=\"filled\"/>\n",
+      )
     Text(x, y, text, preserve~) => {
       let space = if preserve { " xml:space=\"preserve\"" } else { "" }
-      out.write_string("<text x=\"\{x}\" y=\"\{y}\" stroke=\"none\"\{space}>")
+      out.write_string(
+        "<text x=\"\{settings.px(x)}\" y=\"\{settings.px(y)}\"\{space}>",
+      )
       for ch in text {
         write_xml_char(out, ch)
       }

@@ -16,7 +16,7 @@ fn diagram() -> String {
 
 从源码运行 `moon run tools/build-demo.mbtx`，用浏览器打开 `demo/index.html`。七个示例中，默认展示 Google《Comprehensive Rust》的移动前栈堆图。选择「中文流程图」，把「输入」改成「采集」，两个方框和箭头仍在原位，预览和下载会随文字更新。[中文字符原稿](verification/fixtures/chinese-flow.bob) · [构建环境与步骤](#打开或构建浏览器演示)
 
-本地候选版 `0.3.0` 的功能提交为 `27a48cb`。四个后端各通过 42 项测试。固定课程的 **28/28** 个图块与 Svgbob 0.7.6 在同一环境下逐像素一致，按原稿去重为 **24/24**。其中 Box 链表图的画布为 696 × 176 像素。[Box 字符原稿](verification/course/smart-pointers--box-2.bob) · [逐图对照报告](verification/course-report.md)
+本地候选版 `0.3.0` 的四个后端均通过渲染回归测试。固定课程的 **28/28** 个图块与 Svgbob 0.7.6 在同一环境下逐像素一致，按原稿去重为 **24/24**。其中 Box 链表图的画布为 696 × 176 像素。[Box 字符原稿](verification/course/smart-pointers--box-2.bob) · [逐图对照报告](verification/course-report.md)
 
 ### 渲染后端
 
@@ -39,6 +39,27 @@ moon run --target native verification -- "$(cat verification/fixtures/box-arrow.
 每列宽 8 像素，每行高 16 像素。汉字与全角拉丁字母占两列，组合重音占零列，宽度有歧义的字符按一列处理。双引号内保留原文，后续连线按原稿列定位。支持的 Unicode 框线包括 `─ │ ╭ ╮ ╰ ╯` 和 `┌ ┐ └ ┘ ├ ┤ ┬ ┴ ┼`。正斜线 `/` 可连接成斜线，要将 `//` 排为文字可写成 `"//"`。[字宽与框线测试](display_test.mbt) · [开发路线](docs/development.md)
 
 渲染核心使用 MoonBit 核心库和纯 MoonBit 字宽库 `moonbit-community/unicodewidth@0.2.1`。测试用 `marianoguerra/xml@0.2.2` 解析 SVG。[依赖声明](moon.mod) · [验证说明](verification/README.md)
+
+### 设置画布与图形样式
+
+默认每列 8 像素。传入 `Settings` 可以分别指定列宽、字号、字体、描边颜色与宽度、实心图形填色和背景。三个布尔字段 `include_backdrop`、`include_styles`、`include_defs` 控制背景矩形、内嵌 CSS 和标记定义。固定画布宽高时，仍按所选列宽绘制图元。[公开接口](pkg.generated.mbti)
+
+```moonbit
+let settings = { ..@cellnib.Settings::default(), scale: 6.5, stroke_color: "navy" }
+let automatic = @cellnib.to_svg_with_settings("-->", settings)
+let fixed = @cellnib.to_svg_with_override_size("-->", settings, 120.0, 48.0)
+```
+
+在单独一行写 `# Legend:`，然后按声明顺序给类名设置 CSS。以下示例为闭合方框使用两条规则。标签归属最内层闭合方框。框外或双引号中的标签作为文字保留。[样式测试](legend_test.mbt)
+
+```text
++----------+
+| {a,b} OK |
++----------+
+# Legend:
+a = { fill: papayawhip; }
+b = { stroke: navy; }
+```
 
 ### 打开或构建浏览器演示
 

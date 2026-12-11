@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: Apache-2.0
+// Adapted from crates/svgbob/src/settings.rs and buffer/cell_buffer.rs
+// in Svgbob 0.7.6. Copyright 2016 Jovansonlee B. Cesar.
+// Changes: Luca, 2026. Apply render settings when serializing MoonBit geometry.
+
+///|
+/// SVG presentation and geometry. Scale is the width of one display column
+/// in pixels. Font size and stroke width are independent pixel values.
+pub(all) struct Settings {
+  font_size : Int32
+  font_family : String
+  fill_color : String
+  background : String
+  stroke_color : String
+  stroke_width : Double
+  scale : Double
+  include_backdrop : Bool
+  include_styles : Bool
+  include_defs : Bool
+}
+
+///|
+pub fn Settings::default() -> Settings {
+  {
+    font_size: 14,
+    font_family: "Iosevka Fixed, monospace",
+    fill_color: "black",
+    background: "white",
+    stroke_color: "black",
+    stroke_width: 2.0,
+    scale: 8.0,
+    include_backdrop: true,
+    include_styles: true,
+    include_defs: true,
+  }
+}
+
+///|
+fn Settings::px(self : Settings, coord : Int32) -> Double {
+  coord.to_double() * (self.scale / CellWidth.to_double())
+}
+
+///|
+fn Settings::write_styles(
+  self : Settings,
+  rules : Array[(String, String)],
+  out : StringBuilder,
+) -> Unit {
+  let css = StringBuilder()
+  css.write_string(
+    ".cellnib line,.cellnib path,.cellnib circle,.cellnib rect,.cellnib polygon {stroke:\{self.stroke_color};stroke-width:\{self.stroke_width};stroke-linecap:round;stroke-linejoin:miter}\n",
+  )
+  css.write_string(
+    ".cellnib text {white-space:pre;fill:\{self.stroke_color};font-family:\{self.font_family};font-size:\{self.font_size}px}\n",
+  )
+  css.write_string(
+    ".cellnib .filled {fill:\{self.fill_color}}\n.cellnib .nofill,.cellnib .bg_filled {fill:\{self.background}}\n",
+  )
+  css.write_string(
+    ".cellnib .bg_filled {stroke-width:1}\n.cellnib rect.backdrop {stroke:none;fill:\{self.background}}\n.cellnib .broken {stroke-dasharray:8}\n.cellnib .end_marked_open_circle {marker-end:url(#open_circle)}\n",
+  )
+  for rule in rules {
+    css.write_string(".cellnib .\{rule.0} {\{rule.1}}\n")
+  }
+  out.write_string("<style>")
+  for ch in css.to_string() {
+    if ch is ('\n' | '\r' | '\t') {
+      out.write_char(ch)
+    } else {
+      write_xml_char(out, ch)
+    }
+  }
+  out.write_string("</style>\n")
+}

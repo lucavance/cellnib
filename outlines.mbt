@@ -79,7 +79,11 @@ fn block_branches(
 }
 
 ///|
-fn write_scene(fragments : Array[Fragment], out : StringBuilder) -> Unit {
+fn write_scene(
+  fragments : Array[Fragment],
+  settings : Settings,
+  out : StringBuilder,
+) -> Unit {
   let endpoints : Map[(Int32, Int32), Array[Int32]] = Map([])
   for i, edge in fragments {
     if edge.ends() is Some((a, b)) {
@@ -117,14 +121,44 @@ fn write_scene(fragments : Array[Fragment], out : StringBuilder) -> Unit {
     }
   }
   outlines.sort_by_key(rect => (rect.top, rect.left))
-  for rect in outlines {
+  let classes = Array::makei(outlines.length(), _ => [])
+  for i, fragment in fragments {
+    guard fragment is Text(x, y, label, preserve=false) &&
+      tag_classes(label) is Some(tags) else {
+      continue
+    }
+    let mut owner = None
+    for j, rect in outlines {
+      if rect.left <= x &&
+        x - 2 + label.length() * CellWidth <= rect.right &&
+        rect.top <= y &&
+        y <= rect.bottom {
+        if owner is Some(parent) {
+          let outer = outlines[parent]
+          if rect.left < outer.left ||
+            rect.right > outer.right ||
+            rect.top < outer.top ||
+            rect.bottom > outer.bottom {
+            continue
+          }
+        }
+        owner = Some(j)
+      }
+    }
+    if owner is Some(j) {
+      classes[j].append(tags)
+      consumed[i] = true
+    }
+  }
+  for j, rect in outlines {
+    let class_attr = (["solid", "nofill"] + classes[j]).join(" ")
     out.write_string(
-      "<rect x=\"\{rect.left}\" y=\"\{rect.top}\" width=\"\{rect.right-rect.left}\" height=\"\{rect.bottom-rect.top}\" rx=\"\{rect.radius}\" fill=\"white\"/>\n",
+      "<rect x=\"\{settings.px(rect.left)}\" y=\"\{settings.px(rect.top)}\" width=\"\{settings.px(rect.right-rect.left)}\" height=\"\{settings.px(rect.bottom-rect.top)}\" rx=\"\{settings.px(rect.radius)}\" class=\"\{class_attr}\"/>\n",
     )
   }
   for i, edge in fragments {
     if !consumed[i] {
-      edge.write_svg(out)
+      edge.write_svg(settings, out)
     }
   }
 }

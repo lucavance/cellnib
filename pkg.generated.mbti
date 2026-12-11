@@ -6,6 +6,10 @@ pub fn render(String) -> Diagram
 
 pub fn to_svg(String) -> String
 
+pub fn to_svg_with_override_size(String, Settings, Double, Double) -> String
+
+pub fn to_svg_with_settings(String, Settings) -> String
+
 // Errors
 
 // Types and methods
@@ -14,6 +18,20 @@ pub struct Diagram {
   width : Int32
   height : Int32
 }
+
+pub(all) struct Settings {
+  font_size : Int32
+  font_family : String
+  fill_color : String
+  background : String
+  stroke_color : String
+  stroke_width : Double
+  scale : Double
+  include_backdrop : Bool
+  include_styles : Bool
+  include_defs : Bool
+}
+pub fn Settings::default() -> Self
 
 // Type aliases
 

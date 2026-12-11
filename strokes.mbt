@@ -212,11 +212,11 @@ fn write_vertical_arrow(
   if filled {
     let base = if down { top + 4 } else { top + 12 }
     let points = if down {
-      "\{left},\{base} \{right},\{base} \{mid},\{tip}"
+      Triangle((left, base), (right, base), (mid, tip))
     } else {
-      "\{left},\{base} \{mid},\{tip} \{right},\{base}"
+      Triangle((left, base), (mid, tip), (right, base))
     }
-    out.push(Triangle(points))
+    out.push(points)
   } else if down {
     write_line(out, left, top, mid, tip)
     write_line(out, right, top, mid, tip)
@@ -227,7 +227,4 @@ fn write_vertical_arrow(
 }
 
 ///|
-const OpenEndAttr : String = " marker-end=\"url(#open_circle)\""
-
-///|
-const MarkerDefs : String = "<defs><marker id=\"open_circle\" viewBox=\"0 0 8 8\" refX=\"4\" refY=\"4\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto-start-reverse\"><circle cx=\"4\" cy=\"4\" r=\"2\" stroke=\"black\" stroke-width=\"1\" fill=\"white\"/></marker></defs>\n"
+const MarkerDefs : String = "<defs><marker id=\"open_circle\" viewBox=\"0 0 8 8\" refX=\"4\" refY=\"4\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto-start-reverse\"><circle cx=\"4\" cy=\"4\" r=\"2\" class=\"bg_filled\"/></marker></defs>\n"

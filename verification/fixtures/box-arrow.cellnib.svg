@@ -1,12 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="104" height="64">
-<rect class="backdrop" width="100%" height="100%" fill="white"/>
-<g stroke="black" stroke-width="2" stroke-linecap="round" fill="black" font-family="Iosevka Fixed, monospace" font-size="14">
-<line x1="4" y1="8" x2="60" y2="8"/>
-<line x1="4" y1="8" x2="4" y2="40"/>
-<line x1="60" y1="8" x2="60" y2="40"/>
-<text x="18" y="28" stroke="none">Cell</text>
-<line x1="60" y1="24" x2="88" y2="24"/>
-<polygon points="88,20 96,24 88,28"/>
-<line x1="4" y1="40" x2="60" y2="40"/>
-</g>
+<svg xmlns="http://www.w3.org/2000/svg" width="104" height="64" class="cellnib">
+<style>.cellnib line,.cellnib path,.cellnib circle,.cellnib rect,.cellnib polygon {stroke:black;stroke-width:2;stroke-linecap:round;stroke-linejoin:miter}
+.cellnib text {white-space:pre;fill:black;font-family:Iosevka Fixed, monospace;font-size:14px}
+.cellnib .filled {fill:black}
+.cellnib .nofill,.cellnib .bg_filled {fill:white}
+.cellnib .bg_filled {stroke-width:1}
+.cellnib rect.backdrop {stroke:none;fill:white}
+.cellnib .broken {stroke-dasharray:8}
+.cellnib .end_marked_open_circle {marker-end:url(#open_circle)}
+</style>
+<defs><marker id="open_circle" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><circle cx="4" cy="4" r="2" class="bg_filled"/></marker></defs>
+<rect class="backdrop" width="100%" height="100%"/>
+<line x1="4" y1="8" x2="60" y2="8" class="solid"/>
+<line x1="4" y1="8" x2="4" y2="40" class="solid"/>
+<line x1="60" y1="8" x2="60" y2="40" class="solid"/>
+<text x="18" y="28">Cell</text>
+<line x1="60" y1="24" x2="88" y2="24" class="solid"/>
+<polygon points="88,20 96,24 88,28" class="filled"/>
+<line x1="4" y1="40" x2="60" y2="40" class="solid"/>
 </svg>

@@ -194,7 +194,7 @@ async fn main {
   @fs.write_file("verification/course-report.md", report)
   println(summary)
   println("verification/course-report.md")
-  if errors > 0 {
-    fail("Some cases could not be compared")
+  if passed != total || unique_passed != 24 || originals.length() != 24 {
+    fail(summary)
   }
 }

@@ -144,10 +144,10 @@ async fn first_difference(
 async fn main {
   @fs.mkdir(Work, recursive=true, allow_exist=true)
   let src = build_reference()
-  let cases : Array[(String, String, Bool, Bool)] = []
+  let cases : Array[(String, String, Bool)] = []
   let basic = @fs.read_file(src + "/tests/simple_shapes.rs").text()
   for name in ["rect1", "escaped_shape", "rounded_rect", "just_v", "arrow_down"] {
-    cases.push((name, test_input(basic, name), true, true))
+    cases.push((name, test_input(basic, name), true))
   }
   cases.push(
     (
@@ -156,8 +156,7 @@ async fn main {
         @fs.read_file(src + "/tests/styling.rs").text(),
         "test_styling",
       ),
-      false,
-      false,
+      true,
     ),
   )
   for
@@ -165,12 +164,10 @@ async fn main {
       "circles", "circles_generated", "circuits", "demo", "example", "long", "merge",
       "simple",
     ] {
-    let require_size = !(name is ("demo" | "example" | "simple"))
     cases.push(
       (
         name + ".bob",
         @fs.read_file(src + "/test_data/" + name + ".bob").text(),
-        require_size,
         false,
       ),
     )
@@ -181,7 +178,7 @@ async fn main {
   let mut backends = 0
   let failures = []
   for case in cases {
-    let (name, input, require_size, require_pixels) = case
+    let (name, input, require_pixels) = case
     @fs.write_file(Work + "/input.bob", input)
     let rust = output(Work + "/rust/debug/svgbob_cli", [Work + "/input.bob"])
     let draw = async fn(target) {
@@ -204,7 +201,7 @@ async fn main {
     let equal_size = rw == mw && rh == mh
     if equal_size {
       sizes += 1
-    } else if require_size {
+    } else {
       failures.push(name + " canvas")
     }
     let diff = first_difference(rust, moon, rw.min(mw), rh.min(mh))
