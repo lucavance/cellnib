@@ -80,7 +80,7 @@ priv enum Mark {
   BoxJoin(Int32)
   BrokenVertical
   VerticalEnd(down~ : Bool)
-  ForwardSlash
+  Diagonal
   Corner(right~ : Bool, down~ : Bool)
   OpenEnd
   HorizontalArrow(right~ : Bool, filled~ : Bool, outlined~ : Bool)
@@ -89,28 +89,30 @@ priv enum Mark {
 
 ///|
 fn horizontal_stroke(ch : Char) -> Bool {
-  ch is ('-' | '─' | '~')
+  ch is ('-' | '─' | '~' | '┄')
 }
 
 ///|
 fn vertical_stroke(ch : Char) -> Bool {
-  ch is ('|' | '│' | ':')
+  ch is ('|' | '│' | ':' | '╎' | '┊' | '┆')
 }
 
 ///|
 fn Grid::is_broken(self : Grid, x : Int32, y : Int32) -> Bool {
-  self.at(x, y) == ':' &&
-  (vertical_stroke(self.at(x, y - 1)) || vertical_stroke(self.at(x, y + 1)))
+  let ch = self.at(x, y)
+  ch is ('╎' | '┊' | '┆') ||
+  (
+    ch == ':' &&
+    (vertical_stroke(self.at(x, y - 1)) || vertical_stroke(self.at(x, y + 1)))
+  )
 }
 
 ///|
 fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
   match self.at(x, y) {
-    '-' | '─' | '~' => Horizontal
-    '/' => ForwardSlash
-    // Beside an upper-right slash, the ASCII bar needs another stroke to draw.
-    '|' if self.at(x + 1, y - 1) == '/' &&
-      self.at(x - 1, y + 1) != '/' &&
+    ch if horizontal_stroke(ch) => Horizontal
+    '/' | '\\' | '╱' | '╲' | '╳' => Diagonal
+    '|' if self.bar_span(x, y) is None &&
       !supports_horizontal(self.at(x - 1, y), RightEdge) &&
       !supports_horizontal(self.at(x + 1, y), LeftEdge) => Label
     '|' | '│' => Vertical
@@ -122,8 +124,10 @@ fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
     '+' if connects(self.at(x - 1, y), RightEdge) ||
       connects(self.at(x + 1, y), LeftEdge) ||
       connects(self.at(x, y - 1), BottomEdge) ||
-      connects(self.at(x, y + 1), TopEdge) => Join
-    ':' if self.is_broken(x, y) => BrokenVertical
+      connects(self.at(x, y + 1), TopEdge) ||
+      self.diagonal_span(x, y, -1) is Some(_) ||
+      self.diagonal_span(x, y, 1) is Some(_) => Join
+    ':' | '╎' | '┊' | '┆' if self.is_broken(x, y) => BrokenVertical
     '.' | '\'' | '`' => {
       let down = self.at(x, y) == '.'
       let side = self.at(x, if down { y + 1 } else { y - 1 })
@@ -137,10 +141,10 @@ fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
         Label
       }
     }
-    'o' if self.at(x - 1, y) is ('-' | '~' | '─') ||
-      self.at(x + 1, y) is ('-' | '~' | '─') ||
-      self.at(x, y - 1) == '|' ||
-      self.at(x, y + 1) == '|' => OpenEnd
+    'o' if horizontal_stroke(self.at(x - 1, y)) ||
+      horizontal_stroke(self.at(x + 1, y)) ||
+      vertical_stroke(self.at(x, y - 1)) ||
+      vertical_stroke(self.at(x, y + 1)) => OpenEnd
     '>' | '<' => {
       let right = self.at(x, y) == '>'
       let direction = if right { 1 } else { -1 }

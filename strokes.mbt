@@ -11,12 +11,11 @@ fn Grid::vertical_piece(
 ) -> (Int32, Int32, Bool)? {
   let top = y * CellHeight
   match self.mark(x, y) {
-    Vertical if self.at(x, y) == '|' && self.at(x - 1, y + 1) == '/' =>
-      Some((top, top + CellHeight / 2, false))
-    Vertical if self.at(x, y) == '|' && self.at(x + 1, y - 1) == '/' => None
-    Vertical => Some((top, top + 16, false))
-    ForwardSlash if vertical_stroke(self.at(x, y + 1)) =>
-      Some((top + CellHeight / 2, top + CellHeight, self.is_broken(x, y + 1)))
+    Vertical if self.at(x, y) == '|' =>
+      self.bar_span(x, y).map(span => (span.0, span.1, false))
+    Vertical => Some((top, top + CellHeight, false))
+    Diagonal if self.slash_feeds_column(x, y) =>
+      Some((top + CellHeight / 2, top + CellHeight, false))
     VerticalArrow(down~, filled=true) =>
       if down {
         Some((top, top + 4, false))
@@ -59,29 +58,33 @@ fn Grid::write_vertical(
   x : Int32,
   y : Int32,
 ) -> Unit {
-  guard self.vertical_piece(x, y) is Some((start, first_end, dashed)) else {
+  guard self.vertical_piece(x, y) is Some((start, first_end, first_dashed)) else {
     return
   }
-  if self.vertical_piece(x, y - 1) is Some((_, previous, same)) &&
-    previous == start &&
-    same == dashed {
+  if self.vertical_piece(x, y - 1) is Some((_, previous, _)) &&
+    previous == start {
     return
   }
+  let mut dashed = first_dashed
   let mut end = first_end
   let mut row = y + 1
-  while self.vertical_piece(x, row) is Some((next, limit, style)) &&
-        next == end &&
-        style == dashed {
+  while self.vertical_piece(x, row) is Some((next, limit, style)) && next == end {
+    dashed = dashed || style
     end = limit
     row += 1
   }
   let cx = x * CellWidth + 4
-  if dashed {
-    write_line(out, cx, start, cx, end, style=Dashed)
-  } else if self.at(x, row) == 'o' && end == row * CellHeight {
-    write_line(out, cx, start, cx, end + 8, style=OpenCircle(dashed=false))
+  if self.at(x, row) == 'o' && end == row * CellHeight {
+    write_line(out, cx, start, cx, end + 8, style=OpenCircle(dashed~))
   } else {
-    write_line(out, cx, start, cx, end)
+    write_line(
+      out,
+      cx,
+      start,
+      cx,
+      end,
+      style=if dashed { Dashed } else { Solid },
+    )
   }
 }
 
@@ -89,7 +92,7 @@ fn Grid::write_vertical(
 fn Grid::horizontal_piece(self : Grid, x : Int32, y : Int32) -> (Int32, Int32)? {
   let left = x * CellWidth
   match self.at(x, y) {
-    '-' | '─' | '~' => Some((left, left + CellWidth))
+    ch if horizontal_stroke(ch) => Some((left, left + CellWidth))
     '+' =>
       axis_span(
         left,
@@ -97,7 +100,7 @@ fn Grid::horizontal_piece(self : Grid, x : Int32, y : Int32) -> (Int32, Int32)? 
         connects(self.at(x - 1, y), RightEdge),
         connects(self.at(x + 1, y), LeftEdge),
       )
-    '|' | '/' => {
+    '|' | '/' | '\\' => {
       let before = self.at(x - 1, y)
       let after = self.at(x + 1, y)
       axis_span(
@@ -133,21 +136,21 @@ fn Grid::write_horizontal(
   let mut last = x
   let mut start = first
   let mut end = end0
-  let mut dashed = self.at(x, y) == '~'
+  let mut dashed = self.at(x, y) is ('~' | '┄')
   while self.horizontal_piece(last + 1, y) is Some((next, limit)) && next == end {
     last += 1
     end = limit
-    dashed = dashed || self.at(last, y) == '~'
+    dashed = dashed || self.at(last, y) is ('~' | '┄')
   }
   let cy = y * CellHeight + 8
   if self.at(x - 1, y) == 'o' &&
-    self.at(x, y) is ('-' | '~' | '─') &&
-    self.at(x - 2, y) != '-' {
+    horizontal_stroke(self.at(x, y)) &&
+    !horizontal_stroke(self.at(x - 2, y)) {
     let split = (start + 8).min(end)
     write_line(out, split, cy, start - 4, cy, style=OpenCircle(dashed~))
     start = split
   }
-  if self.at(last + 1, y) == 'o' && self.at(last, y) is ('-' | '~' | '─') {
+  if self.at(last + 1, y) == 'o' && horizontal_stroke(self.at(last, y)) {
     write_line(out, start, cy, end + 4, cy, style=OpenCircle(dashed~))
   } else if start < end {
     write_line(
@@ -159,41 +162,6 @@ fn Grid::write_horizontal(
       style=if dashed { Dashed } else { Solid },
     )
   }
-}
-
-///|
-/// Emit a diagonal once, starting at its upper-right end. A slash that
-/// turns down at its center does not reach the next cell's diagonal.
-fn Grid::write_slash(
-  self : Grid,
-  out : Array[Fragment],
-  x : Int32,
-  y : Int32,
-) -> Unit {
-  let above_right = self.at(x + 1, y - 1)
-  if above_right == '/' && !vertical_stroke(self.at(x + 1, y)) {
-    return
-  }
-  let mut x1 = (x + 1) * CellWidth
-  let mut y1 = y * CellHeight
-  if above_right == '|' {
-    x1 += CellWidth / 2
-    y1 -= CellHeight / 2
-  }
-  let mut column = x
-  let mut row = y
-  while !vertical_stroke(self.at(column, row + 1)) &&
-        self.at(column - 1, row + 1) == '/' {
-    column -= 1
-    row += 1
-  }
-  let mut x2 = column * CellWidth
-  let mut y2 = (row + 1) * CellHeight
-  if vertical_stroke(self.at(column, row + 1)) {
-    x2 += CellWidth / 2
-    y2 -= CellHeight / 2
-  }
-  write_line(out, x1, y1, x2, y2)
 }
 
 ///|

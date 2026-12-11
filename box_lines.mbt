@@ -41,7 +41,7 @@ fn connects(ch : Char, edge : Int32) -> Bool {
     return true
   }
   if edge == TopEdge || edge == BottomEdge {
-    ch is ('|' | '│') || (box_edges(ch) & edge) != 0
+    ch is ('|' | '│' | '╎' | '┊' | '┆') || (box_edges(ch) & edge) != 0
   } else {
     supports_horizontal(ch, edge)
   }

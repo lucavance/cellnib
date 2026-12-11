@@ -5,7 +5,7 @@
 // Changes: Luca, 2026. Merge grid strokes and write SVG directly.
 
 ///|
-/// Renders an ASCII or Unicode box diagram with orthogonal strokes, forward slashes, junctions,
+/// Renders an ASCII or Unicode box diagram with orthogonal and diagonal strokes, junctions,
 /// arrows, rounded corners, dashed strokes, pointer markers and text. Coordinates use Svgbob's default 8 × 16 pixel cells.
 ///
 /// ```mbt check
@@ -83,7 +83,8 @@ fn render_grid(
   for y, row in grid.rows {
     let mut x = 0
     while x < row.cells.length() {
-      match grid.mark(x, y) {
+      let mark = grid.mark(x, y)
+      match mark {
         Label => {
           let start = x
           while grid.mark(x, y) is Label {
@@ -101,17 +102,12 @@ fn render_grid(
           continue
         }
         Horizontal => grid.write_horizontal(fragments, x, y)
-        Vertical => {
+        Vertical | Diagonal => {
           grid.write_vertical(fragments, x, y)
           grid.write_horizontal(fragments, x, y)
         }
         BrokenVertical | VerticalEnd(down=_) =>
           grid.write_vertical(fragments, x, y)
-        ForwardSlash => {
-          grid.write_slash(fragments, x, y)
-          grid.write_horizontal(fragments, x, y)
-          grid.write_vertical(fragments, x, y)
-        }
         Corner(right~, down~) => {
           fragments.push(
             Bend(x * CellWidth + 4, y * CellHeight + 8, right~, down~),
@@ -119,7 +115,8 @@ fn render_grid(
           grid.write_vertical(fragments, x, y)
         }
         OpenEnd =>
-          if grid.at(x, y + 1) == '|' && grid.at(x, y - 1) != '|' {
+          if vertical_stroke(grid.at(x, y + 1)) &&
+            !vertical_stroke(grid.at(x, y - 1)) {
             write_line(
               fragments,
               x * 8 + 4,
@@ -140,6 +137,10 @@ fn render_grid(
           write_vertical_arrow(fragments, x, y, down~, filled~)
         }
         Space => ()
+      }
+      if mark is (Vertical | Diagonal | Join) {
+        grid.write_diagonal(fragments, x, y, -1)
+        grid.write_diagonal(fragments, x, y, 1)
       }
       x += 1
     }

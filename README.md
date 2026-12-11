@@ -16,7 +16,9 @@ fn diagram() -> String {
 
 从源码运行 `moon run tools/build-demo.mbtx`，用浏览器打开 `demo/index.html`。七个示例中，默认展示 Google《Comprehensive Rust》的移动前栈堆图。选择「中文流程图」，把「输入」改成「采集」，两个方框和箭头仍在原位，预览和下载会随文字更新。[中文字符原稿](verification/fixtures/chinese-flow.bob) · [构建环境与步骤](#打开或构建浏览器演示)
 
-本地候选版 `0.3.0` 的四个后端均通过渲染回归测试。固定课程的 **28/28** 个图块与 Svgbob 0.7.6 在同一环境下逐像素一致，按原稿去重为 **24/24**。其中 Box 链表图的画布为 696 × 176 像素。[Box 字符原稿](verification/course/smart-pointers--box-2.bob) · [逐图对照报告](verification/course-report.md)
+本地候选版 `0.3.0` 在 JavaScript、Native、Wasm 和 Wasm GC 上各通过 58 项测试。固定课程的 **28/28** 个图块与 Svgbob 0.7.6 在同一环境下逐像素一致，按原稿去重为 **24/24**。其中 Box 链表图的画布为 696 × 176 像素。[Box 字符原稿](verification/course/smart-pointers--box-2.bob) · [逐图对照报告](verification/course-report.md)
+
+14 份 Svgbob 上游原稿在四后端输出相同的 SVG 字节，画布尺寸全部与 Rust 一致。五个基础图形和一个 Legend 样式图逐像素一致。另八个综合样例的首个不同像素见逐图报告。[上游对照](verification/upstream-report.md)
 
 ### 渲染后端
 
@@ -36,7 +38,7 @@ moon test --target all
 moon run --target native verification -- "$(cat verification/fixtures/box-arrow.bob)"
 ```
 
-每列宽 8 像素，每行高 16 像素。汉字与全角拉丁字母占两列，组合重音占零列，宽度有歧义的字符按一列处理。双引号内保留原文，后续连线按原稿列定位。支持的 Unicode 框线包括 `─ │ ╭ ╮ ╰ ╯` 和 `┌ ┐ └ ┘ ├ ┤ ┬ ┴ ┼`。正斜线 `/` 可连接成斜线，要将 `//` 排为文字可写成 `"//"`。[字宽与框线测试](display_test.mbt) · [开发路线](docs/development.md)
+每列宽 8 像素，每行高 16 像素。汉字与全角拉丁字母占两列，组合重音占零列，宽度有歧义的字符按一列处理。双引号内保留原文，后续连线按原稿列定位。支持的 Unicode 框线包括 `─ │ ╭ ╮ ╰ ╯` 和 `┌ ┐ └ ┘ ├ ┤ ┬ ┴ ┼`。ASCII 斜线 `/`、`\` 和 Unicode `╱ ╲ ╳` 支持相邻端点合并，`┄`、`╎ ┊ ┆` 分别用于横向和纵向虚线。将绘图字符放入双引号即可保留为文字。[字宽与框线测试](display_test.mbt) · [连线坐标测试](diagonals_test.mbt)
 
 渲染核心使用 MoonBit 核心库和纯 MoonBit 字宽库 `moonbit-community/unicodewidth@0.2.1`。测试用 `marianoguerra/xml@0.2.2` 解析 SVG。[依赖声明](moon.mod) · [验证说明](verification/README.md)
 
