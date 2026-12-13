@@ -3,12 +3,18 @@
 // Copyright 2016 Jovansonlee B. Cesar. Changes: Luca, 2026. Trace closed orthogonal contours.
 
 ///|
+priv enum OutlineKind {
+  Rectangle(Int32)
+  Circle
+}
+
+///|
 priv struct Outline {
   left : Int32
   top : Int32
   right : Int32
   bottom : Int32
-  radius : Int32
+  kind : OutlineKind
 }
 
 ///|
@@ -43,7 +49,13 @@ fn identify_outline(
     }
   }
   guard loop_edges.length() - bends == 4 else { return None }
-  Some({ left, top, right, bottom, radius: if bends == 4 { 4 } else { 0 }, })
+  Some({
+    left,
+    top,
+    right,
+    bottom,
+    kind: Rectangle(if bends == 4 { 4 } else { 0 }),
+  })
 }
 
 ///|
@@ -80,6 +92,7 @@ fn block_branches(
 
 ///|
 fn write_scene(
+  outlines : Array[Outline],
   fragments : Array[Fragment],
   settings : Settings,
   out : StringBuilder,
@@ -93,7 +106,6 @@ fn write_scene(
   }
   let visited = block_branches(fragments, endpoints)
   let consumed = Array::make(fragments.length(), false)
-  let outlines = []
   for first, edge in fragments {
     guard !visited[first] && edge.ends() is Some((start, _)) else { continue }
     let edges = []
@@ -120,7 +132,9 @@ fn write_scene(
       }
     }
   }
-  outlines.sort_by_key(rect => (rect.top, rect.left))
+  outlines.sort_by_key(shape => {
+    (shape.top, shape.left, -shape.bottom, -shape.right)
+  })
   let classes = Array::makei(outlines.length(), _ => [])
   for i, fragment in fragments {
     guard fragment is Text(x, y, label, preserve=false) &&
@@ -128,17 +142,17 @@ fn write_scene(
       continue
     }
     let mut owner = None
-    for j, rect in outlines {
-      if rect.left <= x &&
-        x - 2 + label.length() * CellWidth <= rect.right &&
-        rect.top <= y &&
-        y <= rect.bottom {
+    for j, shape in outlines {
+      if shape.left <= x &&
+        x - 2 + label.length() * CellWidth <= shape.right &&
+        shape.top <= y &&
+        y <= shape.bottom {
         if owner is Some(parent) {
           let outer = outlines[parent]
-          if rect.left < outer.left ||
-            rect.right > outer.right ||
-            rect.top < outer.top ||
-            rect.bottom > outer.bottom {
+          if shape.left < outer.left ||
+            shape.right > outer.right ||
+            shape.top < outer.top ||
+            shape.bottom > outer.bottom {
             continue
           }
         }
@@ -150,11 +164,22 @@ fn write_scene(
       consumed[i] = true
     }
   }
-  for j, rect in outlines {
-    let class_attr = (["solid", "nofill"] + classes[j]).join(" ")
-    out.write_string(
-      "<rect x=\"\{settings.px(rect.left)}\" y=\"\{settings.px(rect.top)}\" width=\"\{settings.px(rect.right-rect.left)}\" height=\"\{settings.px(rect.bottom-rect.top)}\" rx=\"\{settings.px(rect.radius)}\" class=\"\{class_attr}\"/>\n",
-    )
+  for j, shape in outlines {
+    match shape.kind {
+      Rectangle(radius) => {
+        let class_attr = (["solid", "nofill"] + classes[j]).join(" ")
+        out.write_string(
+          "<rect x=\"\{settings.px(shape.left)}\" y=\"\{settings.px(shape.top)}\" width=\"\{settings.px(shape.right-shape.left)}\" height=\"\{settings.px(shape.bottom-shape.top)}\" rx=\"\{settings.px(radius)}\" class=\"\{class_attr}\"/>\n",
+        )
+      }
+      Circle => {
+        let class_attr = (["nofill"] + classes[j]).join(" ")
+        let r = (shape.right - shape.left) / 2
+        out.write_string(
+          "<circle cx=\"\{settings.px(shape.left + r)}\" cy=\"\{settings.px(shape.top + r)}\" r=\"\{settings.px(r)}\" class=\"\{class_attr}\"/>\n",
+        )
+      }
+    }
   }
   for i, edge in fragments {
     if !consumed[i] {

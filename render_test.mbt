@@ -6,6 +6,7 @@ priv enum Shape {
   OpenMarker(Int32, Int32, Int32, Int32)
   Arc(String)
   RoundedRect(Int32, Int32, Int32, Int32, Int32)
+  Circle(Int32, Int32, Int32)
   Polygon(String)
   Label(Int32, Int32, String)
 }
@@ -50,6 +51,10 @@ fn collect_shapes(node : @xml.Element, shapes : Array[Shape]) -> Unit raise {
         Line(x, bottom, right, bottom),
       ])
     }
+    "circle" =>
+      shapes.push(
+        Circle(coord(node, "cx"), coord(node, "cy"), coord(node, "r")),
+      )
     "line" => {
       let a = coord(node, "x1")
       let b = coord(node, "y1")

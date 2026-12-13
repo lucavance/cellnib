@@ -79,6 +79,7 @@ fn render_grid(
       "<rect class=\"backdrop\" width=\"100%\" height=\"100%\"/>\n",
     )
   }
+  let outlines = grid.extract_circles()
   let fragments = []
   for y, row in grid.rows {
     let mut x = 0
@@ -151,7 +152,7 @@ fn render_grid(
       Text(x * CellWidth + 2, y * CellHeight + 12, label, preserve=true),
     )
   }
-  write_scene(fragments, settings, out)
+  write_scene(outlines, fragments, settings, out)
   out.write_string("</svg>")
   out.to_string()
 }

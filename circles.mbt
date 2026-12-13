@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: Apache-2.0
+// Adapted from crates/svgbob/src/map/circle_map.rs and
+// crates/svgbob/src/buffer/cell_buffer/span.rs in Svgbob 0.7.6.
+// Copyright 2016 Jovansonlee B. Cesar.
+// Changes: Luca, 2026. Find and consume only the occupied cells of a pattern.
+
+///|
+/// Index positions once, before matching. Quoted text has already been masked.
+fn Grid::curve_positions(self : Grid) -> Map[Char, Array[(Int32, Int32)]] {
+  let positions : Map[Char, Array[(Int32, Int32)]] = Map([])
+  for y, row in self.rows {
+    for x, ch in row.cells {
+      if ch
+        is ('(' | ')' | '_' | ',' | '.' | '\'' | '`' | '-' | '|' | '/' | '\\') {
+        positions.get_or_init(ch, fn() { [] }).push((x, y))
+      }
+    }
+  }
+  positions
+}
+
+///|
+fn Grid::match_curve(
+  self : Grid,
+  positions : Map[Char, Array[(Int32, Int32)]],
+  cells : Array[(Int32, Int32, Char)],
+  emit : (Int32, Int32) -> Unit,
+) -> Unit {
+  let (first_x, first_y, anchor) = cells[0]
+  guard positions.get(anchor) is Some(starts) else { return }
+  for point in starts {
+    let x = point.0 - first_x
+    let y = point.1 - first_y
+    guard x >= 0 && y >= 0 else { continue }
+    // Preserve a function name with trailing parentheses as ordinary text.
+    if anchor == '(' && cells.last().unwrap().1 == 0 {
+      let before = self.at(x - 1, y)
+      if before.is_ascii_alphabetic() ||
+        before.is_ascii_digit() ||
+        before == '_' {
+        continue
+      }
+    }
+    guard cells.all(cell => self.at(x + cell.0, y + cell.1) == cell.2) else {
+      continue
+    }
+    for cell in cells {
+      self.rows[y + cell.1].cells[x + cell.0] = ' '
+    }
+    emit(x * CellWidth, y * CellHeight)
+  }
+}
+
+///|
+fn Grid::extract_circles(self : Grid) -> Array[Outline] {
+  let positions = self.curve_positions()
+  let circles = []
+  for pattern in circle_templates {
+    self.match_curve(positions, pattern.cells, fn(x, y) {
+      let cx = x + pattern.cx
+      let cy = y + pattern.cy
+      let r = pattern.radius
+      circles.push({
+        left: cx - r,
+        top: cy - r,
+        right: cx + r,
+        bottom: cy + r,
+        kind: Circle,
+      })
+    })
+  }
+  circles
+}
