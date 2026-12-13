@@ -141,9 +141,185 @@ async fn first_difference(
 }
 
 ///|
+async fn render_pair(input : String) -> (String, String, Array[String]) {
+  @fs.write_file(Work + "/input.bob", input)
+  let rust = output(Work + "/rust/debug/svgbob_cli", [Work + "/input.bob"])
+  let draw = async fn(target) {
+    output("moon", ["run", "--target", target, "verification", "--", input])
+  }
+  let moon = draw("native")
+  let different = []
+  for target in ["js", "wasm", "wasm-gc"] {
+    if draw(target) != moon {
+      different.push(target)
+    }
+  }
+  (rust, moon, different)
+}
+
+///|
+struct CurveCase {
+  group : String
+  line : Int32
+  diameter : Int32
+  input : String
+}
+
+///|
+/// Keep the left margin of each drawing. Only section titles, diameter
+/// labels and the blank separator lines belong to the test harness.
+fn curve_cases(source : String) -> Array[CurveCase] raise {
+  let lines = source.split("\n").collect()
+  let cases = []
+  let mut group = ""
+  let mut i = 0
+  while i < lines.length() {
+    let line = lines[i]
+    i += 1
+    if line.is_empty() {
+      continue
+    }
+    guard line.strip_prefix("diameter: ") is Some(value) else {
+      group = match line {
+        "CIRCLES" => "整圆"
+        "QUARTER ARCS:" => "四分之一圆弧"
+        "HALF ARCS:" => "半圆弧"
+        "THREE QUARTER ARCS:" => "四分之三圆弧"
+        _ => fail("Unexpected section at line \{i}")
+      }
+      continue
+    }
+    let diameter = @string.parse_int(value)
+    while i < lines.length() && lines[i].is_empty() {
+      i += 1
+    }
+    let start = i
+    let art = []
+    while i < lines.length() && !lines[i].is_empty() {
+      art.push(lines[i].to_owned())
+      i += 1
+    }
+    guard !group.is_empty() && !art.is_empty() else {
+      fail("Missing curve at line \{start}")
+    }
+    cases.push({ group, diameter, line: start + 1, input: art.join("\n"), })
+  }
+  cases
+}
+
+///|
+/// Only a single visible circle or path is expected. The circle inside
+/// the open pointer marker in defs must never satisfy this check.
+fn curve_geometry(svg : String) -> String raise {
+  let root = @xml.Document::read_from(svg).root
+  let visible = root
+    .elements()
+    .filter(e => {
+      e.name != "defs" &&
+      e.name != "style" &&
+      e.attr("class") != Some("backdrop")
+    })
+  guard visible is [shape] && shape.attr("class") == Some("nofill") else {
+    return "unexpected elements"
+  }
+  match shape.name {
+    "circle" =>
+      "circle " +
+      ["cx", "cy", "r"].map(key => shape.attr(key).unwrap()).join(" ")
+    "path" => "path " + shape.attr("d").unwrap()
+    _ => "unexpected " + shape.name
+  }
+}
+
+///|
+async fn check_curves(src : String) -> Unit {
+  let cases = curve_cases(
+    @fs.read_file(src + "/test_data/circles_generated.bob").text(),
+  )
+  let cache = Map([])
+  let table = StringBuilder()
+  let details = StringBuilder()
+  details.write_string("line\tgroup\tdiameter\trust\tcellnib\tresult\n")
+  let mut passed = 0
+  for
+    group in ["整圆", "四分之一圆弧", "半圆弧", "四分之三圆弧"] {
+    let samples = cases.filter(c => c.group == group)
+    let expected = if group == "整圆" { 22 } else { 76 }
+    guard samples.length() == expected else {
+      fail("Wrong sample count for " + group)
+    }
+    let mut matches = 0
+    for sample in samples {
+      let input = sample.input
+      if !cache.contains(input) {
+        let (rust, moon, different) = render_pair(input)
+        let reference = curve_geometry(rust)
+        let actual = curve_geometry(moon)
+        guard reference.has_prefix(
+          if group == "整圆" {
+            "circle "
+          } else {
+            "path "
+          },
+        ) else {
+          fail("Unexpected Rust output at line \{sample.line}: " + reference)
+        }
+        let (width, height) = size(rust)
+        let result = if !different.is_empty() {
+          "backend mismatch: " + different.join(", ")
+        } else if (width, height) != size(moon) {
+          "canvas mismatch"
+        } else if reference != actual {
+          "geometry mismatch"
+        } else if first_difference(rust, moon, width, height) is Some((x, y)) {
+          "first pixel difference (\{x}, \{y})"
+        } else {
+          "ok"
+        }
+        cache[input] = (reference, actual, result)
+      }
+      let (reference, actual, result) = cache[input]
+      details.write_string(
+        "\{sample.line}\t\{group}\t\{sample.diameter}\t\{reference}\t\{actual}\t\{result}\n",
+      )
+      if result == "ok" {
+        matches += 1
+      }
+    }
+    println("\{group} \{matches}/\{expected}")
+    table.write_string("| \{group} | \{matches} | \{expected} |\n")
+    passed += matches
+  }
+  guard cases.length() == 250 && cache.length() == 226 else {
+    fail("Unexpected number of curve inputs")
+  }
+  let unique = cache.values().count_if(v => v.2 == "ok")
+  let summary = "通过 \{passed}/250 条记录，按原稿去重通过 \{unique}/226 份。"
+  @fs.write_file(Work + "/circles.tsv", details.to_string())
+  @fs.write_file(
+    "verification/circles-report.md",
+    "# Svgbob 0.7.6 圆与圆弧对照\n\n" +
+    summary +
+    "每份原稿独立渲染，核对四后端 SVG 字节、Rust 与 CellNib 的画布、圆心和半径或圆弧路径，以及 CairoSVG 2.9.1 的栅格结果。重复原稿共享同一份实测结果。[上游原稿](https://github.com/ivanceras/svgbob/blob/" +
+    Pin +
+    "/crates/svgbob/test_data/circles_generated.bob) · [复现步骤](README.md#圆与圆弧专项)\n\n| 类型 | 通过 | 记录数 |\n| --- | ---: | ---: |\n" +
+    table.to_string(),
+  )
+  println(summary)
+  if passed != cases.length() {
+    fail("See " + Work + "/circles.tsv")
+  }
+}
+
+///|
 async fn main {
   @fs.mkdir(Work, recursive=true, allow_exist=true)
   let src = build_reference()
+  match @env.args()[1:] {
+    ["--circles"] => return check_curves(src)
+    [] => ()
+    _ => fail("Usage: moon run tools/check-upstream.mbtx [-- --circles]")
+  }
   let cases : Array[(String, String, Bool)] = []
   let basic = @fs.read_file(src + "/tests/simple_shapes.rs").text()
   for name in ["rect1", "escaped_shape", "rounded_rect", "just_v", "arrow_down"] {
@@ -179,18 +355,7 @@ async fn main {
   let failures = []
   for case in cases {
     let (name, input, require_pixels) = case
-    @fs.write_file(Work + "/input.bob", input)
-    let rust = output(Work + "/rust/debug/svgbob_cli", [Work + "/input.bob"])
-    let draw = async fn(target) {
-      output("moon", ["run", "--target", target, "verification", "--", input])
-    }
-    let moon = draw("native")
-    let different = []
-    for target in ["js", "wasm", "wasm-gc"] {
-      if draw(target) != moon {
-        different.push(target)
-      }
-    }
+    let (rust, moon, different) = render_pair(input)
     if different.is_empty() {
       backends += 1
     } else {
