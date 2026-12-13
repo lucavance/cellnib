@@ -1,10 +1,10 @@
 # CellNib
 
-A MoonBit port of Svgbob for rendering ASCII and Unicode box diagrams as SVG.
+A MoonBit port of Svgbob for rendering ASCII and Unicode diagrams as SVG.
 
 CellNib 将字符图渲染为 SVG。**MoonBit 可以把同一份渲染核心编译为 JavaScript、原生代码（Native）、Wasm 和 Wasm GC。** 浏览器中的离线编辑器、Node.js 文档脚本和原生构建工具可以共用这套渲染规则。[各后端的调用方式](#渲染后端)
 
-参赛候选版为 `lampclaw/cellnib@0.3.0`。`to_svg(input : String) -> String` 接收多行字符图。支持 ASCII 与 Unicode 直角框、圆角框、分支、四向箭头、横竖虚线、空心指针端点和双引号文字。中文标签可与 ASCII 连线混排。闭合方框会合并为 SVG 矩形，共用框边和带分支的连接点则保留独立线段。
+参赛候选版为 `lampclaw/cellnib@0.3.0`。`to_svg(input : String) -> String` 接收多行字符图。支持 ASCII 与 Unicode 直角框、圆角框、整圆、圆弧、分支、四向箭头、横竖虚线、空心指针端点和双引号文字。中文标签可与 ASCII 连线混排。闭合方框会合并为 SVG 矩形，共用框边和带分支的连接点则保留独立线段。
 
 ```moonbit
 fn diagram() -> String {
@@ -14,11 +14,13 @@ fn diagram() -> String {
 
 ![CellNib 渲染的带文字方框和右向箭头](verification/fixtures/box-arrow.cellnib.svg)
 
-从源码运行 `moon run tools/build-demo.mbtx`，用浏览器打开 `demo/index.html`。七个示例中，默认展示 Google《Comprehensive Rust》的移动前栈堆图。选择「中文流程图」，把「输入」改成「采集」，两个方框和箭头仍在原位，预览和下载会随文字更新。[中文字符原稿](verification/fixtures/chinese-flow.bob) · [构建环境与步骤](#打开或构建浏览器演示)
+从源码运行 `moon run tools/build-demo.mbtx`，用浏览器打开 `demo/index.html`。八个示例中，默认展示 Google《Comprehensive Rust》的移动前栈堆图。选择「圆弧进度图」，可以看到 25%、50%、75% 和 100% 四个阶段。将圆内的「完成」改为「达标」，把 `#ccfbf1` 换成 `#fef3c7`，预览和下载的 SVG 会同步更新。[进度图原稿](verification/fixtures/arc-progress.bob) · [中文流程图](verification/fixtures/chinese-flow.bob) · [构建环境与步骤](#打开或构建浏览器演示)
 
-本地候选版 `0.3.0` 在 JavaScript、Native、Wasm 和 Wasm GC 上各通过 58 项测试。固定课程的 **28/28** 个图块与 Svgbob 0.7.6 在同一环境下逐像素一致，按原稿去重为 **24/24**。其中 Box 链表图的画布为 696 × 176 像素。[Box 字符原稿](verification/course/smart-pointers--box-2.bob) · [逐图对照报告](verification/course-report.md)
+本地候选版 `0.3.0` 在 JavaScript、Native、Wasm 和 Wasm GC 上各通过 76 项测试。固定课程的 **28/28** 个图块与 Svgbob 0.7.6 在同一环境下逐像素一致，按原稿去重为 **24/24**。其中 Box 链表图的画布为 696 × 176 像素。[Box 字符原稿](verification/course/smart-pointers--box-2.bob) · [逐图对照报告](verification/course-report.md)
 
-14 份 Svgbob 上游原稿在四后端输出相同的 SVG 字节，画布尺寸全部与 Rust 一致。五个基础图形和一个 Legend 样式图逐像素一致。另八个综合样例的首个不同像素见逐图报告。[上游对照](verification/upstream-report.md)
+圆与圆弧专项通过 **250/250** 条上游记录，包括 22 个整圆和各 76 个四分之一圆弧、半圆弧、四分之三圆弧。相同原稿只测一次，去重后 **226/226** 份的画布、几何和像素与 Rust 一致。[圆弧专项报告](verification/circles-report.md)
+
+14 份上游整图在四后端输出相同的 SVG 字节，画布尺寸全部与 Rust 一致。其中五个基础图形、一个 Legend 样式图和两张圆形综合图逐像素一致，共 **8/14**。其余六张综合图的首个差异位置见[上游逐图报告](verification/upstream-report.md)。
 
 ### 渲染后端
 
@@ -42,6 +44,24 @@ moon run --target native verification -- "$(cat verification/fixtures/box-arrow.
 
 渲染核心使用 MoonBit 核心库和纯 MoonBit 字宽库 `moonbit-community/unicodewidth@0.2.1`。测试用 `marianoguerra/xml@0.2.2` 解析 SVG。[依赖声明](moon.mod) · [验证说明](verification/README.md)
 
+### 绘制圆与圆弧
+
+以下原稿以相同半径依次画出四分之一圆弧、半圆弧、四分之三圆弧和整圆。前三个图形使用 SVG 路径的 `A` 命令，整圆输出为 `circle`。保留各行开头的空格，弧线方向由字符位置决定。将 `()` 写成 `"()"` 可以让括号保持为文字。
+
+```text
+  __         __         __        ___
+    '.         '.         '.    ,'{a}'.
+      )          )  (       )  ( 完成  )
+               .'    `.   .'    `.   .'
+             -'        `-'        `-'
+
+ 25%        50%        75%       100%
+# Legend:
+a = {fill: #ccfbf1; stroke: #0f766e;}
+```
+
+默认画布为 328 × 128，半径均为 32 像素。`{a}` 将下方的填色和描边绑定到整圆。`Settings.scale` 会同时缩放圆心、半径与圆弧端点。[整圆测试](circles_test.mbt) · [圆弧测试](arcs_test.mbt) · [进度图测试](arc_progress_test.mbt)
+
 ### 设置画布与图形样式
 
 默认每列 8 像素。传入 `Settings` 可以分别指定列宽、字号、字体、描边颜色与宽度、实心图形填色和背景。三个布尔字段 `include_backdrop`、`include_styles`、`include_defs` 控制背景矩形、内嵌 CSS 和标记定义。固定画布宽高时，仍按所选列宽绘制图元。[公开接口](pkg.generated.mbti)
@@ -52,7 +72,7 @@ let automatic = @cellnib.to_svg_with_settings("-->", settings)
 let fixed = @cellnib.to_svg_with_override_size("-->", settings, 120.0, 48.0)
 ```
 
-在单独一行写 `# Legend:`，然后按声明顺序给类名设置 CSS。以下示例为闭合方框使用两条规则。标签归属最内层闭合方框。框外或双引号中的标签作为文字保留。[样式测试](legend_test.mbt)
+在单独一行写 `# Legend:`，然后按声明顺序给类名设置 CSS。以下示例为闭合方框使用两条规则。标签归属最内层的闭合方框或整圆。轮廓外或双引号中的标签作为文字保留。[样式测试](legend_test.mbt)
 
 ```text
 +----------+

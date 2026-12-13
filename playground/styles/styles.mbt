@@ -10,7 +10,11 @@ pub fn registry() -> @css.Registry {
     style=Some(LineStyleSolid),
     color=Some(@css.rgb(204, 211, 198)),
   )
-  let small = @css.max_width(@css.px(720))
+  let compact = @css.min_width(@css.px(355)).and_when(
+    @css.max_width(@css.px(1160)),
+  )
+  let small = @css.max_width(@css.px(880))
+  let narrow = @css.max_width(@css.px(355))
   let sans = "Inter, system-ui, sans-serif"
   let mono = "IBM Plex Mono, DejaVu Sans Mono, Consolas, monospace"
   let centered = @css.Alignment::AlignmentCenter
@@ -52,7 +56,6 @@ pub fn registry() -> @css.Registry {
     .font_size(@css.px(56))
     .font_size(@css.px(34), when=small)
     .font_weight(650)
-    .letter_spacing(@css.em(-0.045))
     .line_height(1.15),
     @css.rule("hint")
     .margin_top(@css.px(12))
@@ -72,6 +75,7 @@ pub fn registry() -> @css.Registry {
     .gap(@css.px(10))
     .font_size(@css.px(14)),
     @css.rule("picker")
+    .width(@css.px(136), when=narrow)
     .padding_block(@css.px(6))
     .padding_inline(@css.px(8))
     .background_color(white)
@@ -83,6 +87,7 @@ pub fn registry() -> @css.Registry {
     @css.rule("download")
     .padding_block(@css.px(9))
     .padding_inline(@css.px(16))
+    .padding_inline(@css.px(9), when=narrow)
     .background_color(accent)
     .background_color(@css.rgb(24, 62, 44), when=@css.hover)
     .color(white)
@@ -137,7 +142,9 @@ pub fn registry() -> @css.Registry {
     @css.rule("editor")
     .display(@css.Display::Block)
     .width(@css.percent(100))
-    .padding(@css.px(22))
+    .padding(@css.px(16))
+    .padding(@css.px(10), when=compact)
+    .padding(@css.px(8), when=narrow)
     .background_color(@css.rgb(28, 44, 38))
     .color(@css.rgb(226, 246, 216))
     .caret_color(@css.rgb(196, 246, 141))
@@ -145,6 +152,8 @@ pub fn registry() -> @css.Registry {
     .resize(@css.ResizeMode::ResizeModeNone)
     .font_family(mono)
     .font_size(@css.px(17))
+    .font_size(@css.px(13), when=compact)
+    .font_size(@css.px(11), when=narrow)
     .line_height(1.45),
     @css.rule("preview")
     .display(@css.Display::Grid)
@@ -156,6 +165,7 @@ pub fn registry() -> @css.Registry {
       @css.grid_tracks([@css.minmax(zero_track, @css.fr(1.0))]),
     )
     .padding(@css.px(22))
+    .padding(@css.px(10), when=small)
     .overflow(@css.Overflow::Hidden)
     .background_color(@css.rgb(237, 241, 232))
     .background_image(

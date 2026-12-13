@@ -77,6 +77,11 @@ fn toolbar(
             selected=example == Branch,
             text("分支连线"),
           ),
+          @html.option(
+            value="arc-progress",
+            selected=example == ArcProgress,
+            text("圆弧进度图"),
+          ),
         ],
       ),
     ]),
@@ -198,6 +203,7 @@ fn view(emit : @rabbita.Emit[Msg], model : Model) -> @rabbita.Html {
                 "把两个 C 方框之间的 ~ 换成 -，观察双向箭头从虚线变为实线。"
               Box =>
                 "试着把 Cell 改成 Moon，看看图里的文字怎样变化。"
+              ArcProgress => "任务进度从 25% 到全部完成。"
               Pipeline | Branch =>
                 "编辑左侧的字符图，右侧预览会同步更新。"
             },

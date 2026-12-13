@@ -1,8 +1,18 @@
 # CellNib 开发路线
 
+## 0.3.0 整圆与三类圆弧
+
+提交 `9179778` 将 Svgbob 的 `circles_generated.bob` 拆为 250 条记录。按字符原稿去重后有 226 份，直径标注不同的记录可能使用相同的字符。验收时以固定版 Rust 实际生成的图元为准。[专项报告](../verification/circles-report.md)
+
+提交 `501ff2f` 移植 22 种整圆轮廓，保留轮廓内的文字、线段及 Legend 标签。提交 `203a8cf` 从直径 4 至 22 的轮廓按象限派生三类圆弧，每类有 19 种直径和四种朝向。识别顺序为整圆、四分之三圆弧、半圆弧、四分之一圆弧。缩放时，圆弧的起点、终点和半径使用同一比例。[轮廓模板](../circle_templates.mbt) · [弧线识别](../arcs.mbt) · [连接规则](../arc_joins.mbt)
+
+圆与圆弧专项通过 **250/250** 条，去重后为 **226/226**。上游整图逐像素一致从 6/14 提升至 **8/14**。`circles.bob` 和 `circles_generated.bob` 都已纳入强制检查。课程图保持 **28/28**，去重后 **24/24**。[上游逐图报告](../verification/upstream-report.md) · [课程图报告](../verification/course-report.md)
+
+第八个示例「圆弧进度图」与黑盒测试共用一份原稿，同一行呈现 25%、50%、75% 和 100%。四个后端各通过 76 项测试。[字符原稿](../verification/fixtures/arc-progress.bob) · [浏览器验收](../verification/README.md#圆弧进度图)
+
 ## 0.3.0 上游对照、Legend 和常用连线
 
-上游对照覆盖 Svgbob 0.7.6 的全部八个 `.bob` 综合样例、五个基础图形和一个样式图。初始基线 `4f58975` 的尺寸为 10/14、像素为 5/14。引入 Legend 后，样式图从 224 × 288 恢复到 224 × 208。提交 `6ca4619` 起全部 14 份画布与 Rust 相同，基础图形和样式图整图像素通过 6/6。八个综合样例仍有图形差异。[上游逐图报告](../verification/upstream-report.md)
+上游对照覆盖 Svgbob 0.7.6 的全部八个 `.bob` 综合样例、五个基础图形和一个样式图。初始基线 `4f58975` 的尺寸为 10/14、像素为 5/14。引入 Legend 后，样式图从 224 × 288 恢复到 224 × 208。提交 `6ca4619` 起全部 14 份画布与 Rust 相同，基础图形和样式图整图像素通过 6/6。当时八个综合样例均有图形差异。[上游逐图报告](../verification/upstream-report.md)
 
 ASCII 反斜线可接横竖线，Unicode `╱ ╲ ╳` 可与相邻的对角线合并。`+` 的斜向分支连接到半格中心。横向 `┄` 和纵向 `╎ ┊ ┆` 支持混合实线、空格断开及空心端点。JavaScript、Native、Wasm 和 Wasm GC 各通过 58 项测试，课程图仍为 28/28，按原稿去重为 24/24。[连线测试](../diagonals_test.mbt) · [课程报告](../verification/course-report.md)
 
@@ -42,4 +52,4 @@ Google 课程的 28 张图经过了同一套对照。移动前后两张主图都
 
 ## 后续里程碑
 
-下一轮可用上游样例验证更多斜线与交叉连接，并在真实 MoonBit 文档项目中接入 Markdown 图块。日常移植以 Git 提交记录进展，涉及新能力的版本在通过约定验收后定号。[上游样例](upstream.md)
+下一轮可从 `circuits.bob`、`demo.bob`、`example.bob`、`long.bob`、`merge.bob` 和 `simple.bob` 的首个像素差异提取最小复现，补齐复合图形和交叉连接。后续还可补齐底层公开 API、命令行工具和 HTTP 服务，并在真实 MoonBit 文档项目中接入 Markdown 图块。日常移植以 Git 提交记录进展，涉及新能力的版本在通过约定验收后定号。[上游样例](upstream.md)

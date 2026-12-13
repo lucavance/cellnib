@@ -37,7 +37,7 @@ cmp _build/box-arrow.svg verification/fixtures/box-arrow.cellnib.svg
 
 要用自己编辑过的图做同样的核对，可以从离线演示下载 SVG，再与各后端的输出比较。[核对浏览器导出与本地构建](../README.md#核对浏览器导出与本地构建)
 
-当前演示可切换七个示例。课程图的浏览器复核覆盖五份下载，包括移动前、移动后、把 `s1` 改成 `s9` 的移动前图、原始 FFI 图，以及把 `~` 改成 `-` 的 FFI 图。五份均与 JavaScript 的 `toSvg` 和四个后端 CLI 的 SVG 正文一致。命令行末尾另加一个换行。
+当前演示可切换八个示例。课程图的浏览器复核覆盖五份下载，包括移动前、移动后、把 `s1` 改成 `s9` 的移动前图、原始 FFI 图，以及把 `~` 改成 `-` 的 FFI 图。五份均与 JavaScript 的 `toSvg` 和四个后端 CLI 的 SVG 正文一致。命令行末尾另加一个换行。
 
 要复核 Box 链表图，在源码根目录执行 `moon run tools/build-demo.mbtx`，断网打开 `demo/index.html`，将 Box 原稿完整粘贴到编辑框。画布应为 696 × 176，下载的 SVG 应与下方四个后端的输出正文逐字节一致。将下载文件保存为 `_build/box-list.download.svg` 后，可运行以下命令对照四个后端。[Box 原稿](course/smart-pointers--box-2.bob)
 
@@ -47,6 +47,14 @@ for backend in js native wasm wasm-gc; do
   (cat _build/box-list.download.svg && printf '\n') | cmp - "_build/box-list.$backend.svg" || exit 1
 done
 ```
+
+## 圆弧进度图
+
+1. 运行 `moon run tools/build-demo.mbtx`，断网打开 `demo/index.html`，选择「圆弧进度图」。原稿与四后端测试共用[同一份文件](fixtures/arc-progress.bob)。
+2. 核对画布为 328 × 128。三条路径从正上方顺时针转过 90°、180° 和 270°。最右侧整圆的圆心为 (284, 40)，四个图形的半径都是 32 像素。只有整圆带有 Legend 的 `a` 类。[坐标与样式测试](../arc_progress_test.mbt)
+3. 下载原图，把「完成」改成「达标」，把 `#ccfbf1` 改成 `#fef3c7` 并下载。重置示例后再下载一次。首尾文件应完全一致。中间一份应保留三条弧线及所有坐标，只改变文字和填色。
+
+使用断网 Chromium 在 1366 × 768、390 × 844 和 320 × 720 三种视口下分别下载八个示例、编辑后的进度图和重置后的进度图。共 30 份下载，正文均与相同输入的 `toSvg` 及四后端命令行输出一致。原始进度图在 CairoSVG 2.9.1 下也与 Svgbob 0.7.6 的栅格图逐字节一致。
 
 ## 中文排版与框线
 

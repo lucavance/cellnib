@@ -6,6 +6,7 @@ Svgbob 基线为标签 `0.7.6`，提交为 `04a9d85c4b1879051f205e9e434e058864c3
 | --- | --- |
 | 默认 SVG 渲染 | `to_svg` 读取文本，创建 `CellBuffer` 并将节点序列化为 SVG。[库入口](https://github.com/ivanceras/svgbob/blob/04a9d85c4b1879051f205e9e434e058864c3d36f/crates/svgbob/src/lib.rs) |
 | 字符邻域与图元 | 字符、邻接关系和几何图元由这两个模块处理。[buffer](https://github.com/ivanceras/svgbob/tree/04a9d85c4b1879051f205e9e434e058864c3d36f/crates/svgbob/src/buffer) · [map](https://github.com/ivanceras/svgbob/tree/04a9d85c4b1879051f205e9e434e058864c3d36f/crates/svgbob/src/map) |
+| 整圆与圆弧 | [上游轮廓与象限](https://github.com/ivanceras/svgbob/blob/04a9d85c4b1879051f205e9e434e058864c3d36f/crates/svgbob/src/map/circle_map.rs) 对应 [CellNib 轮廓](../circle_templates.mbt) 和[圆弧](../arcs.mbt)。[进度图原稿](../verification/fixtures/arc-progress.bob) 将直径 8 的四种轮廓并排，加上百分比、中文及 Legend 样式。 |
 | 参考 CLI | 接收输入文件，用默认设置渲染，支持用 `-o` 指定输出。[main.rs](https://github.com/ivanceras/svgbob/blob/04a9d85c4b1879051f205e9e434e058864c3d36f/crates/svgbob_cli/src/main.rs) |
 | 行为样例 | 基础形状测试给出图元坐标，可用上游输入扩展覆盖面。[基础形状测试](https://github.com/ivanceras/svgbob/blob/04a9d85c4b1879051f205e9e434e058864c3d36f/crates/svgbob/tests/simple_shapes.rs) · [上游输入集](https://github.com/ivanceras/svgbob/tree/04a9d85c4b1879051f205e9e434e058864c3d36f/crates/svgbob/test_data) |
 

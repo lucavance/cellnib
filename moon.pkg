@@ -128,3 +128,14 @@ dev_build(
   input: "verification/fixtures/chinese-flow.bob",
   output: "chinese_flow_input_test.mbt",
 )
+
+rule(
+  name: "arc-progress",
+  command: ":embed -i $input -o $output --name arc_progress --text",
+)
+
+dev_build(
+  rule: "arc-progress",
+  input: "verification/fixtures/arc-progress.bob",
+  output: "arc_progress_input_test.mbt",
+)
