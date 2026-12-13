@@ -1,0 +1,193 @@
+// SPDX-License-Identifier: Apache-2.0
+// Adapted from crates/svgbob/src/map/ascii_map.rs in Svgbob 0.7.6.
+// Copyright 2016 Jovansonlee B. Cesar.
+// Changes: Luca, 2026. Connect separated circular ends and their baseline strokes.
+
+///|
+/// A gap between two small curved ends splits the circle into arcs.
+/// Leave parentheses enclosing ordinary words to the text renderer.
+fn Grid::split_circle(
+  self : Grid,
+  fragments : Array[Fragment],
+  x : Int32,
+  y : Int32,
+) -> Unit {
+  let mut right = x + 1
+  let mut gap = false
+  while right < self.rows[y].cells.length() && self.at(right, y) is (' ' | '_') {
+    if self.at(right, y) == ' ' {
+      gap = true
+    }
+    right += 1
+  }
+  guard gap && self.at(right, y) == ')' else { return }
+  let top = y * CellHeight
+  let left_x = (x + 1) * CellWidth
+  let right_x = right * CellWidth
+  fragments.push(
+    Arc(
+      (left_x, top),
+      (left_x, top + CellHeight),
+      CellHeight,
+      large=false,
+      sweep=false,
+    ),
+  )
+  fragments.push(
+    Arc(
+      (right_x, top),
+      (right_x, top + CellHeight),
+      CellHeight,
+      large=false,
+      sweep=true,
+    ),
+  )
+  self.rows[y].cells[x] = ' '
+  self.rows[y].cells[right] = ' '
+  for row in (y - 1).max(0)..<=y {
+    let mut col = x + 1
+    while col < right {
+      if self.at(col, row) != '_' {
+        col += 1
+        continue
+      }
+      let start = col
+      while col < right && self.at(col, row) == '_' {
+        col += 1
+      }
+      // Only the ends of the curved sides can support a cap above them.
+      if row != y && start != x + 1 && col != right {
+        continue
+      }
+      for i in start..<col {
+        self.rows[row].cells[i] = ' '
+      }
+      let baseline = (row + 1) * CellHeight
+      write_line(
+        fragments,
+        start * CellWidth,
+        baseline,
+        col * CellWidth,
+        baseline,
+      )
+    }
+  }
+}
+
+///|
+/// In a descending run the apostrophes carry the dashed stroke through
+/// adjacent dot centers. In a rising run the dots connect the tops of
+/// the apostrophe cells. Keep unmatched punctuation as text.
+fn Grid::dotted_diagonal(
+  self : Grid,
+  fragments : Array[Fragment],
+  x : Int32,
+  y : Int32,
+  erase : Map[(Int32, Int32), Bool],
+) -> Unit {
+  let down = self.at(x, y) == '\''
+  let step = if down { 1 } else { -1 }
+  let neighbor = if down { '.' } else { '\'' }
+  if erase.contains((x, y)) {
+    return
+  }
+  let mut row = y
+  let mut col = x
+  while self.at(col, row) == self.at(x, y) &&
+        self.at(col + 1, row) == neighbor &&
+        self.at(col - 1, row - step) == neighbor {
+    erase[(col, row)] = true
+    if !down && row != y {
+      erase[(col + 1, row)] = true
+    }
+    col += 2 * step
+    row += 1
+  }
+  guard row > y else { return }
+  let x1 = (x - step) * CellWidth + 4
+  let x2 = (col - step) * CellWidth + 4
+  let top = if down { y * CellHeight - 8 } else { y * CellHeight }
+  write_line(fragments, x1, top, x2, top + (row - y) * CellHeight, style=Dashed)
+}
+
+///|
+fn Grid::arc_joins(self : Grid, fragments : Array[Fragment]) -> Unit {
+  let erase : Map[(Int32, Int32), Bool] = Map([])
+  for y, row in self.rows {
+    for x, ch in row.cells {
+      let left = x * CellWidth
+      let top = y * CellHeight
+      match ch {
+        '(' => self.split_circle(fragments, x, y)
+        '.' if self.at(x + 1, y) == '\'' && self.at(x - 1, y + 1) == '\'' =>
+          self.dotted_diagonal(fragments, x, y, erase)
+        '\'' if self.at(x + 1, y) == '.' && self.at(x - 1, y - 1) == '.' =>
+          self.dotted_diagonal(fragments, x, y, erase)
+        '\'' if self.at(x - 1, y) == '.' && self.at(x + 1, y - 1) == '/' => {
+          fragments.push(
+            Arc(
+              (left + 8, top),
+              (left - 8, top + 16),
+              32,
+              large=false,
+              sweep=true,
+            ),
+          )
+          erase[(x, y)] = true
+          if self.at(x - 2, y) == '_' {
+            erase[(x - 2, y)] = true
+          }
+        }
+        '\'' =>
+          for side in [-1, 1] {
+            let next = self.at(x + side, y)
+            guard horizontal_stroke(next) || next == '+' else { continue }
+            let above = self.at(x - side, y - 1)
+            if above == '.' {
+              let center = left + 4
+              let end = if next == '+' {
+                center + side * 8
+              } else {
+                center + side * 4
+              }
+              fragments.push(
+                Arc(
+                  (center - side * 8, top),
+                  (center, top + 8),
+                  8,
+                  large=false,
+                  sweep=side < 0,
+                ),
+              )
+              write_line(
+                fragments,
+                center.min(end),
+                top + 8,
+                center.max(end),
+                top + 8,
+              )
+              if next == '+' && self.mark(x + side, y) is Label {
+                erase[(x + side, y)] = true
+              }
+              erase[(x, y)] = true
+            } else if above == '_' {
+              let edge = left + 4 - side * 4
+              write_line(fragments, edge, top, edge + side * 8, top + 8)
+              erase[(x - side, y - 1)] = true
+              erase[(x, y)] = true
+            }
+          }
+        _ => ()
+      }
+    }
+  }
+  // A baseline shared by two joins is drawn once, at the cell's bottom edge.
+  for pos, _ in erase {
+    let (x, y) = pos
+    if self.at(x, y) == '_' {
+      let base = (y + 1) * CellHeight
+      write_line(fragments, x * CellWidth, base, (x + 1) * CellWidth, base)
+    }
+    self.rows[y].cells[x] = ' '
+  }
+}

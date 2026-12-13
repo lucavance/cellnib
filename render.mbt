@@ -79,8 +79,12 @@ fn render_grid(
       "<rect class=\"backdrop\" width=\"100%\" height=\"100%\"/>\n",
     )
   }
-  let outlines = grid.extract_circles()
+  let positions = grid.curve_positions()
+  let outlines = grid.extract_circles(positions)
   let fragments = []
+  grid.extract_arcs(positions, fragments)
+  let joins = []
+  grid.arc_joins(joins)
   for y, row in grid.rows {
     let mut x = 0
     while x < row.cells.length() {
@@ -152,6 +156,8 @@ fn render_grid(
       Text(x * CellWidth + 2, y * CellHeight + 12, label, preserve=true),
     )
   }
+  // Rust paints contacting strokes above standalone text and outlines.
+  fragments.append(joins)
   write_scene(outlines, fragments, settings, out)
   out.write_string("</svg>")
   out.to_string()

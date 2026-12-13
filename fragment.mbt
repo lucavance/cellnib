@@ -12,6 +12,7 @@ priv enum Stroke {
 ///|
 priv enum Fragment {
   Segment((Int32, Int32), (Int32, Int32), Stroke)
+  Arc((Int32, Int32), (Int32, Int32), Int32, large~ : Bool, sweep~ : Bool)
   Bend(Int32, Int32, right~ : Bool, down~ : Bool)
   Triangle((Int32, Int32), (Int32, Int32), (Int32, Int32))
   Text(Int32, Int32, String, preserve~ : Bool)
@@ -53,10 +54,15 @@ fn Fragment::write_svg(
       )
     }
     Bend(_, _, right~, ..) => {
-      let ((x1, y1), (x2, y2)) = self.ends().unwrap()
-      let sweep = if right { 0 } else { 1 }
+      let (start, end) = self.ends().unwrap()
+      Arc(start, end, 4, large=false, sweep=!right).write_svg(settings, out)
+    }
+    Arc((x1, y1), (x2, y2), radius, large~, sweep~) => {
+      let r = settings.px(radius)
+      let major_flag = if large { 1 } else { 0 }
+      let sweep_flag = if sweep { 1 } else { 0 }
       out.write_string(
-        "<path d=\"M \{settings.px(x1)},\{settings.px(y1)} A \{settings.px(4)},\{settings.px(4)} 0,0,\{sweep} \{settings.px(x2)},\{settings.px(y2)}\" class=\"nofill\"/>\n",
+        "<path d=\"M \{settings.px(x1)},\{settings.px(y1)} A \{r},\{r} 0,\{major_flag},\{sweep_flag} \{settings.px(x2)},\{settings.px(y2)}\" class=\"nofill\"/>\n",
       )
     }
     Triangle((ax, ay), (bx, by), (cx, cy)) =>

@@ -20,7 +20,7 @@ fn Grid::curve_positions(self : Grid) -> Map[Char, Array[(Int32, Int32)]] {
 }
 
 ///|
-fn Grid::match_curve(
+fn Grid::find_curves(
   self : Grid,
   positions : Map[Char, Array[(Int32, Int32)]],
   cells : Array[(Int32, Int32, Char)],
@@ -44,21 +44,33 @@ fn Grid::match_curve(
     guard cells.all(cell => self.at(x + cell.0, y + cell.1) == cell.2) else {
       continue
     }
-    for cell in cells {
-      self.rows[y + cell.1].cells[x + cell.0] = ' '
-    }
-    emit(x * CellWidth, y * CellHeight)
+    emit(x, y)
   }
 }
 
 ///|
-fn Grid::extract_circles(self : Grid) -> Array[Outline] {
-  let positions = self.curve_positions()
+fn Grid::consume_curve(
+  self : Grid,
+  x : Int32,
+  y : Int32,
+  cells : Array[(Int32, Int32, Char)],
+) -> Unit {
+  for cell in cells {
+    self.rows[y + cell.1].cells[x + cell.0] = ' '
+  }
+}
+
+///|
+fn Grid::extract_circles(
+  self : Grid,
+  positions : Map[Char, Array[(Int32, Int32)]],
+) -> Array[Outline] {
   let circles = []
   for pattern in circle_templates {
-    self.match_curve(positions, pattern.cells, fn(x, y) {
-      let cx = x + pattern.cx
-      let cy = y + pattern.cy
+    self.find_curves(positions, pattern.cells, fn(x, y) {
+      self.consume_curve(x, y, pattern.cells)
+      let cx = x * CellWidth + pattern.cx
+      let cy = y * CellHeight + pattern.cy
       let r = pattern.radius
       circles.push({
         left: cx - r,

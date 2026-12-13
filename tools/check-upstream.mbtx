@@ -344,7 +344,7 @@ async fn main {
       (
         name + ".bob",
         @fs.read_file(src + "/test_data/" + name + ".bob").text(),
-        false,
+        name is ("circles" | "circles_generated"),
       ),
     )
   }
