@@ -23,10 +23,20 @@ fn Marker::id(self : Marker) -> String {
 fn circle_marker(ch : Char) -> Marker? {
   match ch {
     'o' => Some(Open)
-    'O' => Some(Large)
-    '*' => Some(Filled)
+    'O' | '○' => Some(Large)
+    '*' | '●' | '￮' => Some(Filled)
     _ => None
   }
+}
+
+///|
+fn marker_dot(ch : Char, x : Int32, y : Int32) -> Fragment {
+  let radius = match ch {
+    'o' | '*' => 3
+    '￮' => 2
+    _ => 4
+  }
+  Dot(x, y, radius, filled=ch is ('●' | '￮' | '*'))
 }
 
 ///|
@@ -76,13 +86,13 @@ fn Grid::write_marker(
   let ch = self.at(x, y)
   if ch == '#' {
     if self.axis_marker(x, y) {
-      out.push(Square(cx, cy, diagonal=false))
+      out.push(Block(cx - 4, cy - 4, 8, filled=true))
     }
     if self.incoming_diagonal(x, y, 1) ||
       self.incoming_diagonal(x, y, -1) ||
       self.outgoing_diagonal(x, y, 1) ||
       self.outgoing_diagonal(x, y, -1) {
-      out.push(Square(cx, cy, diagonal=true))
+      out.push(SlopingSquare(cx, cy))
     }
     return
   }

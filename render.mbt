@@ -69,7 +69,9 @@ fn render_grid(
     "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"\{width}\" height=\"\{height}\" class=\"cellnib\">\n",
   )
   let extra_markers = grid.rows.any(row => {
-    row.cells.any(ch => ch is ('*' | 'O'))
+    row.cells.any(ch => {
+      ch is ('*' | 'O' | '●' | '○' | '￮' | '⊕' | '⦵')
+    })
   })
   if settings.include_styles {
     settings.write_styles(grid.legend, out, extra_markers~)
@@ -126,6 +128,10 @@ fn render_grid(
         }
         EndMarker => grid.write_marker(fragments, x, y)
         SlopingArrow => ()
+        Symbol(ch) => {
+          has_parallel = true
+          grid.write_symbol(fragments, x, y, ch)
+        }
         ParallelBox(lines) => {
           has_parallel = true
           write_box_cell(fragments, x, y, lines)

@@ -10,6 +10,7 @@ priv enum Shape {
   Arc(String)
   RoundedRect(Int32, Int32, Int32, Int32, Int32)
   Circle(Int32, Int32, Int32)
+  FilledDot(Int32, Int32, Int32)
   Polygon(String)
   Label(Int32, Int32, String)
 }
@@ -57,6 +58,10 @@ fn collect_shapes(node : @xml.Element, shapes : Array[Shape]) -> Unit raise {
         Line(x, bottom, right, bottom),
       ])
     }
+    "circle" if node.attr("class") == Some("filled") =>
+      shapes.push(
+        FilledDot(coord(node, "cx"), coord(node, "cy"), coord(node, "r")),
+      )
     "circle" =>
       shapes.push(
         Circle(coord(node, "cx"), coord(node, "cy"), coord(node, "r")),

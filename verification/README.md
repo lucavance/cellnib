@@ -6,6 +6,12 @@
 
 14 个输入直接读取固定源码，包含全部八个 `.bob` 综合样例、五个基础图形和一个样式测试。每个输入先核对四后端输出的 SVG 字节，再比较 Rust 与 Native 的画布和 RGB 像素。高图按 2048 像素分条，遇到差异给出首次出现的坐标。所有 14 份原稿都要求画布尺寸与 Rust 相同，五个基础样例、styling 和两份圆形综合图（`circles.bob`、`circles_generated.bob`）还要求整图像素一致。后端分歧、门槛退化或执行失败均返回非零状态。缓存齐全时可设置 `UV_OFFLINE=1` 离线使用固定版本的栅格工具。
 
+## 字符与连线专项
+
+在源码根目录执行 `moon run tools/check-upstream.mbtx -- --strokes`，环境和固定提交与上游对照一致。脚本从 Svgbob 0.7.6 的 `src/map/unicode_map.rs` 提取全部 93 个不同字符，逐个渲染，再单独测试特殊线段、轮廓、箭头、端点与混合框线。每份输入先核对四后端 SVG 字节，再和 Rust 对照画布、可见图元的几何与样式类、整图像素。单个字符通过不代表所有邻接组合都通过。[分类报告](strokes-report.md)
+
+任一输入不一致会使脚本返回非零状态。详细输入与失败原因位于 `_build/upstream-check/strokes.tsv`。三种上游对照共用工作目录，请依次执行。
+
 ## 圆与圆弧专项
 
 在源码根目录执行 `moon run tools/check-upstream.mbtx -- --circles`。环境和固定提交与上游对照相同。脚本按 `circles_generated.bob` 的分节、直径行和空行分隔 250 条输入，保留每行缩进。不同直径有时对应相同原稿，例如直径 4 和 5 的右上四分之一弧。每份原稿在四个后端独立生成 SVG，与固定版 Rust CLI 的实际输出对照。相同输入复用一次结果。[分类报告](circles-report.md)

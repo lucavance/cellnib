@@ -79,6 +79,7 @@ priv enum Mark {
   Join
   BoxJoin(Int32)
   ParallelBox(Array[BoxStroke])
+  Symbol(Char)
   BrokenVertical
   VerticalEnd(down~ : Bool)
   Diagonal
@@ -91,7 +92,7 @@ priv enum Mark {
 
 ///|
 fn horizontal_stroke(ch : Char) -> Bool {
-  ch is ('-' | '─' | '~' | '┄')
+  ch is ('-' | '─' | '–' | '—' | '~' | '┄')
 }
 
 ///|
@@ -151,6 +152,13 @@ fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
       }
     }
     'o' | 'O' | '*' | '#' if self.marker_connected(x, y) => EndMarker
+    '◂' | '◄' | '◀' =>
+      HorizontalArrow(right=false, filled=true, outlined=false)
+    '▸' | '►' | '▶' =>
+      HorizontalArrow(right=true, filled=true, outlined=false)
+    '▲' | '▴' => VerticalArrow(down=false, filled=true)
+    '▼' | '▾' => VerticalArrow(down=true, filled=true)
+    ch if is_symbol(ch) => Symbol(ch)
     '>' | '<' => {
       let right = self.at(x, y) == '>'
       let direction = if right { 1 } else { -1 }

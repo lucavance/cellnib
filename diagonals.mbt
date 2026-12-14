@@ -181,7 +181,29 @@ fn Grid::write_diagonal(
   let (x2, y2) = diagonal_point(col, row, step, end)
   let above = self.at(x - step, y - 1)
   let below = self.at(col + step, row + 1)
-  let start = if first == 0 &&
+  let first_piece = first == 0 &&
+    above is ('○' | '●' | '￮') &&
+    !self.incoming_diagonal(x - step, y - 1, step)
+  if first_piece {
+    let (a, b) = diagonal_point(x, y, step, last)
+    write_line(
+      out,
+      a,
+      b,
+      x1 - step * 4,
+      y1 - 8,
+      style=Marked(circle_marker(above).unwrap(), dashed=false),
+    )
+    if row == y {
+      if circle_marker(below) is Some(_) {
+        out.push(marker_dot(below, x2 + 4 * step, y2 + 8))
+      }
+      return
+    }
+  }
+  let start = if first_piece {
+    diagonal_point(x, y, step, last)
+  } else if first == 0 &&
     (above == '#' || (above == '^' && !self.split_caret(x - step, y - 1))) {
     (x1 - 2 * step, y1 - 4)
   } else {

@@ -84,7 +84,28 @@ fn Grid::write_vertical(
   } else {
     start
   }
+  let start = if top is ('○' | '●' | '￮') &&
+    !vertical_stroke(self.at(x, y - 2)) &&
+    vertical_stroke(self.at(x, y)) {
+    write_line(
+      out,
+      cx,
+      first_end,
+      cx,
+      start - 8,
+      style=Marked(circle_marker(top).unwrap(), dashed=first_dashed),
+    )
+    first_end
+  } else {
+    start
+  }
   let bottom = self.at(x, row)
+  if start == end {
+    if circle_marker(bottom) is Some(_) {
+      out.push(marker_dot(bottom, cx, end + 8))
+    }
+    return
+  }
   if circle_marker(bottom) is Some(marker) && end == row * CellHeight {
     write_line(out, cx, start, cx, end + 8, style=Marked(marker, dashed~))
   } else {
@@ -159,7 +180,7 @@ fn Grid::write_horizontal(
   }
   let cy = y * CellHeight + 8
   let before = self.at(x - 1, y)
-  if before is ('o' | 'O') &&
+  if before is ('o' | 'O' | '○' | '●' | '￮') &&
     horizontal_stroke(self.at(x, y)) &&
     !horizontal_stroke(self.at(x - 2, y)) {
     let split = (start + 8).min(end)
@@ -179,7 +200,11 @@ fn Grid::write_horizontal(
   }
   if circle_marker(self.at(last + 1, y)) is Some(marker) &&
     horizontal_stroke(self.at(last, y)) {
-    write_line(out, start, cy, end + 4, cy, style=Marked(marker, dashed~))
+    if start == end {
+      out.push(marker_dot(self.at(last + 1, y), end + 4, cy))
+    } else {
+      write_line(out, start, cy, end + 4, cy, style=Marked(marker, dashed~))
+    }
   } else if start < end {
     write_line(
       out,

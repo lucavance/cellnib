@@ -312,13 +312,153 @@ async fn check_curves(src : String) -> Unit {
 }
 
 ///|
+/// Read the character keys from the fixed version's mapping. Some keys
+/// occur twice; the Rust CLI determines which definition takes effect.
+fn unicode_inputs(source : String) -> Array[String] raise {
+  let inputs = []
+  let seen : Map[Char, Bool] = Map([])
+  for line in source.split("\n") {
+    let entry = line.trim().strip_prefix("(").unwrap_or(line.trim())
+    if entry.iter().collect() is ['\'', ch, '\'', ',', ..] && !seen.contains(ch) {
+      inputs.push(ch.to_string())
+      seen[ch] = true
+    }
+  }
+  guard inputs.length() == 93 else {
+    fail("Unexpected Unicode map size: \{inputs.length()}")
+  }
+  inputs
+}
+
+///|
+/// Ignore attribute order, grouping and definitions. Retain the visible
+/// geometry and classes, including markers on a zero-length segment.
+fn stroke_geometry(svg : String) -> Array[String] raise {
+  let shapes = []
+  fn visit(node : @xml.Element) -> Unit raise {
+    if node.name is ("svg" | "g") {
+      for child in node.elements() {
+        visit(child)
+      }
+      return
+    }
+    if node.name is ("defs" | "style") || node.attr("class") == Some("backdrop") {
+      return
+    }
+    let attrs = match node.name {
+      "line" => ["x1", "y1", "x2", "y2"]
+      "rect" => ["x", "y", "width", "height", "rx"]
+      "circle" => ["cx", "cy", "r"]
+      "path" => ["d"]
+      "polygon" => ["points"]
+      "text" => ["x", "y"]
+      _ => fail("Unknown shape: " + node.name)
+    }
+    let data = attrs.map(key => node.attr(key).unwrap_or(""))
+    shapes.push(
+      [
+        node.name,
+        node.attr("class").unwrap_or(""),
+        data.join(" "),
+        node.text_content(),
+      ].join(" "),
+    )
+  }
+  visit(@xml.Document::read_from(svg).root)
+  shapes.sort()
+  shapes
+}
+
+///|
+async fn check_strokes(src : String) -> Unit {
+  let symbols = unicode_inputs(
+    @fs.read_file(src + "/src/map/unicode_map.rs").text(),
+  )
+  let groups = [
+    ("Unicode 单字符", symbols),
+    (
+      "特殊线段与轮廓",
+      [
+        "___", "|___|", "__|__", "/__\\", "‾¯‾", "  ___\n-|___|-", "!\n!", "!\n:\n!",
+        ".-.\n'-'", ".~~~.\n!   :\n!   :\n`~~~'",
+      ],
+    ),
+    (
+      "箭头与端点",
+      [
+        "^\n \\", " ^\n/", "\\\n v", " /\nV", "^\n \\\n  V", "  ^\n /\nv", " ^\n/ \\",
+        "*\n|\n*", "O---*", "*---o", "o-o", "O~~~*", "--*--", "#--#", "#\n|\n#",
+        "  #\n /\n#", "O\n ╲\n  *", "◀─▶", "▲\n│\n▼", "◆–—▪",
+        "○─●", "○──●", "●\n│\n│\n○", "○\n \\",
+      ],
+    ),
+    (
+      "双线与混合框线",
+      [
+        "╔══╗\n╚══╝", "╔══╗\n║中║\n╚══╝", "╔╦╗\n╠╬╣\n╚╩╝",
+        "╒═╕\n│ │\n╘═╛", "╓─╖\n║ ║\n╙─╜", "╟─╢",
+        "╤═╤", "══ ═",
+      ],
+    ),
+  ]
+  let details = StringBuilder()
+  details.write_string("group\tinput\tresult\n")
+  let rows = StringBuilder()
+  let mut total = 0
+  let mut passed = 0
+  for group in groups {
+    let (name, inputs) = group
+    let mut count = 0
+    for input in inputs {
+      let (rust, moon, different) = render_pair(input)
+      let (w, h) = size(rust)
+      let result = if !different.is_empty() {
+        "backend mismatch: " + different.join(", ")
+      } else if (w, h) != size(moon) {
+        "canvas mismatch"
+      } else if stroke_geometry(rust) != stroke_geometry(moon) {
+        "geometry mismatch"
+      } else if first_difference(rust, moon, w, h) is Some((x, y)) {
+        "first pixel difference (\{x}, \{y})"
+      } else {
+        "ok"
+      }
+      let value = input.replace_all(old="\n", new="\\n")
+      details.write_string("\{name}\t\{value}\t\{result}\n")
+      if result == "ok" {
+        count += 1
+      } else {
+        println("\{value}: \{result}")
+      }
+    }
+    println("\{name} \{count}/\{inputs.length()}")
+    rows.write_string("| \{name} | \{count} | \{inputs.length()} |\n")
+    passed += count
+    total += inputs.length()
+  }
+  @fs.write_file(Work + "/strokes.tsv", details.to_string())
+  @fs.write_file(
+    "verification/strokes-report.md",
+    "# Svgbob 0.7.6 字符与连线对照\n\n通过 \{passed}/\{total} 份原稿。Unicode 单字符取自[上游映射表](https://github.com/ivanceras/svgbob/blob/" +
+    Pin +
+    "/crates/svgbob/src/map/unicode_map.rs)，按字符去重。组合原稿单独计数。每份原稿均检查四后端 SVG 字节，并与 Rust 对照画布、可见图元和 CairoSVG 2.9.1 栅格像素。[复现步骤](README.md#字符与连线专项)\n\n| 类型 | 通过 | 输入数 |\n| --- | ---: | ---: |\n" +
+    rows.to_string(),
+  )
+  if passed != total {
+    fail("See " + Work + "/strokes.tsv")
+  }
+}
+
+///|
 async fn main {
   @fs.mkdir(Work, recursive=true, allow_exist=true)
   let src = build_reference()
   match @env.args()[1:] {
     ["--circles"] => return check_curves(src)
+    ["--strokes"] => return check_strokes(src)
     [] => ()
-    _ => fail("Usage: moon run tools/check-upstream.mbtx [-- --circles]")
+    _ =>
+      fail("Usage: moon run tools/check-upstream.mbtx [-- --circles|--strokes]")
   }
   let cases : Array[(String, String, Bool)] = []
   let basic = @fs.read_file(src + "/tests/simple_shapes.rs").text()

@@ -14,7 +14,10 @@ priv enum Fragment {
   Segment((Int32, Int32), (Int32, Int32), Stroke)
   Arc((Int32, Int32), (Int32, Int32), Int32, large~ : Bool, sweep~ : Bool)
   Bend(Int32, Int32, right~ : Bool, down~ : Bool)
-  Square(Int32, Int32, diagonal~ : Bool)
+  SlopingSquare(Int32, Int32)
+  Block(Int32, Int32, Int32, filled~ : Bool)
+  Dot(Int32, Int32, Int32, filled~ : Bool)
+  Diamond(Int32, Int32)
   Triangle((Int32, Int32), (Int32, Int32), (Int32, Int32))
   Text(Int32, Int32, String, preserve~ : Bool)
 }
@@ -68,11 +71,23 @@ fn Fragment::write_svg(
         "<path d=\"M \{settings.px(x1)},\{settings.px(y1)} A \{r},\{r} 0,\{major_flag},\{sweep_flag} \{settings.px(x2)},\{settings.px(y2)}\" class=\"nofill\"/>\n",
       )
     }
-    Square(x, y, diagonal=false) =>
+    Block(x, y, h, filled~) => {
+      let fill = if filled { "filled" } else { "nofill" }
       out.write_string(
-        "<rect x=\"\{settings.px(x - 4)}\" y=\"\{settings.px(y - 4)}\" width=\"\{settings.px(8)}\" height=\"\{settings.px(8)}\" rx=\"0\" class=\"solid filled\"/>\n",
+        "<rect x=\"\{settings.px(x)}\" y=\"\{settings.px(y)}\" width=\"\{settings.px(8)}\" height=\"\{settings.px(h)}\" rx=\"0\" class=\"solid \{fill}\"/>\n",
       )
-    Square(x, y, diagonal=true) => {
+    }
+    Dot(x, y, r, filled~) => {
+      let fill = if filled { "filled" } else { "nofill" }
+      out.write_string(
+        "<circle cx=\"\{settings.px(x)}\" cy=\"\{settings.px(y)}\" r=\"\{settings.px(r)}\" class=\"\{fill}\"/>\n",
+      )
+    }
+    Diamond(x, y) =>
+      out.write_string(
+        "<polygon points=\"\{settings.px(x-4)},\{settings.px(y)} \{settings.px(x)},\{settings.px(y-4)} \{settings.px(x+4)},\{settings.px(y)} \{settings.px(x)},\{settings.px(y+4)} \{settings.px(x-4)},\{settings.px(y)}\" class=\"filled\"/>\n",
+      )
+    SlopingSquare(x, y) => {
       // Keep fifth-pixel positions exact until applying the user's scale.
       let l = settings.px(x * 5 - 14) / 5.0
       let r = settings.px(x * 5 + 14) / 5.0

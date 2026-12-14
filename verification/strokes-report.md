@@ -1,0 +1,10 @@
+# Svgbob 0.7.6 字符与连线对照
+
+通过 135/135 份原稿。Unicode 单字符取自[上游映射表](https://github.com/ivanceras/svgbob/blob/04a9d85c4b1879051f205e9e434e058864c3d36f/crates/svgbob/src/map/unicode_map.rs)，按字符去重。组合原稿单独计数。每份原稿均检查四后端 SVG 字节，并与 Rust 对照画布、可见图元和 CairoSVG 2.9.1 栅格像素。[复现步骤](README.md#字符与连线专项)
+
+| 类型 | 通过 | 输入数 |
+| --- | ---: | ---: |
+| Unicode 单字符 | 93 | 93 |
+| 特殊线段与轮廓 | 10 | 10 |
+| 箭头与端点 | 24 | 24 |
+| 双线与混合框线 | 8 | 8 |
