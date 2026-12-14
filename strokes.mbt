@@ -41,8 +41,8 @@ fn Grid::vertical_piece(
     Join => {
       let above = self.at(x, y - 1)
       let below = self.at(x, y + 1)
-      let up = connects(above, BottomEdge) || above == ':'
-      let down = connects(below, TopEdge) || below == ':'
+      let up = connects(above, BottomEdge) || above is (':' | '!')
+      let down = connects(below, TopEdge) || below is (':' | '!')
       axis_span(top, CellHeight, up, down).map(span => {
         (span.0, span.1, self.is_broken(x, y - 1) || self.is_broken(x, y + 1))
       })

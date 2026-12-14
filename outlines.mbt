@@ -4,7 +4,7 @@
 
 ///|
 priv enum OutlineKind {
-  Rectangle(Int32)
+  Rectangle(Int32, dashed~ : Bool)
   Circle
 }
 
@@ -36,12 +36,14 @@ fn identify_outline(
     bottom = bottom.max(y1).max(y2)
   }
   let mut bends = 0
+  let mut dashed = false
   for index in loop_edges {
     match fragments[index] {
-      Segment((x1, y1), (x2, y2), Solid) if (
-          x1 == x2 && (x1 == left || x1 == right)
-        ) ||
-        (y1 == y2 && (y1 == top || y1 == bottom)) => ()
+      Segment((x1, y1), (x2, y2), style) if style is (Solid | Dashed) &&
+        (
+          (x1 == x2 && (x1 == left || x1 == right)) ||
+          (y1 == y2 && (y1 == top || y1 == bottom))
+        ) => dashed = dashed || style is Dashed
       Bend(x, y, right=faces_right, down~) if x ==
         (if faces_right { left } else { right }) &&
         y == (if down { top } else { bottom }) => bends += 1
@@ -54,7 +56,7 @@ fn identify_outline(
     top,
     right,
     bottom,
-    kind: Rectangle(if bends == 4 { 4 } else { 0 }),
+    kind: Rectangle(if bends == 4 { 4 } else { 0 }, dashed~),
   })
 }
 
@@ -166,8 +168,9 @@ fn write_scene(
   }
   for j, shape in outlines {
     match shape.kind {
-      Rectangle(radius) => {
-        let class_attr = (["solid", "nofill"] + classes[j]).join(" ")
+      Rectangle(radius, dashed~) => {
+        let line = if dashed { "broken" } else { "solid" }
+        let class_attr = ([line, "nofill"] + classes[j]).join(" ")
         out.write_string(
           "<rect x=\"\{settings.px(shape.left)}\" y=\"\{settings.px(shape.top)}\" width=\"\{settings.px(shape.right-shape.left)}\" height=\"\{settings.px(shape.bottom-shape.top)}\" rx=\"\{settings.px(radius)}\" class=\"\{class_attr}\"/>\n",
         )

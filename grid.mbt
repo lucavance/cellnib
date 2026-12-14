@@ -94,7 +94,7 @@ fn horizontal_stroke(ch : Char) -> Bool {
 
 ///|
 fn vertical_stroke(ch : Char) -> Bool {
-  ch is ('|' | '│' | ':' | '╎' | '┊' | '┆')
+  ch is ('|' | '│' | ':' | '!' | '╎' | '┊' | '┆')
 }
 
 ///|
@@ -102,7 +102,7 @@ fn Grid::is_broken(self : Grid, x : Int32, y : Int32) -> Bool {
   let ch = self.at(x, y)
   ch is ('╎' | '┊' | '┆') ||
   (
-    ch == ':' &&
+    ch is (':' | '!') &&
     (vertical_stroke(self.at(x, y - 1)) || vertical_stroke(self.at(x, y + 1)))
   )
 }
@@ -127,13 +127,19 @@ fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
       connects(self.at(x, y + 1), TopEdge) ||
       self.diagonal_span(x, y, -1) is Some(_) ||
       self.diagonal_span(x, y, 1) is Some(_) => Join
-    ':' | '╎' | '┊' | '┆' if self.is_broken(x, y) => BrokenVertical
+    ':' | '!' | '╎' | '┊' | '┆' if self.is_broken(x, y) => BrokenVertical
     '.' | '\'' | '`' => {
       let down = self.at(x, y) == '.'
       let side = self.at(x, if down { y + 1 } else { y - 1 })
       let right = connects(self.at(x + 1, y), LeftEdge)
+      // A two-row box joins opposite corners directly, without a bar.
+      let opposite = if down { side is ('\'' | '`') } else { side == '.' }
       if (right || connects(self.at(x - 1, y), RightEdge)) &&
-        (side == ':' || connects(side, if down { TopEdge } else { BottomEdge })) {
+        (
+          opposite ||
+          side is (':' | '!') ||
+          connects(side, if down { TopEdge } else { BottomEdge })
+        ) {
         Corner(right~, down~)
       } else if self.at(x, y) != '`' && vertical_stroke(side) {
         VerticalEnd(down~)

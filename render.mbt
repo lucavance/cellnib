@@ -85,6 +85,7 @@ fn render_grid(
   grid.extract_arcs(positions, fragments)
   let joins = []
   grid.arc_joins(joins)
+  grid.edge_strokes(fragments)
   for y, row in grid.rows {
     let mut x = 0
     while x < row.cells.length() {
