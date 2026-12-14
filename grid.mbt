@@ -78,6 +78,7 @@ priv enum Mark {
   Vertical
   Join
   BoxJoin(Int32)
+  ParallelBox(Array[BoxStroke])
   BrokenVertical
   VerticalEnd(down~ : Bool)
   Diagonal
@@ -122,6 +123,7 @@ fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
     '╰' => Corner(right=true, down=false)
     '╯' => Corner(right=false, down=false)
     ch if box_edges(ch) != 0 => BoxJoin(box_edges(ch))
+    ch if double_lines.get(ch) is Some(lines) => ParallelBox(lines)
     '+' if connects(self.at(x - 1, y), RightEdge) ||
       connects(self.at(x + 1, y), LeftEdge) ||
       connects(self.at(x, y - 1), BottomEdge) ||

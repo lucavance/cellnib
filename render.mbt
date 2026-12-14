@@ -89,6 +89,7 @@ fn render_grid(
   let joins = []
   grid.arc_joins(joins)
   grid.edge_strokes(fragments)
+  let mut has_parallel = false
   for y, row in grid.rows {
     let mut x = 0
     while x < row.cells.length() {
@@ -125,6 +126,10 @@ fn render_grid(
         }
         EndMarker => grid.write_marker(fragments, x, y)
         SlopingArrow => ()
+        ParallelBox(lines) => {
+          has_parallel = true
+          write_box_cell(fragments, x, y, lines)
+        }
         Join | BoxJoin(_) => {
           grid.write_horizontal(fragments, x, y)
           grid.write_vertical(fragments, x, y)
@@ -155,7 +160,8 @@ fn render_grid(
   }
   // Rust paints contacting strokes above standalone text and outlines.
   fragments.append(joins)
-  write_scene(outlines, fragments, settings, out)
+  let scene = if has_parallel { join_box_strokes(fragments) } else { fragments }
+  write_scene(outlines, scene, settings, out)
   out.write_string("</svg>")
   out.to_string()
 }
