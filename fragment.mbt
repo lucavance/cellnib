@@ -6,7 +6,7 @@
 priv enum Stroke {
   Solid
   Dashed
-  OpenCircle(dashed~ : Bool)
+  Marked(Marker, dashed~ : Bool)
 }
 
 ///|
@@ -14,6 +14,7 @@ priv enum Fragment {
   Segment((Int32, Int32), (Int32, Int32), Stroke)
   Arc((Int32, Int32), (Int32, Int32), Int32, large~ : Bool, sweep~ : Bool)
   Bend(Int32, Int32, right~ : Bool, down~ : Bool)
+  Square(Int32, Int32, diagonal~ : Bool)
   Triangle((Int32, Int32), (Int32, Int32), (Int32, Int32))
   Text(Int32, Int32, String, preserve~ : Bool)
 }
@@ -46,8 +47,10 @@ fn Fragment::write_svg(
       let attrs = match style {
         Solid => "solid"
         Dashed => "broken"
-        OpenCircle(dashed=false) => "solid end_marked_open_circle"
-        OpenCircle(dashed=true) => "broken end_marked_open_circle"
+        Marked(marker, dashed~) => {
+          let stroke = if dashed { "broken" } else { "solid" }
+          stroke + " end_marked_" + marker.id()
+        }
       }
       out.write_string(
         "<line x1=\"\{settings.px(x1)}\" y1=\"\{settings.px(y1)}\" x2=\"\{settings.px(x2)}\" y2=\"\{settings.px(y2)}\" class=\"\{attrs}\"/>\n",
@@ -63,6 +66,20 @@ fn Fragment::write_svg(
       let sweep_flag = if sweep { 1 } else { 0 }
       out.write_string(
         "<path d=\"M \{settings.px(x1)},\{settings.px(y1)} A \{r},\{r} 0,\{major_flag},\{sweep_flag} \{settings.px(x2)},\{settings.px(y2)}\" class=\"nofill\"/>\n",
+      )
+    }
+    Square(x, y, diagonal=false) =>
+      out.write_string(
+        "<rect x=\"\{settings.px(x - 4)}\" y=\"\{settings.px(y - 4)}\" width=\"\{settings.px(8)}\" height=\"\{settings.px(8)}\" rx=\"0\" class=\"solid filled\"/>\n",
+      )
+    Square(x, y, diagonal=true) => {
+      // Keep fifth-pixel positions exact until applying the user's scale.
+      let l = settings.px(x * 5 - 14) / 5.0
+      let r = settings.px(x * 5 + 14) / 5.0
+      let top = settings.px(y - 4)
+      let bottom = settings.px(y + 4)
+      out.write_string(
+        "<polygon points=\"\{r},\{bottom} \{r},\{top} \{l},\{top} \{l},\{bottom}\" class=\"filled\"/>\n",
       )
     }
     Triangle((ax, ay), (bx, by), (cx, cy)) =>

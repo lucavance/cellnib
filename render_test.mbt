@@ -4,6 +4,9 @@ priv enum Shape {
   Line(Int32, Int32, Int32, Int32)
   Broken(Int32, Int32, Int32, Int32)
   OpenMarker(Int32, Int32, Int32, Int32)
+  LargeMarker(Int32, Int32, Int32, Int32)
+  FilledMarker(Int32, Int32, Int32, Int32)
+  FilledRect(Int32, Int32, Int32, Int32)
   Arc(String)
   RoundedRect(Int32, Int32, Int32, Int32, Int32)
   Circle(Int32, Int32, Int32)
@@ -40,7 +43,10 @@ fn collect_shapes(node : @xml.Element, shapes : Array[Shape]) -> Unit raise {
       let y = coord(node, "y")
       let right = x + coord(node, "width")
       let bottom = y + coord(node, "height")
-      if node.attr("rx") is Some(rx) && rx != "0" {
+      if node.attr("class") == Some("solid filled") {
+        shapes.push(FilledRect(x, y, right, bottom))
+        return
+      } else if node.attr("rx") is Some(rx) && rx != "0" {
         shapes.push(RoundedRect(x, y, right, bottom, @string.parse_int(rx)))
         return
       }
@@ -61,7 +67,11 @@ fn collect_shapes(node : @xml.Element, shapes : Array[Shape]) -> Unit raise {
       let c = coord(node, "x2")
       let d = coord(node, "y2")
       let classes = node.attr("class").unwrap_or("").split(" ").collect()
-      if classes.contains("broken") ||
+      if classes.contains("end_marked_big_open_circle") {
+        shapes.push(LargeMarker(a, b, c, d))
+      } else if classes.contains("end_marked_circle") {
+        shapes.push(FilledMarker(a, b, c, d))
+      } else if classes.contains("broken") ||
         node.attr("stroke-dasharray") == Some("8") {
         shapes.push(Broken(a, b, c, d))
       } else if classes.contains("end_marked_open_circle") ||

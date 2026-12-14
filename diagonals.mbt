@@ -15,6 +15,74 @@ fn has_diagonal(ch : Char, step : Int32) -> Bool {
 }
 
 ///|
+fn Grid::incoming_diagonal(
+  self : Grid,
+  x : Int32,
+  y : Int32,
+  step : Int32,
+) -> Bool {
+  has_diagonal(self.at(x - step, y - 1), step)
+}
+
+///|
+fn Grid::outgoing_diagonal(
+  self : Grid,
+  x : Int32,
+  y : Int32,
+  step : Int32,
+) -> Bool {
+  has_diagonal(self.at(x + step, y + 1), step)
+}
+
+///|
+fn Grid::sloping_shaft(self : Grid, x : Int32, y : Int32, step : Int32) -> Bool {
+  match self.at(x, y) {
+    '^' => self.outgoing_diagonal(x, y, step)
+    'V' | 'v' => self.incoming_diagonal(x, y, step)
+    _ => false
+  }
+}
+
+///|
+fn Grid::split_caret(self : Grid, x : Int32, y : Int32) -> Bool {
+  self.at(x, y) == '^' &&
+  self.outgoing_diagonal(x, y, 1) &&
+  self.outgoing_diagonal(x, y, -1)
+}
+
+///|
+/// Each tip is four pixels from its base in grid units, with an extra
+/// pixel of overhang on the two outer vertices of the sloping triangle.
+fn Grid::write_sloping_heads(
+  self : Grid,
+  out : Array[Fragment],
+  x : Int32,
+  y : Int32,
+) -> Unit {
+  let cx = x * CellWidth + 4
+  let cy = y * CellHeight + 8
+  if self.split_caret(x, y) {
+    for dx in [-4, 4] {
+      write_line(out, cx, cy - 8, cx + dx, cy + 8)
+    }
+    return
+  }
+  for step in [-1, 1] {
+    if self.sloping_shaft(x, y, step) {
+      let dy = if self.at(x, y) == '^' { -1 } else { 1 }
+      let dx = dy * step
+      out.push(
+        Triangle(
+          (cx - 5 * dx, cy - 4 * dy),
+          (cx + 2 * dx, cy + 4 * dy),
+          (cx + 2 * dx, cy - 7 * dy),
+        ),
+      )
+    }
+  }
+}
+
+///|
 fn Grid::incoming_fork(self : Grid, x : Int32, y : Int32) -> Bool {
   has_diagonal(self.at(x - 1, y - 1), 1) &&
   has_diagonal(self.at(x + 1, y - 1), -1)
@@ -109,11 +177,23 @@ fn Grid::write_diagonal(
     row += 1
     end = next
   }
-  out.push(
-    Segment(
-      diagonal_point(x, y, step, first),
-      diagonal_point(col, row, step, end),
-      Solid,
-    ),
-  )
+  let (x1, y1) = diagonal_point(x, y, step, first)
+  let (x2, y2) = diagonal_point(col, row, step, end)
+  let above = self.at(x - step, y - 1)
+  let below = self.at(col + step, row + 1)
+  let start = if first == 0 &&
+    (above == '#' || (above == '^' && !self.split_caret(x - step, y - 1))) {
+    (x1 - 2 * step, y1 - 4)
+  } else {
+    (x1, y1)
+  }
+  if end == 2 && circle_marker(below) is Some(marker) {
+    out.push(
+      Segment(start, (x2 + 4 * step, y2 + 8), Marked(marker, dashed=false)),
+    )
+  } else if end == 2 && below is ('V' | 'v' | '#') {
+    out.push(Segment(start, (x2 + 2 * step, y2 + 4), Solid))
+  } else {
+    out.push(Segment(start, (x2, y2), Solid))
+  }
 }

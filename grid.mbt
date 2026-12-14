@@ -82,7 +82,8 @@ priv enum Mark {
   VerticalEnd(down~ : Bool)
   Diagonal
   Corner(right~ : Bool, down~ : Bool)
-  OpenEnd
+  EndMarker
+  SlopingArrow
   HorizontalArrow(right~ : Bool, filled~ : Bool, outlined~ : Bool)
   VerticalArrow(down~ : Bool, filled~ : Bool)
 }
@@ -147,10 +148,7 @@ fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
         Label
       }
     }
-    'o' if horizontal_stroke(self.at(x - 1, y)) ||
-      horizontal_stroke(self.at(x + 1, y)) ||
-      vertical_stroke(self.at(x, y - 1)) ||
-      vertical_stroke(self.at(x, y + 1)) => OpenEnd
+    'o' | 'O' | '*' | '#' if self.marker_connected(x, y) => EndMarker
     '>' | '<' => {
       let right = self.at(x, y) == '>'
       let direction = if right { 1 } else { -1 }
@@ -175,14 +173,9 @@ fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
     '^' | 'V' | 'v' => {
       let down = self.at(x, y) != '^'
       let direction = if down { 1 } else { -1 }
-      let filled = connects(
-        self.at(x, y - direction),
-        if down {
-          BottomEdge
-        } else {
-          TopEdge
-        },
-      )
+      let shaft = self.at(x, y - direction)
+      let filled = self.is_broken(x, y - direction) ||
+        connects(shaft, if down { BottomEdge } else { TopEdge })
       if filled ||
         connects(
           self.at(x, y + direction),
@@ -193,6 +186,8 @@ fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
           },
         ) {
         VerticalArrow(down~, filled~)
+      } else if self.sloping_shaft(x, y, -1) || self.sloping_shaft(x, y, 1) {
+        SlopingArrow
       } else {
         Label
       }

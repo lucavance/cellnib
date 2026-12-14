@@ -74,15 +74,30 @@ fn Grid::write_vertical(
     row += 1
   }
   let cx = x * CellWidth + 4
-  if self.at(x, row) == 'o' && end == row * CellHeight {
-    write_line(out, cx, start, cx, end + 8, style=OpenCircle(dashed~))
+  let top = self.at(x, y - 1)
+  let start = if start == y * CellHeight &&
+    (
+      top == '#' ||
+      (circle_marker(top) is Some(_) && vertical_stroke(self.at(x, y - 2)))
+    ) {
+    start - 4
+  } else {
+    start
+  }
+  let bottom = self.at(x, row)
+  if circle_marker(bottom) is Some(marker) && end == row * CellHeight {
+    write_line(out, cx, start, cx, end + 8, style=Marked(marker, dashed~))
   } else {
     write_line(
       out,
       cx,
       start,
       cx,
-      end,
+      if bottom == '#' && end == row * CellHeight {
+        end + 4
+      } else {
+        end
+      },
       style=if dashed { Dashed } else { Solid },
     )
   }
@@ -143,15 +158,28 @@ fn Grid::write_horizontal(
     dashed = dashed || self.at(last, y) is ('~' | '┄')
   }
   let cy = y * CellHeight + 8
-  if self.at(x - 1, y) == 'o' &&
+  let before = self.at(x - 1, y)
+  if before is ('o' | 'O') &&
     horizontal_stroke(self.at(x, y)) &&
     !horizontal_stroke(self.at(x - 2, y)) {
     let split = (start + 8).min(end)
-    write_line(out, split, cy, start - 4, cy, style=OpenCircle(dashed~))
+    write_line(
+      out,
+      split,
+      cy,
+      start - 4,
+      cy,
+      style=Marked(circle_marker(before).unwrap(), dashed~),
+    )
     start = split
+  } else if before == '*' &&
+    horizontal_stroke(self.at(x - 2, y)) &&
+    horizontal_stroke(self.at(x, y)) {
+    start -= CellWidth
   }
-  if self.at(last + 1, y) == 'o' && horizontal_stroke(self.at(last, y)) {
-    write_line(out, start, cy, end + 4, cy, style=OpenCircle(dashed~))
+  if circle_marker(self.at(last + 1, y)) is Some(marker) &&
+    horizontal_stroke(self.at(last, y)) {
+    write_line(out, start, cy, end + 4, cy, style=Marked(marker, dashed~))
   } else if start < end {
     write_line(
       out,
@@ -193,6 +221,3 @@ fn write_vertical_arrow(
     write_line(out, mid, tip, right, top + 16)
   }
 }
-
-///|
-const MarkerDefs : String = "<defs><marker id=\"open_circle\" viewBox=\"0 0 8 8\" refX=\"4\" refY=\"4\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto-start-reverse\"><circle cx=\"4\" cy=\"4\" r=\"2\" class=\"bg_filled\"/></marker></defs>\n"

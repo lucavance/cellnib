@@ -68,11 +68,14 @@ fn render_grid(
   out.write_string(
     "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"\{width}\" height=\"\{height}\" class=\"cellnib\">\n",
   )
+  let extra_markers = grid.rows.any(row => {
+    row.cells.any(ch => ch is ('*' | 'O'))
+  })
   if settings.include_styles {
-    settings.write_styles(grid.legend, out)
+    settings.write_styles(grid.legend, out, extra_markers~)
   }
   if settings.include_defs {
-    out.write_string(MarkerDefs)
+    write_marker_defs(out, extra_markers~)
   }
   if settings.include_backdrop {
     out.write_string(
@@ -120,18 +123,8 @@ fn render_grid(
           )
           grid.write_vertical(fragments, x, y)
         }
-        OpenEnd =>
-          if vertical_stroke(grid.at(x, y + 1)) &&
-            !vertical_stroke(grid.at(x, y - 1)) {
-            write_line(
-              fragments,
-              x * 8 + 4,
-              y * 16 + 12,
-              x * 8 + 4,
-              y * 16 + 8,
-              style=OpenCircle(dashed=false),
-            )
-          }
+        EndMarker => grid.write_marker(fragments, x, y)
+        SlopingArrow => ()
         Join | BoxJoin(_) => {
           grid.write_horizontal(fragments, x, y)
           grid.write_vertical(fragments, x, y)
@@ -143,6 +136,9 @@ fn render_grid(
           write_vertical_arrow(fragments, x, y, down~, filled~)
         }
         Space => ()
+      }
+      if mark is (SlopingArrow | VerticalArrow(..)) {
+        grid.write_sloping_heads(fragments, x, y)
       }
       if mark is (Vertical | Diagonal | Join) {
         grid.write_diagonal(fragments, x, y, -1)

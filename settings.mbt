@@ -45,6 +45,7 @@ fn Settings::write_styles(
   self : Settings,
   rules : Array[(String, String)],
   out : StringBuilder,
+  extra_markers~ : Bool,
 ) -> Unit {
   let css = StringBuilder()
   css.write_string(
@@ -59,6 +60,11 @@ fn Settings::write_styles(
   css.write_string(
     ".cellnib .bg_filled {stroke-width:1}\n.cellnib rect.backdrop {stroke:none;fill:\{self.background}}\n.cellnib .broken {stroke-dasharray:8}\n.cellnib .end_marked_open_circle {marker-end:url(#open_circle)}\n",
   )
+  if extra_markers {
+    for id in ["circle", "big_open_circle"] {
+      css.write_string(".cellnib .end_marked_\{id} {marker-end:url(#\{id})}\n")
+    }
+  }
   for rule in rules {
     css.write_string(".cellnib .\{rule.0} {\{rule.1}}\n")
   }
