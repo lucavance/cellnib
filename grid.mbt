@@ -86,6 +86,7 @@ priv enum Mark {
   Corner(right~ : Bool, down~ : Bool)
   EndMarker
   SlopingArrow
+  SlopingCorner
   HorizontalArrow(right~ : Bool, filled~ : Bool, outlined~ : Bool)
   VerticalArrow(down~ : Bool, filled~ : Bool)
 }
@@ -132,6 +133,7 @@ fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
       self.diagonal_span(x, y, -1) is Some(_) ||
       self.diagonal_span(x, y, 1) is Some(_) => Join
     ':' | '!' | '╎' | '┊' | '┆' if self.is_broken(x, y) => BrokenVertical
+    '.' | ',' | '\'' if self.sloping_join(x, y) is Some(_) => SlopingCorner
     '.' | '\'' | '`' => {
       let down = self.at(x, y) == '.'
       let side = self.at(x, if down { y + 1 } else { y - 1 })

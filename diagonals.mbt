@@ -201,7 +201,13 @@ fn Grid::write_diagonal(
       return
     }
   }
-  let start = if first_piece {
+  let start = if first == 0 && self.sloping_join(x - step, y - 1) is Some(join) {
+    let (point, arc) = join.geometry(x1, y1, step, top=true)
+    if arc is Some(a) {
+      out.push(a)
+    }
+    point
+  } else if first_piece {
     diagonal_point(x, y, step, last)
   } else if first == 0 &&
     (above == '#' || (above == '^' && !self.split_caret(x - step, y - 1))) {
@@ -209,7 +215,13 @@ fn Grid::write_diagonal(
   } else {
     (x1, y1)
   }
-  if end == 2 && circle_marker(below) is Some(marker) {
+  if end == 2 && self.sloping_join(col + step, row + 1) is Some(join) {
+    let (point, arc) = join.geometry(x2, y2, step, top=false)
+    out.push(Segment(start, point, Solid))
+    if arc is Some(a) {
+      out.push(a)
+    }
+  } else if end == 2 && circle_marker(below) is Some(marker) {
     out.push(
       Segment(start, (x2 + 4 * step, y2 + 8), Marked(marker, dashed=false)),
     )

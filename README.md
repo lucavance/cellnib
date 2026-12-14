@@ -4,7 +4,7 @@ A MoonBit port of Svgbob for rendering ASCII and Unicode diagrams as SVG.
 
 CellNib 将字符图渲染为 SVG。**MoonBit 可以把同一份渲染核心编译为 JavaScript、原生代码（Native）、Wasm 和 Wasm GC。** 浏览器中的离线编辑器、Node.js 文档脚本和原生构建工具可以共用这套渲染规则。[各后端的调用方式](#渲染后端)
 
-参赛候选版为 `lampclaw/cellnib@0.3.0`。`to_svg(input : String) -> String` 接收多行字符图。支持 ASCII 与 Unicode 直角框、圆角框、整圆、圆弧、分支、四向箭头、横竖虚线、空心指针端点和双引号文字。中文标签可与 ASCII 连线混排。闭合方框会合并为 SVG 矩形，共用框边和带分支的连接点则保留独立线段。
+参赛候选版为 `lampclaw/cellnib@0.3.0`。`to_svg(input : String) -> String` 接收多行字符图。支持单线、双线和混合框线、圆角框、整圆、圆弧、分支、直向与斜向箭头、虚线、圆形与方形端点和双引号文字。中文标签可与 ASCII 连线混排。闭合方框会合并为 SVG 矩形，共用框边和带分支的连接点则保留独立线段。
 
 ```moonbit
 fn diagram() -> String {
@@ -16,11 +16,13 @@ fn diagram() -> String {
 
 从源码运行 `moon run tools/build-demo.mbtx`，用浏览器打开 `demo/index.html`。八个示例中，默认展示 Google《Comprehensive Rust》的移动前栈堆图。选择「圆弧进度图」，可以看到 25%、50%、75% 和 100% 四个阶段。将圆内的「完成」改为「达标」，把 `#ccfbf1` 换成 `#fef3c7`，预览和下载的 SVG 会同步更新。[进度图原稿](verification/fixtures/arc-progress.bob) · [中文流程图](verification/fixtures/chinese-flow.bob) · [构建环境与步骤](#打开或构建浏览器演示)
 
-本地候选版 `0.3.0` 在 JavaScript、Native、Wasm 和 Wasm GC 上各通过 76 项测试。固定课程的 **28/28** 个图块与 Svgbob 0.7.6 在同一环境下逐像素一致，按原稿去重为 **24/24**。其中 Box 链表图的画布为 696 × 176 像素。[Box 字符原稿](verification/course/smart-pointers--box-2.bob) · [逐图对照报告](verification/course-report.md)
+本地候选版 `0.3.0` 在 JavaScript、Native、Wasm 和 Wasm GC 上各通过 101 项测试。固定课程的 **28/28** 个图块与 Svgbob 0.7.6 在同一环境下逐像素一致，按原稿去重为 **24/24**。其中 Box 链表图的画布为 696 × 176 像素。[Box 字符原稿](verification/course/smart-pointers--box-2.bob) · [逐图对照报告](verification/course-report.md)
 
 圆与圆弧专项通过 **250/250** 条上游记录，包括 22 个整圆和各 76 个四分之一圆弧、半圆弧、四分之三圆弧。相同原稿只测一次，去重后 **226/226** 份的画布、几何和像素与 Rust 一致。[圆弧专项报告](verification/circles-report.md)
 
-14 份上游整图在四后端输出相同的 SVG 字节，画布尺寸全部与 Rust 一致。其中五个基础图形、一个 Legend 样式图和两张圆形综合图逐像素一致，共 **8/14**。其余六张综合图的首个差异位置见[上游逐图报告](verification/upstream-report.md)。
+字符与连线专项通过 **140/140** 份输入，覆盖上游映射表中的 93 个不同 Unicode 字符和 47 份组合原稿。[字符与连线报告](verification/strokes-report.md)
+
+14 份上游整图在四后端输出相同的 SVG 字节，画布尺寸全部与 Rust 一致。其中五个基础图形、一个 Legend 样式图、两张圆形综合图和 `simple.bob` 逐像素一致，共 **9/14**。其余五张综合图的首个差异位置见[上游逐图报告](verification/upstream-report.md)。
 
 ### 渲染后端
 
@@ -40,7 +42,20 @@ moon test --target all
 moon run --target native verification -- "$(cat verification/fixtures/box-arrow.bob)"
 ```
 
-每列宽 8 像素，每行高 16 像素。汉字与全角拉丁字母占两列，组合重音占零列，宽度有歧义的字符按一列处理。双引号内保留原文，后续连线按原稿列定位。支持的 Unicode 框线包括 `─ │ ╭ ╮ ╰ ╯` 和 `┌ ┐ └ ┘ ├ ┤ ┬ ┴ ┼`。ASCII 斜线 `/`、`\` 和 Unicode `╱ ╲ ╳` 支持相邻端点合并，`┄`、`╎ ┊ ┆` 分别用于横向和纵向虚线。将绘图字符放入双引号即可保留为文字。[字宽与框线测试](display_test.mbt) · [连线坐标测试](diagonals_test.mbt)
+每列宽 8 像素，每行高 16 像素。汉字与全角拉丁字母占两列，组合重音占零列，宽度有歧义的字符按一列处理。双引号内保留原文，后续连线按原稿列定位。将绘图字符放入双引号即可保留为文字。[字宽与框线测试](display_test.mbt)
+
+### 绘制连线与双线框
+
+```text
+╔════╦════╗
+║输入║输出║
+╚════╩════╝
+  O────▶
+```
+
+双线框的内外边界各自闭合，`╒═╕`、`╓─╖` 这类混合框线可以分别接单竖线和单横线。用 `o`、`O`、`*`、`#` 接在线段端部，可表示小空心圆、大空心圆、实心圆和方块。斜线与 `^`、`v` 或 `V` 相接时可画斜向箭头。纵向相连的 `!`、`:` 形成虚线，单独的标点仍保留为文字。
+
+`___` 在单元格下沿绘制，`‾‾‾` 在上沿绘制。CellNib 保留 `foo_bar` 和 `fn()` 这类代码标识符。按 Svgbob 0.7.6 的映射，`▁` 和 `▇` 渲染成同样高度的色块。[双线框测试](double_lines_test.mbt) · [端点和箭头](markers_test.mbt) · [Unicode 符号](symbols_test.mbt) · [斜线连接](diagonals_test.mbt)
 
 渲染核心使用 MoonBit 核心库和纯 MoonBit 字宽库 `moonbit-community/unicodewidth@0.2.1`。测试用 `marianoguerra/xml@0.2.2` 解析 SVG。[依赖声明](moon.mod) · [验证说明](verification/README.md)
 

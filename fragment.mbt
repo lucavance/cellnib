@@ -102,7 +102,12 @@ fn Fragment::write_svg(
         "<polygon points=\"\{settings.px(ax)},\{settings.px(ay)} \{settings.px(bx)},\{settings.px(by)} \{settings.px(cx)},\{settings.px(cy)}\" class=\"filled\"/>\n",
       )
     Text(x, y, text, preserve~) => {
-      let space = if preserve { " xml:space=\"preserve\"" } else { "" }
+      // The embedded CSS already supplies white-space:pre, as in Svgbob.
+      let space = if preserve && !settings.include_styles {
+        " xml:space=\"preserve\""
+      } else {
+        ""
+      }
       out.write_string(
         "<text x=\"\{settings.px(x)}\" y=\"\{settings.px(y)}\"\{space}>",
       )

@@ -377,6 +377,13 @@ async fn check_strokes(src : String) -> Unit {
   let groups = [
     ("Unicode 单字符", symbols),
     (
+      "斜边、曲边与点划线",
+      [
+        " .-----.\n  \\   /\n   \\ /\n    '", " .----.\n  \\    \\\n   \\    \\\n    '----'",
+        " .----.\n(      )\n `----'", " .--.--.\n(  ( )  )\n `--'--'", "    .\n  .' `.\n.'     `.\n `.   .'\n   `.'",
+      ],
+    ),
+    (
       "特殊线段与轮廓",
       [
         "___", "|___|", "__|__", "/__\\", "‾¯‾", "  ___\n-|___|-", "!\n!", "!\n:\n!",
@@ -484,7 +491,7 @@ async fn main {
       (
         name + ".bob",
         @fs.read_file(src + "/test_data/" + name + ".bob").text(),
-        name is ("circles" | "circles_generated"),
+        name is ("circles" | "circles_generated" | "simple"),
       ),
     )
   }

@@ -4,13 +4,15 @@
 
 在仓库根目录执行 `moon run tools/check-upstream.mbtx`。需要 Moon、Node.js、Rust/Cargo、Git、uvx 和 Cairo。首次运行会将 Svgbob 0.7.6 克隆到 `_build/upstream-check/`，核对提交号后在副本中构建参考程序。如果已有该标签的本地 Git 仓库，可在首次运行时设置 `SVGBOB_SOURCE=../svgbob`。[上游报告](upstream-report.md) · [验收脚本](../tools/check-upstream.mbtx)
 
-14 个输入直接读取固定源码，包含全部八个 `.bob` 综合样例、五个基础图形和一个样式测试。每个输入先核对四后端输出的 SVG 字节，再比较 Rust 与 Native 的画布和 RGB 像素。高图按 2048 像素分条，遇到差异给出首次出现的坐标。所有 14 份原稿都要求画布尺寸与 Rust 相同，五个基础样例、styling 和两份圆形综合图（`circles.bob`、`circles_generated.bob`）还要求整图像素一致。后端分歧、门槛退化或执行失败均返回非零状态。缓存齐全时可设置 `UV_OFFLINE=1` 离线使用固定版本的栅格工具。
+14 个输入直接读取固定源码，包含全部八个 `.bob` 综合样例、五个基础图形和一个样式测试。每个输入先核对四后端输出的 SVG 字节，再比较 Rust 与 Native 的画布和 RGB 像素。高图按 2048 像素分条，遇到差异给出首次出现的坐标。所有 14 份原稿都要求画布尺寸与 Rust 相同，五个基础样例、styling、`circles.bob`、`circles_generated.bob` 和 `simple.bob` 还要求整图像素一致。后端分歧、门槛退化或执行失败均返回非零状态。缓存齐全时可设置 `UV_OFFLINE=1` 离线使用固定版本的栅格工具。
 
 ## 字符与连线专项
 
 在源码根目录执行 `moon run tools/check-upstream.mbtx -- --strokes`，环境和固定提交与上游对照一致。脚本从 Svgbob 0.7.6 的 `src/map/unicode_map.rs` 提取全部 93 个不同字符，逐个渲染，再单独测试特殊线段、轮廓、箭头、端点与混合框线。每份输入先核对四后端 SVG 字节，再和 Rust 对照画布、可见图元的几何与样式类、整图像素。单个字符通过不代表所有邻接组合都通过。[分类报告](strokes-report.md)
 
-任一输入不一致会使脚本返回非零状态。详细输入与失败原因位于 `_build/upstream-check/strokes.tsv`。三种上游对照共用工作目录，请依次执行。
+任一输入不一致会使脚本返回非零状态。详细输入与失败原因位于 `_build/upstream-check/strokes.tsv`。三种上游对照共用工作目录，请依次执行。若本机默认的 Rust 工具链缺少 Cargo，可在已安装 stable 的环境下用 `RUSTUP_TOOLCHAIN=stable` 指定本次构建的工具链。
+
+兼容性边界包括代码标识符与空格。CellNib 会保留 `foo_bar` 和 `fn()` 中的标点。引号文字的空格保留在 SVG 正文中，默认用 `white-space: pre` 排版，关闭内嵌 CSS 时使用 `xml:space="preserve"`。不同 SVG 阅读器对空格的排版可能不同。[文字测试](../edge_strokes_test.mbt) · [设置测试](../settings_test.mbt)
 
 ## 圆与圆弧专项
 

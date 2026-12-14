@@ -91,3 +91,24 @@ test "quotes protect drawing characters and CJK text retains display columns" {
     Line(24, 0, 16, 16),
   ])
 }
+
+///|
+test "slanted edges reach the tip and both sizes of corner arc" {
+  check_scene(" .-----.\n  \\   /\n   \\ /\n    '", 72, 80, [
+    Arc("M 16,8 A 3,3 0,0,0 14,12"),
+    Line(14, 12, 36, 56),
+    Line(16, 8, 56, 8),
+    Arc("M 56,8 A 3,3 0,0,1 58,12"),
+    Line(58, 12, 36, 56),
+  ])
+  check_scene(" .----.\n  \\    \\\n   \\    \\\n    '----'", 88, 80, [
+    Arc("M 16,8 A 3,3 0,0,0 14,12"),
+    Line(14, 12, 34, 52),
+    Line(16, 8, 48, 8),
+    Arc("M 48,8 A 8,8 0,0,1 54,12"),
+    Line(54, 12, 74, 52),
+    Arc("M 34,52 A 8,8 0,0,0 40,56"),
+    Line(40, 56, 72, 56),
+    Arc("M 74,52 A 3,3 0,0,1 72,56"),
+  ])
+}

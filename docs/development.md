@@ -1,5 +1,11 @@
 # CellNib 开发路线
 
+## 0.3.0 特殊连线、端点和 Unicode
+
+`dfdc94a` 加入单元格上沿与下沿、感叹号虚线和紧凑圆角框。`9c9e001` 补齐斜向箭头及圆形、方形端点。`6bcc0a8` 加入 29 种双线及混合框线。`af13e32` 补齐 Unicode 箭头、几何符号和色块。[字符与连线报告](../verification/strokes-report.md)
+
+斜边可以接圆角，括号可以连接曲边，连续点划线能在顶点转向。上游 `simple.bob` 的整图像素已与 Rust 一致并加入强制检查，整图结果由 8/14 提升到 **9/14**。四个后端各通过 101 项测试，字符与连线专项通过 140/140，含 93 个单字符与 47 份组合原稿。[曲边测试](../curved_sides_test.mbt) · [上游报告](../verification/upstream-report.md)
+
 ## 0.3.0 整圆与三类圆弧
 
 提交 `9179778` 将 Svgbob 的 `circles_generated.bob` 拆为 250 条记录。按字符原稿去重后有 226 份，直径标注不同的记录可能使用相同的字符。验收时以固定版 Rust 实际生成的图元为准。[专项报告](../verification/circles-report.md)
@@ -52,4 +58,4 @@ Google 课程的 28 张图经过了同一套对照。移动前后两张主图都
 
 ## 后续里程碑
 
-下一轮可从 `circuits.bob`、`demo.bob`、`example.bob`、`long.bob`、`merge.bob` 和 `simple.bob` 的首个像素差异提取最小复现，补齐复合图形和交叉连接。后续还可补齐底层公开 API、命令行工具和 HTTP 服务，并在真实 MoonBit 文档项目中接入 Markdown 图块。日常移植以 Git 提交记录进展，涉及新能力的版本在通过约定验收后定号。[上游样例](upstream.md)
+下一轮可从 `circuits.bob`、`demo.bob`、`example.bob`、`long.bob` 和 `merge.bob` 的首个像素差异提取最小复现，补齐复合图形和交叉连接。后续还可补齐底层公开 API、命令行工具和 HTTP 服务，并在真实 MoonBit 文档项目中接入 Markdown 图块。日常移植以 Git 提交记录进展，涉及新能力的版本在通过约定验收后定号。[上游样例](upstream.md)

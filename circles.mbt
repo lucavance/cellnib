@@ -68,6 +68,9 @@ fn Grid::extract_circles(
   let circles = []
   for pattern in circle_templates {
     self.find_curves(positions, pattern.cells, fn(x, y) {
+      if pattern.radius == 12 && !self.at_curve_origin(x, y, pattern.cells[0]) {
+        return
+      }
       self.consume_curve(x, y, pattern.cells)
       let cx = x * CellWidth + pattern.cx
       let cy = y * CellHeight + pattern.cy
@@ -82,4 +85,36 @@ fn Grid::extract_circles(
     })
   }
   circles
+}
+
+///|
+/// Short curves made from hyphens and parentheses can also occur at the
+/// end of a longer edge. As in Span::localize, match from the upper-left
+/// bounds of the connected drawing. Only visit cells while the candidate
+/// could still be the origin.
+fn Grid::at_curve_origin(
+  self : Grid,
+  x : Int32,
+  y : Int32,
+  anchor : (Int32, Int32, Char),
+) -> Bool {
+  let start = (x + anchor.0, y + anchor.1)
+  let pending = [start]
+  let seen = Map([(start, true)])
+  while pending.pop() is Some((col, row)) {
+    for j in (row - 1)..<=(row + 1) {
+      for i in (col - 1)..<=(col + 1) {
+        let ch = self.at(i, j)
+        if blank(ch) || seen.contains((i, j)) {
+          continue
+        }
+        if i < x || j < y {
+          return false
+        }
+        seen[(i, j)] = true
+        pending.push((i, j))
+      }
+    }
+  }
+  true
 }

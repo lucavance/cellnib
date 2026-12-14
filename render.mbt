@@ -89,6 +89,7 @@ fn render_grid(
   let fragments = []
   grid.extract_arcs(positions, fragments)
   let joins = []
+  grid.curved_sides(outlines, joins)
   grid.arc_joins(joins)
   grid.edge_strokes(fragments)
   let mut has_parallel = false
@@ -127,7 +128,7 @@ fn render_grid(
           grid.write_vertical(fragments, x, y)
         }
         EndMarker => grid.write_marker(fragments, x, y)
-        SlopingArrow => ()
+        SlopingArrow | SlopingCorner => ()
         Symbol(ch) => {
           has_parallel = true
           grid.write_symbol(fragments, x, y, ch)

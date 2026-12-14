@@ -20,7 +20,9 @@ fn Grid::split_circle(
     }
     right += 1
   }
-  guard gap && self.at(right, y) == ')' else { return }
+  // An unconsumed pair of caps in a connected drawing may have
+  // underscores across the entire gap.
+  guard (gap || right > x + 1) && self.at(right, y) == ')' else { return }
   let top = y * CellHeight
   let left_x = (x + 1) * CellWidth
   let right_x = right * CellWidth
@@ -111,7 +113,56 @@ fn Grid::dotted_diagonal(
 }
 
 ///|
+/// Connect successive dot centers through a quote one column away on the
+/// following row. Only the first and last dots of a straight run remain.
+fn Grid::dot_runs(self : Grid, fragments : Array[Fragment]) -> Unit {
+  let clear : Map[(Int32, Int32), Bool] = Map([])
+  for y, row in self.rows {
+    for x, ch in row.cells {
+      guard ch == '.' else { continue }
+      for side in [-1, 1] {
+        // A leading apostrophe beside the first dot continues a contact
+        // stroke through the quote cells, handled by dotted_diagonal.
+        if side < 0 && self.at(x + 1, y) == '\'' {
+          continue
+        }
+        let between = if side < 0 { '\'' } else { '`' }
+        if self.at(x - side, y) == between &&
+          self.at(x - 2 * side, y - 1) == '.' {
+          continue
+        }
+        let mut col = x
+        let mut end = y
+        while self.at(col + side, end + 1) == between &&
+              self.at(col + 2 * side, end + 1) == '.' {
+          if end > y {
+            clear[(col, end)] = true
+          }
+          clear[(col + side, end + 1)] = true
+          end += 1
+          col += 2 * side
+        }
+        if end > y {
+          write_line(
+            fragments,
+            x * CellWidth + 4,
+            y * CellHeight + 8,
+            col * CellWidth + 4,
+            end * CellHeight + 8,
+            style=Dashed,
+          )
+        }
+      }
+    }
+  }
+  for pos, _ in clear {
+    self.rows[pos.1].cells[pos.0] = ' '
+  }
+}
+
+///|
 fn Grid::arc_joins(self : Grid, fragments : Array[Fragment]) -> Unit {
+  self.dot_runs(fragments)
   let erase : Map[(Int32, Int32), Bool] = Map([])
   for y, row in self.rows {
     for x, ch in row.cells {

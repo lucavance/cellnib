@@ -104,3 +104,15 @@ test "fractional rounded corners and paths use the same scale as straight lines"
     .unwrap()
   assert_eq(open_corner.attr("d"), Some("M 1.5,1.5 A 1.5,1.5 0,0,1 0,3"))
 }
+
+///|
+test "quoted spaces remain in the SVG with or without CSS" {
+  for include_styles in [false, true] {
+    let settings = { ..@cellnib.Settings::default(), include_styles, }
+    let svg = @cellnib.to_svg_with_settings("\"|       |\"", settings)
+    let root = @xml.Document::read_from(svg).root
+    assert_eq(root.element("text").unwrap().text_content(), "|       |")
+    assert_eq(svg.contains("xml:space=\"preserve\""), !include_styles)
+    assert_eq(svg.contains("white-space:pre"), include_styles)
+  }
+}
