@@ -9,6 +9,7 @@ priv enum Example {
   Pipeline
   Branch
   ArcProgress
+  SignalCrossing
 }
 
 ///|
@@ -19,6 +20,7 @@ fn Example::source(self : Example) -> String {
     FfiBoundary => ffi_boundary
     ChineseFlow => chinese_flow
     ArcProgress => arc_progress
+    SignalCrossing => signal_crossing
     Box => box_input
     Pipeline =>
       (
@@ -68,6 +70,7 @@ fn update(model : Model, message : Msg) -> Model {
     Choose("pipeline") => Model::from_example(Pipeline)
     Choose("branch") => Model::from_example(Branch)
     Choose("arc-progress") => Model::from_example(ArcProgress)
+    Choose("signal-crossing") => Model::from_example(SignalCrossing)
     Choose(_) => model
     Reset => Model::from_example(model.example)
   }

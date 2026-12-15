@@ -82,6 +82,11 @@ fn toolbar(
             selected=example == ArcProgress,
             text("圆弧进度图"),
           ),
+          @html.option(
+            value="signal-crossing",
+            selected=example == SignalCrossing,
+            text("跨线与连接点"),
+          ),
         ],
       ),
     ]),
@@ -204,6 +209,8 @@ fn view(emit : @rabbita.Emit[Msg], model : Model) -> @rabbita.Html {
               Box =>
                 "试着把 Cell 改成 Moon，看看图里的文字怎样变化。"
               ArcProgress => "任务进度从 25% 到全部完成。"
+              SignalCrossing =>
+                "输入信号在圆点处分到 TX 和 LOG。时钟线跨过输入线，单独通往 SYNC。"
               Pipeline | Branch =>
                 "编辑左侧的字符图，右侧预览会同步更新。"
             },

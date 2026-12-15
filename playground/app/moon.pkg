@@ -84,3 +84,14 @@ dev_build(
   input: "../../verification/fixtures/arc-progress.bob",
   output: "arc_progress.generated.mbt",
 )
+
+rule(
+  name: "signal-crossing",
+  command: ":embed -i $input -o $output --name signal_crossing --text",
+)
+
+dev_build(
+  rule: "signal-crossing",
+  input: "../../verification/fixtures/signal-crossing.bob",
+  output: "signal_crossing.generated.mbt",
+)
