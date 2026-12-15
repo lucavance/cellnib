@@ -4,11 +4,11 @@
 
 在仓库根目录执行 `moon run tools/check-upstream.mbtx`。需要 Moon、Node.js、Rust/Cargo、Git、uvx 和 Cairo。首次运行会将 Svgbob 0.7.6 克隆到 `_build/upstream-check/`，核对提交号后在副本中构建参考程序。如果已有该标签的本地 Git 仓库，可在首次运行时设置 `SVGBOB_SOURCE=../svgbob`。[上游报告](upstream-report.md) · [验收脚本](../tools/check-upstream.mbtx)
 
-14 个输入直接读取固定源码，包含全部八个 `.bob` 综合样例、五个基础图形和一个样式测试。每个输入先核对四后端输出的 SVG 字节，再比较 Rust 与 Native 的画布和 RGB 像素。高图按 2048 像素分条，遇到差异给出首次出现的坐标。所有 14 份原稿都要求画布尺寸与 Rust 相同，五个基础样例、styling、`circles.bob`、`circles_generated.bob` 和 `simple.bob` 还要求整图像素一致。后端分歧、门槛退化或执行失败均返回非零状态。缓存齐全时可设置 `UV_OFFLINE=1` 离线使用固定版本的栅格工具。
+14 个输入直接读取固定源码，包含全部八个 `.bob` 综合样例、五个基础图形和一个样式测试。每个输入先核对四后端输出的 SVG 字节，再比较 Rust 与 Native 的画布和 RGB 像素。高图按 2048 像素分条，用同一坐标下的 RGB 三个通道比较，每个有差异的像素只计一次，同时记录首个差异坐标。所有 14 份原稿都要求画布尺寸与 Rust 相同，五个基础样例、styling、`circles.bob`、`circles_generated.bob`、`simple.bob` 和 `circuits.bob` 还要求整图像素一致。脚本也会逐项对照 `circuits.bob` 的全部可见图元和 `merge.bob` 的所有非文字图元，保留重复项。`merge.bob` 的整图对照仍包含文字。后端分歧、门槛退化或执行失败均返回非零状态。缓存齐全时可设置 `UV_OFFLINE=1` 离线使用固定版本的栅格工具。
 
 ## 字符与连线专项
 
-在源码根目录执行 `moon run tools/check-upstream.mbtx -- --strokes`，环境和固定提交与上游对照一致。脚本从 Svgbob 0.7.6 的 `src/map/unicode_map.rs` 提取全部 93 个不同字符，逐个渲染，再单独测试特殊线段、轮廓、箭头、端点与混合框线。每份输入先核对四后端 SVG 字节，再和 Rust 对照画布、可见图元的几何与样式类、整图像素。单个字符通过不代表所有邻接组合都通过。[分类报告](strokes-report.md)
+在源码根目录执行 `moon run tools/check-upstream.mbtx -- --strokes`，环境和固定提交与上游对照一致。脚本从 Svgbob 0.7.6 的 `src/map/unicode_map.rs` 提取全部 93 个不同字符，逐个渲染，再单独测试特殊线段、轮廓、箭头、端点与混合框线。30 份复合图形输入还覆盖跨线、八向节点、分叉和镜像转角，共 170 份。每份输入先核对四后端 SVG 字节，再和 Rust 对照画布、可见图元的几何与样式类、整图像素。单个字符通过不代表所有邻接组合都通过。[分类报告](strokes-report.md)
 
 任一输入不一致会使脚本返回非零状态。详细输入与失败原因位于 `_build/upstream-check/strokes.tsv`。三种上游对照共用工作目录，请依次执行。若本机默认的 Rust 工具链缺少 Cargo，可在已安装 stable 的环境下用 `RUSTUP_TOOLCHAIN=stable` 指定本次构建的工具链。
 
@@ -45,7 +45,7 @@ cmp _build/box-arrow.svg verification/fixtures/box-arrow.cellnib.svg
 
 要用自己编辑过的图做同样的核对，可以从离线演示下载 SVG，再与各后端的输出比较。[核对浏览器导出与本地构建](../README.md#核对浏览器导出与本地构建)
 
-当前演示可切换八个示例。课程图的浏览器复核覆盖五份下载，包括移动前、移动后、把 `s1` 改成 `s9` 的移动前图、原始 FFI 图，以及把 `~` 改成 `-` 的 FFI 图。五份均与 JavaScript 的 `toSvg` 和四个后端 CLI 的 SVG 正文一致。命令行末尾另加一个换行。
+当前演示可切换九个示例。课程图的浏览器复核覆盖五份下载，包括移动前、移动后、把 `s1` 改成 `s9` 的移动前图、原始 FFI 图，以及把 `~` 改成 `-` 的 FFI 图。五份均与 JavaScript 的 `toSvg` 和四个后端 CLI 的 SVG 正文一致。命令行末尾另加一个换行。
 
 要复核 Box 链表图，在源码根目录执行 `moon run tools/build-demo.mbtx`，断网打开 `demo/index.html`，将 Box 原稿完整粘贴到编辑框。画布应为 696 × 176，下载的 SVG 应与下方四个后端的输出正文逐字节一致。将下载文件保存为 `_build/box-list.download.svg` 后，可运行以下命令对照四个后端。[Box 原稿](course/smart-pointers--box-2.bob)
 
@@ -56,13 +56,17 @@ for backend in js native wasm wasm-gc; do
 done
 ```
 
+## 跨线与连接点
+
+在源码根目录运行 `moon run tools/build-demo.mbtx` 后打开 `demo/index.html`，选择「跨线与连接点」。[字符原稿](fixtures/signal-crossing.bob)同时用于编辑器和连线专项。默认画布为 264 × 160，输入线在 (84, 56) 处分支，时钟线在 (124, 56) 附近以半径 12 的圆弧跨过输入线。将 `)` 改为 `(`，确认弧线反向、两条线路去向不变。重置后，原稿和 SVG 应恢复。
+
 ## 圆弧进度图
 
 1. 运行 `moon run tools/build-demo.mbtx`，断网打开 `demo/index.html`，选择「圆弧进度图」。原稿与四后端测试共用[同一份文件](fixtures/arc-progress.bob)。
 2. 核对画布为 328 × 128。三条路径从正上方顺时针转过 90°、180° 和 270°。最右侧整圆的圆心为 (284, 40)，四个图形的半径都是 32 像素。只有整圆带有 Legend 的 `a` 类。[坐标与样式测试](../arc_progress_test.mbt)
 3. 下载原图，把「完成」改成「达标」，把 `#ccfbf1` 改成 `#fef3c7` 并下载。重置示例后再下载一次。首尾文件应完全一致。中间一份应保留三条弧线及所有坐标，只改变文字和填色。
 
-使用断网 Chromium 在 1366 × 768、390 × 844 和 320 × 720 三种视口下分别下载八个示例、编辑后的进度图和重置后的进度图。共 30 份下载，正文均与相同输入的 `toSvg` 及四后端命令行输出一致。原始进度图在 CairoSVG 2.9.1 下也与 Svgbob 0.7.6 的栅格图逐字节一致。
+使用断网 Chromium 在 1366 × 768、390 × 844 和 320 × 720 三种视口下分别下载九个示例。对「跨线与连接点」和「圆弧进度图」分别在编辑后、重置后各下载一次。每种视口 13 份，共 39 份下载，正文均与相同输入的 `toSvg` 及四后端命令行输出一致。原始进度图在 CairoSVG 2.9.1 下也与 Svgbob 0.7.6 的栅格图逐字节一致。
 
 ## 中文排版与框线
 

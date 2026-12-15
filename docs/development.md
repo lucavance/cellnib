@@ -1,5 +1,27 @@
 # CellNib 开发路线
 
+## 0.3.0 复合图形和图元合并
+
+本轮从 `af66dcb` 继续，保持公开接口和依赖版本。四个后端各通过 116 项测试。字符和连线专项新增 30 份组合原稿，共 170/170。上游整图逐像素一致由 9/14 提升至 **10/14**，`circuits.bob` 的 446 个可见图元与整图像素均对齐。[整图报告](../verification/upstream-report.md) · [专项报告](../verification/strokes-report.md)
+
+- [线段合并](../join_strokes.mbt)按方向和所在直线归类，合并相接或重叠的线段。空隙和端点标记会截断合并。
+- [跨线识别](../crossings.mbt)将跨线弧和通过弧下的导线分开处理。[接触关系](../contacts.mbt)决定绘制顺序，避免抗锯齿边缘因叠放顺序改变。
+- [多向节点](../markers.mbt)只为一个交点画一次标记。[斜角与分叉](../sloping_joins.mbt)支持分向两侧的圆弧。
+- [第九个演示](../verification/fixtures/signal-crossing.bob)在同一张图中展示分支与跨线。原稿由 Rabbita 编辑器和上游专项共用。[浏览器验收](../verification/README.md#跨线与连接点)
+
+下表按相同环境、相同画布对照每个像素的 RGB 值。两列分别以本轮开始前的 `af66dcb` 和当前实现生成 SVG，再与 Svgbob 0.7.6 比较。数字越小，差异越少。
+
+| 上游原稿 | 本轮前差异像素 | 本轮后差异像素 |
+| --- | ---: | ---: |
+| `circuits.bob` | 3,672 | 0 |
+| `merge.bob` | 4,174 | 1,200 |
+| `example.bob` | 9,234 | 2,439 |
+| `demo.bob` | 13,920 | 7,036 |
+| `long.bob` | 62,466 | 35,403 |
+| 合计 | 93,466 | 46,078 |
+
+`merge.bob` 的非文字图元均已对齐。Svgbob 0.7.6 的 [CellText](https://github.com/ivanceras/svgbob/blob/04a9d85c4b1879051f205e9e434e058864c3d36f/crates/svgbob/src/buffer/fragment_buffer/fragment/text.rs) 使用 UTF-8 字节长度判断文字能否相接。CellNib 按显示列计算位置，将变体选择符与前面的字符一起输出，保留完整单词。该样例仍按包含文字的整图统计。[显示列测试](../display_test.mbt)
+
 ## 0.3.0 特殊连线、端点和 Unicode
 
 `dfdc94a` 加入单元格上沿与下沿、感叹号虚线和紧凑圆角框。`9c9e001` 补齐斜向箭头及圆形、方形端点。`6bcc0a8` 加入 29 种双线及混合框线。`af13e32` 补齐 Unicode 箭头、几何符号和色块。[字符与连线报告](../verification/strokes-report.md)
@@ -58,4 +80,4 @@ Google 课程的 28 张图经过了同一套对照。移动前后两张主图都
 
 ## 后续里程碑
 
-下一轮可从 `circuits.bob`、`demo.bob`、`example.bob`、`long.bob` 和 `merge.bob` 的首个像素差异提取最小复现，补齐复合图形和交叉连接。后续还可补齐底层公开 API、命令行工具和 HTTP 服务，并在真实 MoonBit 文档项目中接入 Markdown 图块。日常移植以 Git 提交记录进展，涉及新能力的版本在通过约定验收后定号。[上游样例](upstream.md)
+下一轮可继续从 `demo.bob`、`example.bob`、`long.bob` 提取带文字的组合图形和复杂曲边样例，区分文字保留策略与连线缺陷。`merge.bob` 保持非文字图元一致并持续报告整图偏差。后续还可补齐底层公开 API、命令行工具和 HTTP 服务，并在真实 MoonBit 文档项目中接入 Markdown 图块。日常移植以 Git 提交记录进展，涉及新能力的版本在通过约定验收后定号。[上游样例](upstream.md)
