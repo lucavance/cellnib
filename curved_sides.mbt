@@ -43,7 +43,9 @@ fn Grid::curved_sides(
       }
       // A vertical through the bracket takes precedence over an
       // unconnected side. Keep the bracket for the wire pass.
-      let wired = self.bridge(x, y) is Some(_)
+      let wired = self.bridge(x, y) is Some(_) ||
+        self.at(x, y - 1) == '.' ||
+        self.at(x, y + 1) is ('\'' | '`')
       if !wired {
         out.push(Arc((at, top), (at, bottom), 16, large=false, sweep~))
       }

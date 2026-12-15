@@ -24,8 +24,10 @@ fn Grid::through_wire(self : Grid, x : Int32, y : Int32) -> Bool {
 /// stop at its endpoints. Parentheses within labels are left alone.
 fn Grid::bridge(self : Grid, x : Int32, y : Int32) -> Fragment? {
   let left = self.at(x, y) == '('
-  let above = connects(self.at(x, y - 1), BottomEdge)
-  let below = connects(self.at(x, y + 1), TopEdge)
+  let above = connects(self.at(x, y - 1), BottomEdge) ||
+    self.at(x, y - 1) == '.'
+  let below = connects(self.at(x, y + 1), TopEdge) ||
+    self.at(x, y + 1) is ('\'' | '`')
   let top = y * CellHeight
   let edge = x * CellWidth
   let (cx, radius) = if below && (left || above) {
@@ -78,7 +80,15 @@ fn Grid::offset_corner(
   let cy = y * CellHeight + 8
   let mut found = false
   for side in [-1, 1] {
-    guard horizontal_stroke(self.at(x - side, y)) else { continue }
+    let opposite = self.at(x - side, y)
+    guard horizontal_stroke(opposite) ||
+      (
+        down &&
+        self.at(x + side, y) == '_' &&
+        opposite is ('o' | 'O' | '*' | '#')
+      ) else {
+      continue
+    }
     let edge = cx - side * 4
     if down && self.at(x + side, y) == '_' {
       write_line(out, edge, cy, cx + side * 4, cy + 8)

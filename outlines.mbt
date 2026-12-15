@@ -101,6 +101,7 @@ fn block_branches(
 fn write_scene(
   outlines : Array[Outline],
   fragments : Array[Fragment],
+  ordered~ : Bool,
   settings : Settings,
   out : StringBuilder,
 ) -> Unit {
@@ -111,15 +112,32 @@ fn write_scene(
       endpoints.get_or_init(b, fn() { [] }).push(i)
     }
   }
-  let contacts : Contacts = { roots: Array::makei(fragments.length(), i => i), }
+  let contacts : Contacts = {
+    roots: Array::makei(fragments.length(), i => i),
+    links: if ordered {
+      Some([])
+    } else {
+      None
+    },
+  }
   for _, indices in endpoints {
     let mut first = None
-    for index in indices {
+    for i, index in indices {
       if fragments[index] is Segment(_, _, Marked(_, ..)) {
         continue
       }
-      if first is Some(i) {
-        contacts.join(i, index)
+      if first is Some(head) {
+        contacts.join(head, index)
+        if contacts.links is Some(links) {
+          // The contact pass visits the most recently attached group first.
+          for j in 1..<i {
+            let prev = indices[j]
+            if prev != head &&
+              !(fragments[prev] is Segment(_, _, Marked(_, ..))) {
+              links.push((prev, index))
+            }
+          }
+        }
       } else {
         first = Some(index)
       }

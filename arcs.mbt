@@ -111,8 +111,7 @@ fn Grid::extract_arcs(
       guard pattern.cells.all(cell => self.at(col + cell.0, row + cell.1) != ' ') else {
         continue
       }
-      if pattern.radius <= 20 &&
-        !self.at_curve_origin(col, row, pattern.cells[0]) {
+      if !self.at_curve_origin(col, row, pattern.cells[0]) {
         continue
       }
       self.consume_curve(col, row, pattern.cells)

@@ -59,3 +59,19 @@ test "Svgbob canvas and scale account for padded columns" {
   )
   assert_false(svg.contains("<rect"))
 }
+
+///|
+test "Svgbob keeps separate caps when a long diagonal fails its area test" {
+  let shaft = Array::makei(9, i => " ".repeat(i) + "\\").join("\n")
+  check_scene(shaft, 80, 160, [Line(0, 0, 72, 144)])
+  let (_, _, pieces) = scene(@cellnib.to_svg_with_svgbob_text(shaft))
+  assert_eq(pieces, [Line(0, 0, 64, 128), Line(64, 128, 72, 144)])
+  let (_, _, joined) = scene(
+    @cellnib.to_svg_with_svgbob_text(shaft + "\n         \\\n          '--"),
+  )
+  assert_eq(joined, [
+    Line(0, 0, 82, 164),
+    Line(88, 168, 104, 168),
+    Arc("M 82,164 A 8,8 0,0,0 88,168"),
+  ])
+}

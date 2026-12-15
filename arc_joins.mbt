@@ -77,9 +77,23 @@ fn Grid::dotted_diagonal(
   }
   guard row > y else { return }
   let x1 = (x - step) * CellWidth + 4
-  let x2 = (col - step) * CellWidth + 4
+  // The last apostrophe can meet the center of a terminal dot.
+  let terminal = !down &&
+    self.at(col, row) == '.' &&
+    self.at(col + 1, row) == '\''
+  if terminal {
+    erase[(col + 1, row)] = true
+  }
+  let x2 = (if terminal { col } else { col - step }) * CellWidth + 4
   let top = if down { y * CellHeight - 8 } else { y * CellHeight }
-  write_line(fragments, x1, top, x2, top + (row - y) * CellHeight, style=Dashed)
+  write_line(
+    fragments,
+    x1,
+    top,
+    x2,
+    top + (row - y) * CellHeight + (if terminal { 8 } else { 0 }),
+    style=Dashed,
+  )
 }
 
 ///|
@@ -168,6 +182,43 @@ fn Grid::arc_joins(self : Grid, fragments : Array[Fragment]) -> Unit {
           self.dotted_diagonal(fragments, x, y, erase)
         '\'' if self.at(x + 1, y) == '.' && self.at(x - 1, y - 1) == '.' =>
           self.dotted_diagonal(fragments, x, y, erase)
+        '.' if self.at(x + 1, y) == '\'' && self.at(x - 1, y + 1) == '/' => {
+          fragments.push(
+            Arc(
+              (left + 16, top),
+              (left, top + 16),
+              32,
+              large=false,
+              sweep=false,
+            ),
+          )
+          erase[(x, y)] = true
+        }
+        '.' if self.at(x - 1, y) is ('\'' | '`') &&
+          self.at(x + 1, y + 1) == '\\' => {
+          fragments.push(
+            Arc(
+              (left - 8, top),
+              (left + 8, top + 16),
+              32,
+              large=false,
+              sweep=true,
+            ),
+          )
+          erase[(x, y)] = true
+        }
+        '`' if self.at(x + 1, y) == '.' && self.at(x - 1, y - 1) == '\\' => {
+          fragments.push(
+            Arc(
+              (left, top),
+              (left + 16, top + 16),
+              32,
+              large=false,
+              sweep=false,
+            ),
+          )
+          erase[(x, y)] = true
+        }
         '\'' if self.at(x - 1, y) == '.' && self.at(x + 1, y - 1) == '/' => {
           fragments.push(
             Arc(

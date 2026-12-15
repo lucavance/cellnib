@@ -6,6 +6,7 @@
 ///|
 priv struct Contacts {
   roots : Array[Int32]
+  links : Array[(Int32, Int32)]?
 }
 
 ///|
@@ -20,6 +21,9 @@ fn Contacts::root(self : Contacts, index : Int32) -> Int32 {
 
 ///|
 fn Contacts::join(self : Contacts, a : Int32, b : Int32) -> Unit {
+  if self.links is Some(links) {
+    links.push((a, b))
+  }
   let first = self.root(a)
   let second = self.root(b)
   self.roots[first.max(second)] = first.min(second)
@@ -36,7 +40,12 @@ fn Contacts::paint(
   out : StringBuilder,
 ) -> Unit {
   let groups : Map[Int32, Array[Int32]] = Map([])
-  for i, _ in fragments {
+  let order = if self.links is Some(links) {
+    contact_order(links, fragments.length())
+  } else {
+    Array::makei(fragments.length(), i => i)
+  }
+  for i in order {
     if !consumed[i] {
       groups.get_or_init(self.root(i), fn() { [] }).push(i)
     }
@@ -53,4 +62,47 @@ fn Contacts::paint(
       }
     }
   }
+}
+
+///|
+/// Match Svgbob's repeated contact merges. Attach each group to the last
+/// earlier group it touches. Remaining contacts join on the next pass.
+fn contact_order(links : Array[(Int32, Int32)], size : Int32) -> Array[Int32] {
+  let mut groups = Array::makei(size, i => [i])
+  let owner = Array::makei(size, i => i)
+  while true {
+    let before = Array::makei(groups.length(), _ => [])
+    let mut done = true
+    for pair in links {
+      let a = owner[pair.0]
+      let b = owner[pair.1]
+      if a != b {
+        before[a.max(b)].push(a.min(b))
+        done = false
+      }
+    }
+    if done {
+      break
+    }
+    let next = []
+    let index = []
+    for i, members in groups {
+      let mut into = -1
+      for j in before[i] {
+        into = into.max(index[j])
+      }
+      if into < 0 {
+        into = next.length()
+        next.push(members)
+      } else {
+        next[into].append(members)
+      }
+      index.push(into)
+      for j in members {
+        owner[j] = into
+      }
+    }
+    groups = next
+  }
+  groups.flatten()
 }

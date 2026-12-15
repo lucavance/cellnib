@@ -30,3 +30,45 @@ test "diagonal terminal and solid junction keep the incoming shaft at the rim" {
     Line(8, 24, 12, 24),
   ])
 }
+
+///|
+test "punctuation transfers the stroke to the next cell" {
+  check_scene("   .'\n .'", 48, 48, [
+    Broken(36, 0, 12, 24),
+    Label(34, 12, "'"),
+    Label(10, 28, "."),
+  ])
+  check_scene("O.__.O", 56, 32, [
+    Label(2, 12, "O"),
+    Label(42, 12, "O"),
+    Line(8, 8, 16, 16),
+    Line(16, 16, 32, 16),
+    Line(40, 8, 32, 16),
+  ])
+  check_scene("  )\n--'", 32, 48, [
+    Label(18, 12, ")"),
+    Line(0, 24, 16, 24),
+    Label(18, 28, "'"),
+  ])
+}
+
+///|
+test "a connected oval can use four local two-cell bends" {
+  let oval = "   ____\n .'    '.\n/        \\\n\\        /\n `.____.'"
+  check_scene(oval, 88, 96, [
+    Label(18, 28, "'"),
+    Label(58, 28, "'"),
+    Label(18, 76, "."),
+    Label(58, 76, "."),
+    Line(24, 16, 56, 16),
+    Line(24, 80, 56, 80),
+    Line(8, 32, 0, 48),
+    Line(72, 32, 80, 48),
+    Line(0, 48, 8, 64),
+    Line(80, 48, 72, 64),
+    Arc("M 24,16 A 32,32 0,0,0 8,32"),
+    Arc("M 56,16 A 32,32 0,0,1 72,32"),
+    Arc("M 8,64 A 32,32 0,0,0 24,80"),
+    Arc("M 72,64 A 32,32 0,0,1 56,80"),
+  ])
+}
