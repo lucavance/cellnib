@@ -149,11 +149,19 @@ async fn pixel_difference(
 }
 
 ///|
-async fn render_pair(input : String) -> (String, String, Array[String]) {
+async fn render_pair(
+  input : String,
+  svgbob_text~ : Bool = false,
+) -> (String, String, Array[String]) {
   @fs.write_file(Work + "/input.bob", input)
   let rust = output(Work + "/rust/debug/svgbob_cli", [Work + "/input.bob"])
   let draw = async fn(target) {
-    output("moon", ["run", "--target", target, "verification", "--", input])
+    let args = ["run", "--target", target, "verification", "--"]
+    if svgbob_text {
+      args.push("--svgbob")
+    }
+    args.push(input)
+    output("moon", args)
   }
   let moon = draw("native")
   let different = []
@@ -339,9 +347,50 @@ fn unicode_inputs(source : String) -> Array[String] raise {
 }
 
 ///|
+/// Record only the attributes needed to verify covered straight lines.
+struct EdgeIndex {
+  lines : Map[String, Array[Int32]]
+  boxes : Array[Array[Int32]]
+}
+
+///|
+fn EdgeIndex::new() -> EdgeIndex {
+  { lines: Map([]), boxes: [], }
+}
+
+///|
+/// Every unmatched reference line must lie entirely on a single edge
+/// of a sharp-cornered rectangle, including both ends. A crossing or a partial overlap fails.
+fn EdgeIndex::covers(self : EdgeIndex, key : String) -> Bool {
+  guard self.lines.get(key) is Some([a, b, c, d]) else { return false }
+  self.boxes.any(box => {
+    let left = box[0]
+    let top = box[1]
+    let right = left + box[2]
+    let bottom = top + box[3]
+    (
+      a == c &&
+      (a == left || a == right) &&
+      b.min(d) >= top &&
+      b.max(d) <= bottom
+    ) ||
+    (
+      b == d &&
+      (b == top || b == bottom) &&
+      a.min(c) >= left &&
+      a.max(c) <= right
+    )
+  })
+}
+
+///|
 /// Ignore attribute order, grouping and definitions. Retain the visible
 /// geometry and classes, including markers on a zero-length segment.
-fn stroke_geometry(svg : String) -> Array[String] raise {
+fn stroke_geometry(
+  svg : String,
+  reference~ : EdgeIndex? = None,
+  candidate~ : EdgeIndex? = None,
+) -> Array[String] raise {
   let shapes = []
   fn visit(node : @xml.Element) -> Unit raise {
     if node.name is ("svg" | "g") {
@@ -363,14 +412,18 @@ fn stroke_geometry(svg : String) -> Array[String] raise {
       _ => fail("Unknown shape: " + node.name)
     }
     let data = attrs.map(key => node.attr(key).unwrap_or(""))
-    shapes.push(
-      [
-        node.name,
-        node.attr("class").unwrap_or(""),
-        data.join(" "),
-        node.text_content(),
-      ].join(" "),
-    )
+    let cls = node.attr("class").unwrap_or("")
+    let key = [node.name, cls, data.join(" "), node.text_content()].join(" ")
+    shapes.push(key)
+    if node.name == "line" && cls == "solid" && reference is Some(index) {
+      index.lines[key] = data.map(s => @string.parse_int(s))
+    }
+    if node.name == "rect" &&
+      cls == "solid nofill" &&
+      data[4] == "0" &&
+      candidate is Some(index) {
+      index.boxes.push(data.map(s => @string.parse_int(s)))
+    }
   }
   visit(@xml.Document::read_from(svg).root)
   shapes.sort()
@@ -378,10 +431,37 @@ fn stroke_geometry(svg : String) -> Array[String] raise {
 }
 
 ///|
+/// Both arrays are sorted. Count unmatched entries with multiplicity so
+/// duplicate strokes stay visible even when their pixels coincide.
+fn geometry_difference(
+  rust : Array[String],
+  moon : Array[String],
+) -> (Array[String], Int32) {
+  let mut i = 0
+  let mut j = 0
+  let mut shared = 0
+  let missing = []
+  while i < rust.length() {
+    if j == moon.length() || rust[i] < moon[j] {
+      missing.push(rust[i])
+      i += 1
+    } else if rust[i] == moon[j] {
+      shared += 1
+      i += 1
+      j += 1
+    } else {
+      j += 1
+    }
+  }
+  (missing, moon.length() - shared)
+}
+
+///|
 async fn check_strokes(src : String) -> Unit {
   let symbols = unicode_inputs(
     @fs.read_file(src + "/src/map/unicode_map.rs").text(),
   )
+  let legacy = "Svgbob 文字与触点"
   let groups = [
     ("Unicode 单字符", symbols),
     (
@@ -450,6 +530,22 @@ async fn check_strokes(src : String) -> Unit {
         @fs.read_file("verification/fixtures/signal-crossing.bob").text(),
       ],
     ),
+    (
+      "组合曲边与接点",
+      [
+        "   .'\n .'", "`.\n  `.\n    `.", "O.__.O", "  )\n--'", "   ____\n .'    '.\n/        \\\n\\        /\n `.____.'",
+        "|\n.\n|\\", "-.\n |\\", "  :\n==+==\n  :", "+10\n X", "-.     \n  `.   \n    \\  ",
+        ">O--", "--O<", "#20", " .--.\n( +  )\n `--'",
+      ],
+    ),
+    (
+      legacy,
+      [
+        "═\no-", "╪\no", "->O--", ">○--", "  |\n |o\n | \n |o\n  |", " |\n-.-\n/|\\",
+        "--()--", ")()(", ":\no", "-.-\n/|\\", "-. \n `.", "\\\n |\n-o--", "  |\n |o",
+        " \\ \n  |", "  .\n (((", "      .'\n    .'\n  .'\n.'", "a_b fn()", "(°□°)",
+      ],
+    ),
   ]
   let details = StringBuilder()
   details.write_string("group\tinput\tresult\n")
@@ -460,7 +556,10 @@ async fn check_strokes(src : String) -> Unit {
     let (name, inputs) = group
     let mut count = 0
     for input in inputs {
-      let (rust, moon, different) = render_pair(input)
+      let (rust, moon, different) = render_pair(
+        input,
+        svgbob_text=name == legacy,
+      )
       let (w, h) = size(rust)
       let result = if !different.is_empty() {
         "backend mismatch: " + different.join(", ")
@@ -491,7 +590,7 @@ async fn check_strokes(src : String) -> Unit {
     "verification/strokes-report.md",
     "# Svgbob 0.7.6 字符与连线对照\n\n通过 \{passed}/\{total} 份原稿。Unicode 单字符取自[上游映射表](https://github.com/ivanceras/svgbob/blob/" +
     Pin +
-    "/crates/svgbob/src/map/unicode_map.rs)，按字符去重。组合原稿单独计数。每份原稿均检查四后端 SVG 字节，并与 Rust 对照画布、可见图元和 CairoSVG 2.9.1 栅格像素。[复现步骤](README.md#字符与连线专项)\n\n| 类型 | 通过 | 输入数 |\n| --- | ---: | ---: |\n" +
+    "/crates/svgbob/src/map/unicode_map.rs)，按字符去重。组合原稿单独计数。Svgbob 文字与触点组调用 `to_svg_with_svgbob_text`，其余各组调用 `to_svg`。每份原稿均检查四后端 SVG 字节，并与 Rust 对照画布、可见图元和 CairoSVG 2.9.1 栅格像素。[复现步骤](README.md#字符与连线专项)\n\n| 类型 | 通过 | 输入数 |\n| --- | ---: | ---: |\n" +
     rows.to_string(),
   )
   if passed != total {
@@ -503,12 +602,15 @@ async fn check_strokes(src : String) -> Unit {
 async fn main {
   @fs.mkdir(Work, recursive=true, allow_exist=true)
   let src = build_reference()
-  match @env.args()[1:] {
+  let svgbob_text = match @env.args()[1:] {
     ["--circles"] => return check_curves(src)
     ["--strokes"] => return check_strokes(src)
-    [] => ()
+    [] => false
+    ["--svgbob-text"] => true
     _ =>
-      fail("Usage: moon run tools/check-upstream.mbtx [-- --circles|--strokes]")
+      fail(
+        "Usage: moon run tools/check-upstream.mbtx [-- --circles|--strokes|--svgbob-text]",
+      )
   }
   let cases : Array[(String, String, Bool)] = []
   let basic = @fs.read_file(src + "/tests/simple_shapes.rs").text()
@@ -545,7 +647,7 @@ async fn main {
   let failures = []
   for case in cases {
     let (name, input, require_pixels) = case
-    let (rust, moon, different) = render_pair(input)
+    let (rust, moon, different) = render_pair(input, svgbob_text~)
     if different.is_empty() {
       backends += 1
     } else {
@@ -562,18 +664,29 @@ async fn main {
     let (diff, changed) = pixel_difference(rust, moon, rw.min(mw), rh.min(mh))
     if equal_size && diff is None {
       matching += 1
-    } else if require_pixels {
+    } else if require_pixels || svgbob_text {
       failures.push(name + " pixels")
     }
-    // Check all shapes, including duplicates, independently of labels.
-    if name == "circuits.bob" && stroke_geometry(rust) != stroke_geometry(moon) {
+    let edges = if svgbob_text && name == "long.bob" {
+      Some(EdgeIndex::new())
+    } else {
+      None
+    }
+    let reference = stroke_geometry(rust, reference=edges)
+    let candidate = stroke_geometry(moon, candidate=edges)
+    let (unmatched, extra) = geometry_difference(reference, candidate)
+    let missing = unmatched.length()
+    if edges is Some(index) {
+      // The reference repeats some outlines as individual strokes.
+      if extra > 0 || missing > 35 || !unmatched.all(key => index.covers(key)) {
+        failures.push(name + " overlapping lines")
+      }
+    } else if (svgbob_text || name == "circuits.bob") && reference != candidate {
       failures.push(name + " geometry")
     }
     if name == "merge.bob" {
-      let drawing = (svg : String) => {
-        stroke_geometry(svg).filter(item => !item.has_prefix("text "))
-      }
-      if drawing(rust) != drawing(moon) {
+      let drawing = (item : String) => !item.has_prefix("text ")
+      if reference.filter(drawing) != candidate.filter(drawing) {
         failures.push(name + " non-text geometry")
       }
     }
@@ -588,20 +701,29 @@ async fn main {
       different.join(", ")
     }
     rows.write_string(
-      "| \{name} | \{targets} | \{rw} × \{rh} | \{mw} × \{mh} | \{changed} | \{pixels} |\n",
+      "| \{name} | \{targets} | \{rw} × \{rh} | \{mw} × \{mh} | \{changed} | \{pixels} | \{missing} / \{extra} |\n",
     )
     println("\{name}  \{rw}×\{rh} / \{mw}×\{mh}  \{changed} px  \{pixels}")
   }
   let total = cases.length()
   let summary = "四后端 SVG 字节一致 \{backends}/\{total}，与 Rust 画布尺寸一致 \{sizes}/\{total}，整张图像素一致 \{matching}/\{total}。"
+  let (path, mode) = if svgbob_text {
+    (
+      "verification/svgbob-text-report.md", "兼容模式 `to_svg_with_svgbob_text`",
+    )
+  } else {
+    ("verification/upstream-report.md", "默认模式 `to_svg`")
+  }
   @fs.write_file(
-    "verification/upstream-report.md",
+    path,
     "# Svgbob 0.7.6 上游对照\n\n" +
+    mode +
+    "。" +
     summary +
-    "使用同一环境的 CairoSVG 2.9.1 按原始比例分条栅格化，每个 RGB 值不同的像素计一次，首个差异坐标从左上角计。画布大小不同时只比较两者的重叠区域。[固定源码](https://github.com/ivanceras/svgbob/tree/" +
+    "使用同一环境的 CairoSVG 2.9.1 按原始比例分条栅格化，每个 RGB 值不同的像素计一次，首个差异坐标从左上角计。画布大小不同时只比较两者的重叠区域。未匹配图元按 Rust / CellNib 分列，计入文字与重复线段，忽略绘制顺序。[固定源码](https://github.com/ivanceras/svgbob/tree/" +
     Pin +
     "/crates/svgbob) · [复现步骤](README.md#上游样例与四后端)\n\n" +
-    "| 原稿 | 四后端 SVG | Rust 画布 | CellNib 画布 | 差异像素数 | RGB 比较 |\n| --- | --- | --- | --- | ---: | --- |\n" +
+    "| 原稿 | 四后端 SVG | Rust 画布 | CellNib 画布 | 差异像素数 | RGB 比较 | 未匹配图元 |\n| --- | --- | --- | --- | ---: | --- | ---: |\n" +
     rows.to_string(),
   )
   println(summary)

@@ -6,9 +6,20 @@
 
 14 个输入直接读取固定源码，包含全部八个 `.bob` 综合样例、五个基础图形和一个样式测试。每个输入先核对四后端输出的 SVG 字节，再比较 Rust 与 Native 的画布和 RGB 像素。高图按 2048 像素分条，用同一坐标下的 RGB 三个通道比较，每个有差异的像素只计一次，同时记录首个差异坐标。所有 14 份原稿都要求画布尺寸与 Rust 相同，五个基础样例、styling、`circles.bob`、`circles_generated.bob`、`simple.bob` 和 `circuits.bob` 还要求整图像素一致。脚本也会逐项对照 `circuits.bob` 的全部可见图元和 `merge.bob` 的所有非文字图元，保留重复项。`merge.bob` 的整图对照仍包含文字。后端分歧、门槛退化或执行失败均返回非零状态。缓存齐全时可设置 `UV_OFFLINE=1` 离线使用固定版本的栅格工具。
 
+兼容模式使用同一组原稿，另行运行 `moon run tools/check-upstream.mbtx -- --svgbob-text`，生成[兼容模式报告](svgbob-text-report.md)。默认报告与兼容报告互不覆盖。两种报告最后一列分别统计只出现在 Rust 和只出现在 CellNib 的可见图元数量。对照时保留文字、样式类和重复项，忽略 XML 节点排列顺序。像素对照会捕获绘制顺序对画面的影响。
+
+兼容模式要求 14 份画布与整图像素全部相同。另有 13 份要求可见图元逐项相同。`long.bob` 中，Rust 会在矩形和框线已有的笔画上重复输出实线。该图允许 Rust 一侧多出最多 35 条普通实线。每条线必须完整落在 CellNib 已输出的直角矩形的一条边上，其他差异均会使检查失败。完整 SVG 字节一致是同一模式下四个 MoonBit 后端之间的要求。
+
+单独检查字符图时，在源码根目录运行以下命令。第一条显示完整标识符，第二条按上游规则将下划线画成基线。
+
+```sh
+moon run --target native verification -- 'a_b'
+moon run --target native verification -- --svgbob 'a_b'
+```
+
 ## 字符与连线专项
 
-在源码根目录执行 `moon run tools/check-upstream.mbtx -- --strokes`，环境和固定提交与上游对照一致。脚本从 Svgbob 0.7.6 的 `src/map/unicode_map.rs` 提取全部 93 个不同字符，逐个渲染，再单独测试特殊线段、轮廓、箭头、端点与混合框线。30 份复合图形输入还覆盖跨线、八向节点、分叉和镜像转角，共 170 份。每份输入先核对四后端 SVG 字节，再和 Rust 对照画布、可见图元的几何与样式类、整图像素。单个字符通过不代表所有邻接组合都通过。[分类报告](strokes-report.md)
+在源码根目录执行 `moon run tools/check-upstream.mbtx -- --strokes`，环境和固定提交与上游对照一致。脚本从 Svgbob 0.7.6 的 `src/map/unicode_map.rs` 提取全部 93 个不同字符，逐个渲染，再单独测试特殊线段、轮廓、箭头、端点与混合框线。本轮在原有 170 份输入上增加 14 份组合曲边与接点、18 份兼容模式下的文字和触点输入，共 202 份。最后 18 份调用 `to_svg_with_svgbob_text`，其余调用 `to_svg`。每份输入先核对四后端 SVG 字节，再和 Rust 对照画布、可见图元的几何与样式类、整图像素。单个字符通过不代表所有邻接组合都通过。[分类报告](strokes-report.md)
 
 任一输入不一致会使脚本返回非零状态。详细输入与失败原因位于 `_build/upstream-check/strokes.tsv`。三种上游对照共用工作目录，请依次执行。若本机默认的 Rust 工具链缺少 Cargo，可在已安装 stable 的环境下用 `RUSTUP_TOOLCHAIN=stable` 指定本次构建的工具链。
 

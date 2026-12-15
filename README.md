@@ -16,13 +16,30 @@ fn diagram() -> String {
 
 从源码运行 `moon run tools/build-demo.mbtx`，用浏览器打开 `demo/index.html`。九个示例中，默认展示 Google《Comprehensive Rust》的移动前栈堆图。选择「跨线与连接点」，可以比较相交的导线和实际连接的分支。选择「圆弧进度图」，可以看到 25%、50%、75% 和 100% 四个阶段。将圆内的「完成」改为「达标」，把 `#ccfbf1` 换成 `#fef3c7`，预览和下载的 SVG 会同步更新。[进度图原稿](verification/fixtures/arc-progress.bob) · [中文流程图](verification/fixtures/chinese-flow.bob) · [构建环境与步骤](#打开或构建浏览器演示)
 
-本地候选版 `0.3.0` 在 JavaScript、Native、Wasm 和 Wasm GC 上各通过 116 项测试。固定课程的 **28/28** 个图块与 Svgbob 0.7.6 在同一环境下逐像素一致，按原稿去重为 **24/24**。其中 Box 链表图的画布为 696 × 176 像素。[Box 字符原稿](verification/course/smart-pointers--box-2.bob) · [逐图对照报告](verification/course-report.md)
+本地候选版 `0.3.0` 在 JavaScript、Native、Wasm 和 Wasm GC 上各通过 133 项测试。固定课程的 **28/28** 个图块与 Svgbob 0.7.6 在同一环境下逐像素一致，按原稿去重为 **24/24**。其中 Box 链表图的画布为 696 × 176 像素。[Box 字符原稿](verification/course/smart-pointers--box-2.bob) · [逐图对照报告](verification/course-report.md)
 
 圆与圆弧专项通过 **250/250** 条上游记录，包括 22 个整圆和各 76 个四分之一圆弧、半圆弧、四分之三圆弧。相同原稿只测一次，去重后 **226/226** 份的画布、几何和像素与 Rust 一致。[圆弧专项报告](verification/circles-report.md)
 
-字符与连线专项通过 **170/170** 份输入，覆盖上游映射表中的 93 个不同 Unicode 字符和 77 份组合原稿，其中 30 份验证跨线、节点与复合图形。[字符与连线报告](verification/strokes-report.md)
+字符与连线专项通过 **202/202** 份输入，覆盖 93 个不同的 Unicode 字符和 109 份组合原稿。组合图形包含线圈、开关触点、共用标点的圆角和斜线分叉。[字符与连线报告](verification/strokes-report.md)
 
-14 份上游整图在四后端输出相同的 SVG 字节，画布尺寸全部与 Rust 一致。其中五个基础图形、一个 Legend 样式图、两张圆形综合图、`simple.bob` 和 `circuits.bob` 逐像素一致，共 **10/14**。`merge.bob` 的非文字图元全部一致，仍有两行表情符号旁的文字排版不同。其余差异见[上游逐图报告](verification/upstream-report.md)。
+### 选择文字排版方式
+
+编写新图时，建议使用默认入口 `to_svg`。它按显示列处理中文和表情，把 `a_b`、`fn()` 这类标识符保留为文字。迁移 Svgbob 0.7.6 旧图时，可以调用 `to_svg_with_svgbob_text`。它按上游的 UTF-8 字节跨度合并文字，也沿用上游的连线分段和绘制顺序。需要原样保留的文字可在图中用双引号包围。
+
+```moonbit
+let normal = @cellnib.to_svg("a_b")
+let legacy = @cellnib.to_svg_with_svgbob_text("a_b")
+let quoted = @cellnib.to_svg_with_svgbob_text("\"a_b\"")
+```
+
+同一组 14 份上游原稿分别调用两个入口。在每种模式内，四后端的 SVG 字节均一致，14 份画布尺寸均与 Rust 一致。
+
+| 入口 | 整图像素与 Rust 一致 | 适用场景 |
+| --- | ---: | --- |
+| [`to_svg`](verification/upstream-report.md) | **10/14** | 中文、表情、代码标识符和浏览器编辑器 |
+| [`to_svg_with_svgbob_text`](verification/svgbob-text-report.md) | **14/14** | 复用已有的 Svgbob 字符图 |
+
+默认模式下，`merge.bob` 的非文字图元全部一致，两行表情符号旁的文字排版仍有差异。`demo.bob`、`example.bob` 和 `long.bob` 也存在差异。兼容模式下，`long.bob` 少输出 35 条与其他笔画重叠的实线。结果限于本次固定样本和栅格环境。[复核两种模式](verification/README.md#上游样例与四后端)
 
 ### 渲染后端
 
