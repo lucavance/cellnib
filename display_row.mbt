@@ -21,11 +21,12 @@ fn DisplayRow::from_line(
   source : Array[Char],
   y : Int32,
   literals : Array[(Int32, Int32, String)],
+  svgbob_text~ : Bool,
 ) -> DisplayRow {
   let cells = []
   let offsets = []
   let mut i = 0
-  while i < source.length() && display_width(source[i]) == 0 {
+  while !svgbob_text && i < source.length() && display_width(source[i]) == 0 {
     i += 1
   }
   if i > 0 {
@@ -37,7 +38,7 @@ fn DisplayRow::from_line(
     offsets.push(i)
     cells.push(ch)
     i += 1
-    while i < source.length() && display_width(source[i]) == 0 {
+    while !svgbob_text && i < source.length() && display_width(source[i]) == 0 {
       i += 1
     }
     // A variation selector can change the width of its base character.

@@ -33,6 +33,7 @@ fn Grid::bridge(self : Grid, x : Int32, y : Int32) -> Fragment? {
   } else if !above &&
     !below &&
     (
+      self.svgbob_text ||
       self.through_wire(x, y) ||
       (
         (self.at(x - 1, y) == '+' || self.at(x + 1, y) == '+') &&

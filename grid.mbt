@@ -7,6 +7,7 @@
 ///|
 priv struct Grid {
   rows : Array[DisplayRow]
+  svgbob_text : Bool
   literals : Array[(Int32, Int32, String)]
   legend : Array[(String, String)]
   width : Int32
@@ -25,7 +26,7 @@ fn blank(ch : Char) -> Bool {
 }
 
 ///|
-fn Grid::from_text(input : String) -> Grid {
+fn Grid::from_text(input : String, svgbob_text~ : Bool = false) -> Grid {
   let (drawing, legend) = split_legend(input)
   let rows = []
   let literals = []
@@ -36,15 +37,18 @@ fn Grid::from_text(input : String) -> Grid {
       line.iter().collect(),
       rows.length(),
       literals,
+      svgbob_text~,
     )
     if extract_literals(row, rows.length(), literals) is Some(column) {
-      last_column = last_column.max(column)
+      if !svgbob_text {
+        last_column = last_column.max(column)
+      }
       last_row = rows.length()
     }
     for column, ch in row.cells {
       if !blank(ch) {
         last_column = last_column.max(
-          if row.is_wide(column) {
+          if !svgbob_text && row.is_wide(column) {
             column + 1
           } else {
             column
@@ -57,6 +61,7 @@ fn Grid::from_text(input : String) -> Grid {
   }
   {
     rows,
+    svgbob_text,
     literals,
     legend,
     width: (last_column + 2) * CellWidth,
@@ -76,7 +81,8 @@ fn Grid::at(self : Grid, x : Int32, y : Int32) -> Char {
     let ch = cells[x]
     // Diagram rules also query neighbouring cells. Present a neutral
     // text cell there, while DisplayRow::label retains the original word.
-    if ch is ('o' | 'O' | 'X' | 'v' | 'V') &&
+    if !self.svgbob_text &&
+      ch is ('o' | 'O' | 'X' | 'v' | 'V') &&
       x > 0 &&
       x + 1 < cells.length() &&
       word_cell(cells[x - 1]) &&
@@ -149,7 +155,9 @@ fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
     '╰' => Corner(right=true, down=false)
     '╯' => Corner(right=false, down=false)
     ch if box_edges(ch) != 0 => BoxJoin(box_edges(ch))
-    '=' if word_cell(self.at(x - 1, y)) && word_cell(self.at(x + 1, y)) => Label
+    '=' if !self.svgbob_text &&
+      word_cell(self.at(x - 1, y)) &&
+      word_cell(self.at(x + 1, y)) => Label
     '(' | ')' if self.bridge(x, y) is Some(_) => Bridge
     'X' if self.cross_connected(x, y) => Join
     ch if double_lines.get(ch) is Some(lines) => ParallelBox(lines)
@@ -189,6 +197,7 @@ fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
         Label
       }
     }
+    '#' if self.svgbob_text => EndMarker
     'o' | 'O' | '*' | '#' if self.marker_connected(x, y) => EndMarker
     '◂' | '◄' | '◀' =>
       HorizontalArrow(right=false, filled=true, outlined=false)

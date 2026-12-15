@@ -84,6 +84,7 @@ fn render_grid(
       "<rect class=\"backdrop\" width=\"100%\" height=\"100%\"/>\n",
     )
   }
+  let groups = if grid.svgbob_text { grid.text_groups() } else { [] }
   let positions = grid.curve_positions()
   let outlines = grid.extract_circles(positions)
   let fragments = []
@@ -93,10 +94,12 @@ fn render_grid(
   grid.arc_joins(joins)
   grid.edge_strokes(fragments)
   for y, row in grid.rows {
+    let words = if grid.svgbob_text { Some(LegacyWords::new()) } else { None }
     let mut x = 0
     while x < row.cells.length() {
       let mark = grid.mark(x, y)
       match mark {
+        Label if words is Some(w) => w.add(groups[y][x], x, row.cells[x])
         Label => {
           let start = x
           while grid.mark(x, y) is Label {
@@ -168,6 +171,9 @@ fn render_grid(
         grid.write_diagonal(fragments, x, y, 1)
       }
       x += 1
+    }
+    if words is Some(w) {
+      w.emit(y, fragments)
     }
   }
   for literal in grid.literals {

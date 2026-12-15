@@ -44,7 +44,8 @@ fn Grid::edge_strokes(self : Grid, out : Array[Fragment]) -> Unit {
           after is ('|' | '\\') ||
           (after.is_ascii_digit() && self.at(start - 1, y + 1) == '|')
         )
-      if bottom &&
+      if !self.svgbob_text &&
+        bottom &&
         (follows_wide || (!attached && (word_cell(before) || word_cell(after)))) {
         continue
       }

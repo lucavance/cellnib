@@ -134,7 +134,8 @@ fn Grid::write_marker(
   let cy = y * CellHeight + 8
   let ch = self.at(x, y)
   if ch == '#' {
-    if self.axis_marker(x, y) {
+    if self.axis_marker(x, y) ||
+      (self.svgbob_text && !self.marker_connected(x, y)) {
       out.push(Block(cx - 4, cy - 4, 8, filled=true))
     }
     if self.incoming_diagonal(x, y, 1) ||
