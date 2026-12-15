@@ -139,7 +139,12 @@ fn render_grid(
         }
         EndMarker => grid.write_marker(fragments, x, y)
         SlopingArrow => ()
-        SlopingCorner => grid.write_vertical(fragments, x, y)
+        SlopingCorner => {
+          grid.write_vertical(fragments, x, y)
+          if grid.at(x, y) == '.' && grid.through_slope(x, y) {
+            grid.write_slope_branch(fragments, x, y)
+          }
+        }
         Symbol(ch) => grid.write_symbol(fragments, x, y, ch)
         ParallelBox(lines) => write_box_cell(fragments, x, y, lines)
         Join | BoxJoin(_) => {

@@ -34,17 +34,18 @@ fn Grid::edge_strokes(self : Grid, out : Array[Fragment]) -> Unit {
       // The second display column of a wide character has an empty source range.
       let follows_wide = start > 0 &&
         row.offsets[start] == row.offsets[start - 1]
-      if bottom &&
+      let before = self.at(start - 1, y)
+      let after = self.at(x, y)
+      // An edge abutting a wall or turning into a sloping connector can
+      // still touch a label. Keep unconnected identifiers as text.
+      let attached = x - start > 1 &&
         (
-          follows_wide ||
-          word_cell(self.at(start - 1, y)) ||
-          (
-            word_cell(self.at(x, y)) &&
-            !(x - start > 1 &&
-            self.at(x, y).is_ascii_digit() &&
-            self.at(start - 1, y + 1) == '|')
-          )
-        ) {
+          before is ('|' | '/' | '^') ||
+          after is ('|' | '\\') ||
+          (after.is_ascii_digit() && self.at(start - 1, y + 1) == '|')
+        )
+      if bottom &&
+        (follows_wide || (!attached && (word_cell(before) || word_cell(after)))) {
         continue
       }
       for i in start..<x {

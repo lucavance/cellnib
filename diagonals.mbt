@@ -68,6 +68,11 @@ fn Grid::write_sloping_heads(
     return
   }
   for step in [-1, 1] {
+    if self.at(x, y) is ('v' | 'V') && self.at(x - step, y - 1) == '.' {
+      out.push(
+        Triangle((cx - step * 4, cy - 4), (cx + step * 4, cy), (cx, cy - 8)),
+      )
+    }
     if self.sloping_shaft(x, y, step) {
       let dy = if self.at(x, y) == '^' { -1 } else { 1 }
       let dx = dy * step
@@ -128,6 +133,9 @@ fn Grid::diagonal_span(
   step : Int32,
 ) -> (Int32, Int32)? {
   let ch = self.at(x, y)
+  if ch == '.' && step == -1 && self.through_slope(x, y) {
+    return Some((0, 2))
+  }
   if ch is ('|' | '+' | 'X') {
     let upper = if ch == '|' {
       self.incoming_fork(x, y)
@@ -201,12 +209,10 @@ fn Grid::write_diagonal(
       return
     }
   }
-  let start = if first == 0 && self.sloping_join(x - step, y - 1) is Some(join) {
-    let (point, arc) = join.geometry(x1, y1, step, top=true)
-    if arc is Some(a) {
-      out.push(a)
-    }
-    point
+  let start = if first == 0 &&
+    above is ('.' | ',') &&
+    self.sloping_join(x - step, y - 1) is Some(join) {
+    join.attach(out, x1, y1, step, top=true)
   } else if first == 0 &&
     above is ('o' | 'O' | '*') &&
     !(self.marker_arm(x - step, y - 1) is Outgoing(dir) && dir == step) {
@@ -219,12 +225,11 @@ fn Grid::write_diagonal(
   } else {
     (x1, y1)
   }
-  if end == 2 && self.sloping_join(col + step, row + 1) is Some(join) {
-    let (point, arc) = join.geometry(x2, y2, step, top=false)
+  if end == 2 &&
+    below is ('\'' | '`') &&
+    self.sloping_join(col + step, row + 1) is Some(join) {
+    let point = join.attach(out, x2, y2, step, top=false)
     out.push(Segment(start, point, Solid))
-    if arc is Some(a) {
-      out.push(a)
-    }
   } else if end == 2 &&
     below is ('o' | 'O' | '*') &&
     !(self.marker_arm(col + step, row + 1) is Incoming(dir) && dir == step) {

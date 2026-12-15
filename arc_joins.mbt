@@ -229,8 +229,9 @@ fn Grid::arc_joins(self : Grid, fragments : Array[Fragment]) -> Unit {
             } else if above == '_' {
               let edge = left + 4 - side * 4
               write_line(fragments, edge, top, edge + side * 8, top + 8)
-              erase[(x - side, y - 1)] = true
-              erase[(x, y)] = true
+              if !vertical_stroke(self.at(x, y - 1)) {
+                erase[(x, y)] = true
+              }
             }
           }
         _ => ()

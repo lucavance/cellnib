@@ -152,3 +152,37 @@ test "a compact curved frame and a small capped cylinder stay distinct" {
     FilledRect(16, 4, 24, 12),
   ])
 }
+
+///|
+test "embedded node letters stay part of a word above a wire" {
+  for word in ["CLOCK", "pivot", "BOXED", "LEVEL", "blood"] {
+    check_scene(word + "\n  |", 48, 48, [
+      Label(2, 12, word),
+      Line(20, 16, 20, 32),
+    ])
+  }
+}
+
+///|
+test "a rising shaft crosses a curved branch and keeps its final marker" {
+  check_scene("   /\n  .--\n /\no", 48, 80, [
+    OpenMarker(32, 0, 4, 56),
+    Line(24, 24, 40, 24),
+    Arc("M 24,24 A 8,8 0,0,0 18,28"),
+  ])
+}
+
+///|
+test "dotted diagonals and short arms use the punctuation on their own side" {
+  check_scene("`.\n  V", 32, 48, [
+    Label(2, 12, "`."),
+    Polygon("16,20 24,24 20,16"),
+  ])
+  check_scene("  /\n-'-", 32, 48, [
+    Line(24, 0, 14, 20),
+    Line(0, 24, 8, 24),
+    Line(16, 24, 24, 24),
+    Arc("M 14,20 A 8,8 0,0,1 8,24"),
+    Arc("M 14,20 A 3,3 0,0,0 16,24"),
+  ])
+}

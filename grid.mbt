@@ -72,7 +72,19 @@ fn Grid::at(self : Grid, x : Int32, y : Int32) -> Char {
     x >= self.rows[y].cells.length() {
     ' '
   } else {
-    self.rows[y].cells[x]
+    let cells = self.rows[y].cells
+    let ch = cells[x]
+    // Diagram rules also query neighbouring cells. Present a neutral
+    // text cell there, while DisplayRow::label retains the original word.
+    if ch is ('o' | 'O' | 'X' | 'v' | 'V') &&
+      x > 0 &&
+      x + 1 < cells.length() &&
+      word_cell(cells[x - 1]) &&
+      word_cell(cells[x + 1]) {
+      '\uFFFC'
+    } else {
+      ch
+    }
   }
 }
 
@@ -120,7 +132,7 @@ fn Grid::is_broken(self : Grid, x : Int32, y : Int32) -> Bool {
 
 ///|
 fn join_arm(ch : Char, edge : Int32) -> Bool {
-  connects(ch, edge) || ch is ('.' | '\'' | '`' | '*')
+  connects(ch, edge) || ch is ('.' | ',' | '\'' | '`' | '*')
 }
 
 ///|
@@ -150,6 +162,7 @@ fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
       self.diagonal_span(x, y, -1) is Some(_) ||
       self.diagonal_span(x, y, 1) is Some(_) => Join
     ':' | '!' | '╎' | '┊' | '┆' if self.is_broken(x, y) => BrokenVertical
+    '.' if self.through_slope(x, y) => SlopingCorner
     '.' | ',' | '\'' | '`' if self.sloping_join(x, y) is Some(_) =>
       SlopingCorner
     '.' | ',' | '\'' | '`' => {
@@ -225,7 +238,9 @@ fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
           },
         ) {
         VerticalArrow(down~, filled~)
-      } else if self.sloping_shaft(x, y, -1) || self.sloping_shaft(x, y, 1) {
+      } else if self.sloping_shaft(x, y, -1) ||
+        self.sloping_shaft(x, y, 1) ||
+        (down && (self.at(x - 1, y - 1) == '.' || self.at(x + 1, y - 1) == '.')) {
         SlopingArrow
       } else {
         Label
