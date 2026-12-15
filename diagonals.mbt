@@ -228,8 +228,10 @@ fn Grid::write_diagonal(
   if end == 2 &&
     below is ('\'' | '`') &&
     self.sloping_join(col + step, row + 1) is Some(join) {
+    // The lower bends overlap the shaft's antialiased cap.
+    let shaft = out.length()
     let point = join.attach(out, x2, y2, step, top=false)
-    out.push(Segment(start, point, Solid))
+    out.insert(shaft, Segment(start, point, Solid))
   } else if end == 2 &&
     below is ('o' | 'O' | '*') &&
     !(self.marker_arm(col + step, row + 1) is Incoming(dir) && dir == step) {
