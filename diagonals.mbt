@@ -207,6 +207,10 @@ fn Grid::write_diagonal(
       out.push(a)
     }
     point
+  } else if first == 0 &&
+    above is ('o' | 'O' | '*') &&
+    !(self.marker_arm(x - step, y - 1) is Outgoing(dir) && dir == step) {
+    (x1 - 2 * step, y1 - 4)
   } else if first_piece {
     diagonal_point(x, y, step, last)
   } else if first == 0 &&
@@ -221,6 +225,10 @@ fn Grid::write_diagonal(
     if arc is Some(a) {
       out.push(a)
     }
+  } else if end == 2 &&
+    below is ('o' | 'O' | '*') &&
+    !(self.marker_arm(col + step, row + 1) is Incoming(dir) && dir == step) {
+    out.push(Segment(start, (x2 + 2 * step, y2 + 4), Solid))
   } else if end == 2 && circle_marker(below) is Some(marker) {
     out.push(
       Segment(start, (x2 + 4 * step, y2 + 8), Marked(marker, dashed=false)),

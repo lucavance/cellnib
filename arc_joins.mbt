@@ -191,8 +191,11 @@ fn Grid::arc_joins(self : Grid, fragments : Array[Fragment]) -> Unit {
             erase[(x - 2, y)] = true
           }
         }
-        '\'' =>
+        '\'' | '`' =>
           for side in [-1, 1] {
+            if ch == '`' && side < 0 {
+              continue
+            }
             let next = self.at(x + side, y)
             guard horizontal_stroke(next) || next == '+' else { continue }
             let above = self.at(x - side, y - 1)

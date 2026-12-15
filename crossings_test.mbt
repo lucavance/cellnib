@@ -97,3 +97,58 @@ test "a pointed fork at the end of a bar is emitted just once" {
     Line(16, 32, 24, 48),
   ])
 }
+
+///|
+test "an eight-arm junction uses a single open marker" {
+  check_scene(" \\|/\n--o--\n /|\\", 48, 64, [
+    Line(8, 0, 18, 20),
+    Line(20, 0, 20, 20),
+    Line(32, 0, 22, 20),
+    OpenMarker(0, 24, 20, 24),
+    Line(24, 24, 40, 24),
+    Line(18, 28, 8, 48),
+    Line(20, 28, 20, 48),
+    Line(22, 28, 32, 48),
+  ])
+  check_scene(" o--\n/|\\", 40, 48, [
+    OpenMarker(10, 12, 12, 8),
+    Line(12, 12, 12, 32),
+    Line(14, 12, 24, 32),
+    Line(16, 8, 32, 8),
+    Line(8, 16, 0, 32),
+  ])
+}
+
+///|
+test "a vertical fork supplies both curves and a single shared stem" {
+  check_scene(" |\n .\n/ \\", 32, 64, [
+    Line(12, 0, 12, 20),
+    Arc("M 12,20 A 16,16 0,0,1 10,28"),
+    Arc("M 12,20 A 16,16 0,0,0 14,28"),
+    Line(12, 24, 0, 48),
+    Line(12, 24, 24, 48),
+  ])
+  check_scene(" |\n-'-", 32, 48, [
+    Line(12, 0, 12, 20),
+    Line(0, 24, 8, 24),
+    Line(16, 24, 24, 24),
+    Arc("M 12,20 A 4,4 0,0,0 16,24"),
+    Arc("M 12,20 A 4,4 0,0,1 8,24"),
+  ])
+}
+
+///|
+test "a compact curved frame and a small capped cylinder stay distinct" {
+  check_scene(",-.\n`-'", 32, 48, [RoundedRect(4, 8, 20, 24, 4)])
+  check_scene(" _\n(_)", 32, 48, [
+    Line(8, 16, 16, 16),
+    Line(8, 32, 16, 32),
+    Arc("M 8,16 A 16,16 0,0,0 8,32"),
+    Arc("M 16,16 A 16,16 0,0,1 16,32"),
+  ])
+  check_scene("###", 32, 32, [
+    FilledRect(0, 4, 8, 12),
+    FilledRect(8, 4, 16, 12),
+    FilledRect(16, 4, 24, 12),
+  ])
+}

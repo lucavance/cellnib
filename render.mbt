@@ -121,6 +121,13 @@ fn render_grid(
         BrokenVertical | VerticalEnd(down=_) =>
           grid.write_vertical(fragments, x, y)
         Corner(right~, down~) => {
+          if right &&
+            connects(grid.at(x - 1, y), RightEdge) &&
+            grid.at(x, y) is ('.' | '\'') {
+            fragments.push(
+              Bend(x * CellWidth + 4, y * CellHeight + 8, right=false, down~),
+            )
+          }
           fragments.push(
             Bend(x * CellWidth + 4, y * CellHeight + 8, right~, down~),
           )
@@ -131,7 +138,8 @@ fn render_grid(
           grid.write_horizontal(fragments, x, y)
         }
         EndMarker => grid.write_marker(fragments, x, y)
-        SlopingArrow | SlopingCorner => ()
+        SlopingArrow => ()
+        SlopingCorner => grid.write_vertical(fragments, x, y)
         Symbol(ch) => grid.write_symbol(fragments, x, y, ch)
         ParallelBox(lines) => write_box_cell(fragments, x, y, lines)
         Join | BoxJoin(_) => {

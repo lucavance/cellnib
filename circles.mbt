@@ -68,7 +68,8 @@ fn Grid::extract_circles(
   let circles = []
   for pattern in circle_templates {
     self.find_curves(positions, pattern.cells, fn(x, y) {
-      if pattern.radius == 12 && !self.at_curve_origin(x, y, pattern.cells[0]) {
+      if pattern.radius is (8 | 12) &&
+        !self.at_curve_origin(x, y, pattern.cells[0]) {
         return
       }
       self.consume_curve(x, y, pattern.cells)

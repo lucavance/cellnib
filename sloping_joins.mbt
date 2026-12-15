@@ -6,6 +6,7 @@
 ///|
 priv enum SlopingJoin {
   Tip
+  FromBar(fork~ : Bool)
   Rounded(side~ : Int32)
 }
 
@@ -15,6 +16,12 @@ priv enum SlopingJoin {
 /// start of the corner arc.
 fn Grid::sloping_join(self : Grid, x : Int32, y : Int32) -> SlopingJoin? {
   let ch = self.at(x, y)
+  if ch == '`' {
+    if self.incoming_diagonal(x, y, 1) && horizontal_stroke(self.at(x + 1, y)) {
+      return Some(Rounded(side=1))
+    }
+    return None
+  }
   guard ch is ('.' | ',' | '\'') else { return None }
   let down = ch != '\''
   let left = if down {
@@ -28,6 +35,9 @@ fn Grid::sloping_join(self : Grid, x : Int32, y : Int32) -> SlopingJoin? {
     self.incoming_diagonal(x, y, -1)
   }
   guard left || right else { return None }
+  if ch == '.' && vertical_stroke(self.at(x, y - 1)) {
+    return Some(FromBar(fork=left && right))
+  }
   if left && right && ch != ',' {
     return Some(Tip)
   }
@@ -51,6 +61,12 @@ fn SlopingJoin::geometry(
   top~ : Bool,
 ) -> ((Int32, Int32), Fragment?) {
   let dir = if top { -1 } else { 1 }
+  if self is FromBar(fork~) {
+    let cx = x - step * 4
+    let mid = (x - step * 2, y - 4)
+    let arc = Arc((cx, y - 12), mid, 16, large=false, sweep=step < 0)
+    return (if fork { (cx, y - 8) } else { mid }, Some(arc))
+  }
   guard self is Rounded(side~) else {
     return ((x + step * dir * 4, y + dir * 8), None)
   }

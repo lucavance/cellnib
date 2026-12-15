@@ -18,7 +18,7 @@ fn Grid::curved_sides(
       let col = x + side
       let upper = self.at(col, y - 1)
       let lower = self.at(col, y + 1)
-      let up = upper == '.'
+      let up = upper == '.' || (upper == ',' && side == 1)
       let down = lower is ('\'' | '`')
       let sloping = has_diagonal(upper, -side) && has_diagonal(lower, side)
       let inside = !word_cell(self.at(x + side, y)) &&

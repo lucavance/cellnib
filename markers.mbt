@@ -57,6 +57,10 @@ fn write_marker_defs(out : StringBuilder, extra_markers~ : Bool) -> Unit {
 
 ///|
 fn Grid::axis_marker(self : Grid, x : Int32, y : Int32) -> Bool {
+  (
+    self.at(x, y) == '#' &&
+    (self.at(x - 1, y) == '#' || self.at(x + 1, y) == '#')
+  ) ||
   horizontal_stroke(self.at(x - 1, y)) ||
   horizontal_stroke(self.at(x + 1, y)) ||
   vertical_stroke(self.at(x, y - 1)) ||
@@ -73,15 +77,39 @@ fn Grid::marker_connected(self : Grid, x : Int32, y : Int32) -> Bool {
 }
 
 ///|
-/// One marker can only belong to one stroke. A shaft arriving from
-/// the left wins over a shaft from above. Other arms stop at the rim.
-fn Grid::left_marker_arm(self : Grid, x : Int32, y : Int32) -> Bool {
-  horizontal_stroke(self.at(x - 1, y))
+priv enum MarkerArm {
+  Left
+  Top
+  Incoming(Int32)
+  Outgoing(Int32)
+  Bottom
+  Right
+  Center
 }
 
 ///|
-fn Grid::top_marker_arm(self : Grid, x : Int32, y : Int32) -> Bool {
-  vertical_stroke(self.at(x, y - 1)) || self.at(x, y - 1) == '+'
+/// Svgbob merges the marker with the last touching stroke in reading
+/// order. All other incident strokes stop at the rim.
+fn Grid::marker_arm(self : Grid, x : Int32, y : Int32) -> MarkerArm {
+  if horizontal_stroke(self.at(x - 1, y)) {
+    Left
+  } else if self.incoming_diagonal(x, y, -1) {
+    Incoming(-1)
+  } else if vertical_stroke(self.at(x, y - 1)) || self.at(x, y - 1) == '+' {
+    Top
+  } else if self.incoming_diagonal(x, y, 1) {
+    Incoming(1)
+  } else if self.at(x, y) == '*' && horizontal_stroke(self.at(x + 1, y)) {
+    Center
+  } else if self.outgoing_diagonal(x, y, -1) {
+    Outgoing(-1)
+  } else if vertical_stroke(self.at(x, y + 1)) {
+    Bottom
+  } else if self.outgoing_diagonal(x, y, 1) {
+    Outgoing(1)
+  } else {
+    Right
+  }
 }
 
 ///|
@@ -108,23 +136,13 @@ fn Grid::write_marker(
     }
     return
   }
-  let left = self.left_marker_arm(x, y)
-  if left && ch == '*' && !horizontal_stroke(self.at(x + 1, y)) {
-    write_line(out, cx - 4, cy, cx, cy)
-  }
-  guard !left &&
-    !self.top_marker_arm(x, y) &&
-    !self.incoming_diagonal(x, y, 1) &&
-    !self.incoming_diagonal(x, y, -1) else {
-    return
-  }
   let style = Marked(circle_marker(ch).unwrap(), dashed=false)
-  if vertical_stroke(self.at(x, y + 1)) {
-    write_line(out, cx, cy + 4, cx, cy, style~)
-  } else if self.outgoing_diagonal(x, y, 1) || self.outgoing_diagonal(x, y, -1) {
-    let side = if self.outgoing_diagonal(x, y, 1) { 1 } else { -1 }
-    write_line(out, cx + side * 2, cy + 4, cx, cy, style~)
-  } else if ch == '*' {
-    write_line(out, cx, cy, cx, cy, style~)
+  match self.marker_arm(x, y) {
+    Left if ch == '*' && !horizontal_stroke(self.at(x + 1, y)) =>
+      write_line(out, cx - 4, cy, cx, cy)
+    Bottom => write_line(out, cx, cy + 4, cx, cy, style~)
+    Outgoing(side) => write_line(out, cx + side * 2, cy + 4, cx, cy, style~)
+    Center => write_line(out, cx, cy, cx, cy, style~)
+    _ => ()
   }
 }

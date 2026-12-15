@@ -14,6 +14,8 @@ fn Grid::vertical_piece(
     Vertical if self.at(x, y) == '|' =>
       self.bar_span(x, y).map(span => (span.0, span.1, false))
     Vertical => Some((top, top + CellHeight, false))
+    SlopingCorner if self.sloping_join(x, y) is Some(FromBar(..)) =>
+      Some((top, top + 4, false))
     Diagonal if self.slash_feeds_column(x, y) =>
       Some((top + CellHeight / 2, top + CellHeight, false))
     VerticalArrow(down~, filled=true) =>
@@ -45,12 +47,12 @@ fn Grid::vertical_piece(
       let up = if strong {
         vertical_stroke(above)
       } else {
-        connects(above, BottomEdge) || above is (':' | '!' | '*')
+        connects(above, BottomEdge) || above is (':' | '!' | '*' | '.')
       }
       let down = if strong {
         vertical_stroke(below)
       } else {
-        connects(below, TopEdge) || below is (':' | '!' | '*')
+        connects(below, TopEdge) || below is (':' | '!' | '*' | '\'' | '`')
       }
       axis_span(top, CellHeight, up, down).map(span => {
         (span.0, span.1, self.is_broken(x, y - 1) || self.is_broken(x, y + 1))
@@ -90,7 +92,11 @@ fn Grid::write_vertical(
       (
         circle_marker(top) is Some(_) &&
         vertical_stroke(self.at(x, y)) &&
-        (self.top_marker_arm(x, y - 1) || self.left_marker_arm(x, y - 1))
+        (if top is ('o' | 'O' | '*') {
+          !(self.marker_arm(x, y - 1) is Bottom)
+        } else {
+          vertical_stroke(self.at(x, y - 2))
+        })
       )
     ) {
     start - 4
@@ -119,7 +125,8 @@ fn Grid::write_vertical(
     }
     return
   }
-  let shared = circle_marker(bottom) is Some(_) && self.left_marker_arm(x, row)
+  let shared = bottom is ('o' | 'O' | '*') &&
+    self.marker_arm(x, row) is (Left | Incoming(-1))
   if circle_marker(bottom) is Some(marker) && !shared && end == row * CellHeight {
     write_line(out, cx, start, cx, end + 8, style=Marked(marker, dashed~))
   } else {
@@ -205,13 +212,7 @@ fn Grid::write_horizontal(
   if before is ('o' | 'O' | '○' | '●' | '￮') &&
     horizontal_stroke(self.at(x, y)) &&
     !horizontal_stroke(self.at(x - 2, y)) &&
-    (
-      before is ('○' | '●' | '￮') ||
-      (
-        !self.top_marker_arm(x - 1, y) &&
-        !vertical_stroke(self.at(x - 1, y + 1))
-      )
-    ) {
+    (before is ('○' | '●' | '￮') || self.marker_arm(x - 1, y) is Right) {
     let split = (start + 8).min(end)
     write_line(
       out,
@@ -226,7 +227,7 @@ fn Grid::write_horizontal(
     horizontal_stroke(self.at(x - 2, y)) &&
     horizontal_stroke(self.at(x, y)) {
     start -= CellWidth
-  } else if before == '*' && self.top_marker_arm(x - 1, y) {
+  } else if before == '*' && self.marker_arm(x - 1, y) is (Top | Incoming(_)) {
     start -= CellWidth / 2
   }
   if circle_marker(self.at(last + 1, y)) is Some(marker) &&
