@@ -33,13 +33,20 @@ fn DisplayRow::from_line(
   }
   while i < source.length() {
     let ch = source[i]
+    let start = i
     offsets.push(i)
     cells.push(ch)
     i += 1
     while i < source.length() && display_width(source[i]) == 0 {
       i += 1
     }
-    if display_width(ch) == 2 {
+    // A variation selector can change the width of its base character.
+    let width = if i == start + 1 {
+      display_width(ch)
+    } else {
+      @unicodewidth.str_width(String::from_array(source[start:i].to_owned()))
+    }
+    if width == 2 {
       offsets.push(i)
       cells.push(' ')
     }
@@ -53,4 +60,10 @@ fn DisplayRow::label(self : DisplayRow, first : Int32, end : Int32) -> String {
   String::from_array(
     self.source[self.offsets[first]:self.offsets[end]].to_owned(),
   )
+}
+
+///|
+fn DisplayRow::is_wide(self : DisplayRow, index : Int32) -> Bool {
+  index + 1 < self.cells.length() &&
+  self.offsets[index + 1] == self.offsets[index + 2]
 }

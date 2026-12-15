@@ -78,13 +78,16 @@ fn Grid::offset_corner(
     if down && self.at(x + side, y) == '_' {
       write_line(out, edge, cy, cx + side * 4, cy + 8)
       found = true
-    } else if connects(
-        self.at(x + side, next_row),
-        if down {
-          TopEdge
-        } else {
-          BottomEdge
-        },
+    } else if (
+        self.is_broken(x + side, next_row) ||
+        connects(
+          self.at(x + side, next_row),
+          if down {
+            TopEdge
+          } else {
+            BottomEdge
+          },
+        )
       ) &&
       !vertical_stroke(self.at(x, next_row)) {
       let end = cx + side * CellWidth

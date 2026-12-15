@@ -165,7 +165,7 @@ fn render_grid(
   }
   // Rust paints contacting strokes above standalone text and outlines.
   fragments.append(joins)
-  let scene = join_box_strokes(fragments)
+  let scene = join_strokes(fragments)
   write_scene(outlines, scene, settings, out)
   out.write_string("</svg>")
   out.to_string()

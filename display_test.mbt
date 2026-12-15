@@ -114,3 +114,23 @@ test "Chinese flow example joins an ASCII arrow to a Unicode frame" {
     Label(154, 28, "出"),
   ])
 }
+
+///|
+test "emoji presentation changes width without separating the selector from its base" {
+  let symbol = "\u{26D1}\u{FE0F}"
+  check_scene(symbol, 24, 32, [Label(2, 12, symbol)])
+  check_scene(symbol + " Name", 64, 32, [
+    Label(2, 12, symbol),
+    Label(26, 12, "Name"),
+  ])
+  check_scene(symbol + "-->", 48, 32, [
+    Label(2, 12, symbol),
+    Line(16, 8, 32, 8),
+    Polygon("32,4 40,8 32,12"),
+  ])
+  check_scene("\u{26D1}-->", 40, 32, [
+    Label(2, 12, "\u{26D1}"),
+    Line(8, 8, 24, 8),
+    Polygon("24,4 32,8 24,12"),
+  ])
+}

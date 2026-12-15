@@ -43,7 +43,13 @@ fn Grid::from_text(input : String) -> Grid {
     }
     for column, ch in row.cells {
       if !blank(ch) {
-        last_column = last_column.max(column + display_width(ch) - 1)
+        last_column = last_column.max(
+          if row.is_wide(column) {
+            column + 1
+          } else {
+            column
+          },
+        )
         last_row = rows.length()
       }
     }
