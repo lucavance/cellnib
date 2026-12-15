@@ -41,7 +41,12 @@ fn Grid::curved_sides(
         write_line(out, short, top - 4, at, top)
         self.rows[y - 1].cells[col] = ' '
       }
-      out.push(Arc((at, top), (at, bottom), 16, large=false, sweep~))
+      // A vertical through the bracket takes precedence over an
+      // unconnected side. Keep the bracket for the wire pass.
+      let wired = self.bridge(x, y) is Some(_)
+      if !wired {
+        out.push(Arc((at, top), (at, bottom), 16, large=false, sweep~))
+      }
       if down {
         write_line(out, at, bottom, short, bottom + 4)
         out.push(
@@ -63,7 +68,9 @@ fn Grid::curved_sides(
           self.rows[y + dy].cells[col + side] = ' '
         }
       }
-      row.cells[x] = ' '
+      if !wired {
+        row.cells[x] = ' '
+      }
     }
   }
 }

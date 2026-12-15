@@ -135,7 +135,8 @@ fn Grid::write_vertical(
       cx,
       start,
       cx,
-      if (bottom == '#' || shared) && end == row * CellHeight {
+      if (bottom == '#' || (shared && vertical_stroke(self.at(x, row - 1)))) &&
+        end == row * CellHeight {
         end + 4
       } else {
         end

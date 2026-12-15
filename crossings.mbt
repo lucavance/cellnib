@@ -34,6 +34,10 @@ fn Grid::bridge(self : Grid, x : Int32, y : Int32) -> Fragment? {
     !below &&
     (
       self.through_wire(x, y) ||
+      (
+        (self.at(x - 1, y) == '+' || self.at(x + 1, y) == '+') &&
+        !word_cell(self.at(x + (if left { 1 } else { -1 }), y))
+      ) ||
       (horizontal_stroke(self.at(x + 1, y)) && self.at(x - 1, y) == '|') ||
       (horizontal_stroke(self.at(x - 1, y)) && self.at(x + 1, y) == '|')
     ) {

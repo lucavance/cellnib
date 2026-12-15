@@ -13,16 +13,12 @@ fn Grid::split_circle(
   y : Int32,
 ) -> Unit {
   let mut right = x + 1
-  let mut gap = false
   while right < self.rows[y].cells.length() && self.at(right, y) is (' ' | '_') {
-    if self.at(right, y) == ' ' {
-      gap = true
-    }
     right += 1
   }
   // An unconsumed pair of caps in a connected drawing may have
   // underscores across the entire gap.
-  guard (gap || right > x + 1) && self.at(right, y) == ')' else { return }
+  guard right > x + 1 && self.at(right, y) == ')' else { return }
   let top = y * CellHeight
   let left_x = (x + 1) * CellWidth
   let right_x = right * CellWidth
@@ -46,34 +42,8 @@ fn Grid::split_circle(
   )
   self.rows[y].cells[x] = ' '
   self.rows[y].cells[right] = ' '
-  for row in (y - 1).max(0)..<=y {
-    let mut col = x + 1
-    while col < right {
-      if self.at(col, row) != '_' {
-        col += 1
-        continue
-      }
-      let start = col
-      while col < right && self.at(col, row) == '_' {
-        col += 1
-      }
-      // Only the ends of the curved sides can support a cap above them.
-      if row != y && start != x + 1 && col != right {
-        continue
-      }
-      for i in start..<col {
-        self.rows[row].cells[i] = ' '
-      }
-      let baseline = (row + 1) * CellHeight
-      write_line(
-        fragments,
-        start * CellWidth,
-        baseline,
-        col * CellWidth,
-        baseline,
-      )
-    }
-  }
+  // Leave underscores for edge_strokes so adjoining bars and slashes
+  // contribute their half-cell or full-cell extensions.
 }
 
 ///|
@@ -171,7 +141,29 @@ fn Grid::arc_joins(self : Grid, fragments : Array[Fragment]) -> Unit {
       match ch {
         '.' | '\'' if self.offset_corner(fragments, x, y) =>
           erase[(x, y)] = true
-        '(' => self.split_circle(fragments, x, y)
+        '(' | ')' => {
+          if ch == '(' {
+            self.split_circle(fragments, x, y)
+          }
+          if self.at(x, y) == ch &&
+            (
+              (self.at(x - 1, y) == '_' && !word_cell(self.at(x - 2, y))) ||
+              (self.at(x + 1, y) == '_' && !word_cell(self.at(x + 2, y)))
+            ) &&
+            self.bridge(x, y) is None {
+            let edge = if ch == '(' { left + CellWidth } else { left }
+            fragments.push(
+              Arc(
+                (edge, top),
+                (edge, top + CellHeight),
+                16,
+                large=false,
+                sweep=ch == ')',
+              ),
+            )
+            erase[(x, y)] = true
+          }
+        }
         '.' if self.at(x + 1, y) == '\'' && self.at(x - 1, y + 1) == '\'' =>
           self.dotted_diagonal(fragments, x, y, erase)
         '\'' if self.at(x + 1, y) == '.' && self.at(x - 1, y - 1) == '.' =>

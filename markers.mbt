@@ -70,6 +70,15 @@ fn Grid::axis_marker(self : Grid, x : Int32, y : Int32) -> Bool {
 ///|
 fn Grid::marker_connected(self : Grid, x : Int32, y : Int32) -> Bool {
   self.axis_marker(x, y) ||
+  (
+    self.at(x, y) != '#' &&
+    (
+      self.at(x - 1, y - 1) == 'X' ||
+      self.at(x + 1, y - 1) == 'X' ||
+      self.at(x - 1, y + 1) == 'X' ||
+      self.at(x + 1, y + 1) == 'X'
+    )
+  ) ||
   self.incoming_diagonal(x, y, 1) ||
   self.incoming_diagonal(x, y, -1) ||
   self.outgoing_diagonal(x, y, 1) ||
@@ -93,19 +102,19 @@ priv enum MarkerArm {
 fn Grid::marker_arm(self : Grid, x : Int32, y : Int32) -> MarkerArm {
   if horizontal_stroke(self.at(x - 1, y)) {
     Left
-  } else if self.incoming_diagonal(x, y, -1) {
+  } else if self.incoming_diagonal(x, y, -1) || self.at(x + 1, y - 1) == 'X' {
     Incoming(-1)
   } else if vertical_stroke(self.at(x, y - 1)) || self.at(x, y - 1) == '+' {
     Top
-  } else if self.incoming_diagonal(x, y, 1) {
+  } else if self.incoming_diagonal(x, y, 1) || self.at(x - 1, y - 1) == 'X' {
     Incoming(1)
   } else if self.at(x, y) == '*' && horizontal_stroke(self.at(x + 1, y)) {
     Center
-  } else if self.outgoing_diagonal(x, y, -1) {
+  } else if self.outgoing_diagonal(x, y, -1) || self.at(x - 1, y + 1) == 'X' {
     Outgoing(-1)
   } else if vertical_stroke(self.at(x, y + 1)) {
     Bottom
-  } else if self.outgoing_diagonal(x, y, 1) {
+  } else if self.outgoing_diagonal(x, y, 1) || self.at(x + 1, y + 1) == 'X' {
     Outgoing(1)
   } else {
     Right
@@ -137,9 +146,23 @@ fn Grid::write_marker(
     return
   }
   let style = Marked(circle_marker(ch).unwrap(), dashed=false)
-  match self.marker_arm(x, y) {
+  let owner = self.marker_arm(x, y)
+  // X has diagonal arms at its corners even when it remains a label.
+  for side in [-1, 1] {
+    if self.at(x + side, y + 1) == 'X' &&
+      !(owner is Outgoing(dir) && dir == side) {
+      write_line(out, cx + side * 2, cy + 4, cx + side * 4, cy + 8)
+    }
+    if self.at(x + side, y - 1) == 'X' &&
+      !(owner is Incoming(dir) && dir == -side) {
+      write_line(out, cx + side * 4, cy - 8, cx + side * 2, cy - 4)
+    }
+  }
+  match owner {
     Left if ch == '*' && !horizontal_stroke(self.at(x + 1, y)) =>
       write_line(out, cx - 4, cy, cx, cy)
+    Incoming(step) if self.at(x - step, y - 1) == 'X' =>
+      write_line(out, cx - 4 * step, cy - 8, cx, cy, style~)
     Bottom => write_line(out, cx, cy + 4, cx, cy, style~)
     Outgoing(side) => write_line(out, cx + side * 2, cy + 4, cx, cy, style~)
     Center => write_line(out, cx, cy, cx, cy, style~)
