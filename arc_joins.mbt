@@ -19,6 +19,12 @@ fn Grid::split_circle(
   // An unconsumed pair of caps in a connected drawing may have
   // underscores across the entire gap.
   guard right > x + 1 && self.at(right, y) == ')' else { return }
+  if self.at(x, y - 1) == '.' ||
+    self.at(right, y - 1) == '.' ||
+    self.at(x, y + 1) is ('\'' | '`') ||
+    self.at(right, y + 1) is ('\'' | '`') {
+    return
+  }
   let top = y * CellHeight
   let left_x = (x + 1) * CellWidth
   let right_x = right * CellWidth
@@ -47,111 +53,50 @@ fn Grid::split_circle(
 }
 
 ///|
-/// In a descending run the apostrophes carry the dashed stroke through
-/// adjacent dot centers. In a rising run the dots connect the tops of
-/// the apostrophe cells. Keep unmatched punctuation as text.
+/// Dots connect quote tops. Quotes connect dot centers. Record these
+/// strokes before consuming punctuation shared with another corner.
 fn Grid::dotted_diagonal(
   self : Grid,
-  fragments : Array[Fragment],
+  out : Array[Fragment],
   x : Int32,
   y : Int32,
-  erase : Map[(Int32, Int32), Bool],
-) -> Unit {
-  let down = self.at(x, y) == '\''
-  let step = if down { 1 } else { -1 }
-  let neighbor = if down { '.' } else { '\'' }
-  if erase.contains((x, y)) {
-    return
-  }
-  let mut row = y
-  let mut col = x
-  while self.at(col, row) == self.at(x, y) &&
-        self.at(col + 1, row) == neighbor &&
-        self.at(col - 1, row - step) == neighbor {
-    erase[(col, row)] = true
-    if !down && row != y {
-      erase[(col + 1, row)] = true
+) -> Bool {
+  let ch = self.at(x, y)
+  let cx = x * CellWidth + 4
+  let top = y * CellHeight
+  let mut found = false
+  for step in [-1, 1] {
+    let quote = if step < 0 { '\'' } else { '`' }
+    let dx = step * CellWidth
+    if ch == '.' &&
+      self.at(x - step, y) == quote &&
+      self.at(x + step, y + 1) == quote {
+      write_line(out, cx - dx, top, cx + dx, top + 16, style=Dashed)
+      found = true
     }
-    col += 2 * step
-    row += 1
-  }
-  guard row > y else { return }
-  let x1 = (x - step) * CellWidth + 4
-  // The last apostrophe can meet the center of a terminal dot.
-  let terminal = !down &&
-    self.at(col, row) == '.' &&
-    self.at(col + 1, row) == '\''
-  if terminal {
-    erase[(col + 1, row)] = true
-  }
-  let x2 = (if terminal { col } else { col - step }) * CellWidth + 4
-  let top = if down { y * CellHeight - 8 } else { y * CellHeight }
-  write_line(
-    fragments,
-    x1,
-    top,
-    x2,
-    top + (row - y) * CellHeight + (if terminal { 8 } else { 0 }),
-    style=Dashed,
-  )
-}
-
-///|
-/// Connect successive dot centers through a quote one column away on the
-/// following row. Only the first and last dots of a straight run remain.
-fn Grid::dot_runs(self : Grid, fragments : Array[Fragment]) -> Unit {
-  let clear : Map[(Int32, Int32), Bool] = Map([])
-  for y, row in self.rows {
-    for x, ch in row.cells {
-      guard ch == '.' else { continue }
-      for side in [-1, 1] {
-        // A leading apostrophe beside the first dot continues a contact
-        // stroke through the quote cells, handled by dotted_diagonal.
-        if side < 0 && self.at(x + 1, y) == '\'' {
-          continue
-        }
-        let between = if side < 0 { '\'' } else { '`' }
-        if self.at(x - side, y) == between &&
-          self.at(x - 2 * side, y - 1) == '.' {
-          continue
-        }
-        let mut col = x
-        let mut end = y
-        while self.at(col + side, end + 1) == between &&
-              self.at(col + 2 * side, end + 1) == '.' {
-          if end > y {
-            clear[(col, end)] = true
-          }
-          clear[(col + side, end + 1)] = true
-          end += 1
-          col += 2 * side
-        }
-        if end > y {
-          write_line(
-            fragments,
-            x * CellWidth + 4,
-            y * CellHeight + 8,
-            col * CellWidth + 4,
-            end * CellHeight + 8,
-            style=Dashed,
-          )
-        }
-      }
+    if (ch == '\'' || (ch == '`' && step > 0)) &&
+      self.at(x + step, y) == '.' &&
+      self.at(x - step, y - 1) == '.' {
+      write_line(out, cx - dx, top - 8, cx + dx, top + 8, style=Dashed)
+      found = true
     }
   }
-  for pos, _ in clear {
-    self.rows[pos.1].cells[pos.0] = ' '
-  }
+  found
 }
 
 ///|
 fn Grid::arc_joins(self : Grid, fragments : Array[Fragment]) -> Unit {
-  self.dot_runs(fragments)
   let erase : Map[(Int32, Int32), Bool] = Map([])
+  for pos, _ in self.junctions {
+    erase[pos] = true
+  }
   for y, row in self.rows {
     for x, ch in row.cells {
       let left = x * CellWidth
       let top = y * CellHeight
+      if ch is ('.' | '\'' | '`') && self.dotted_diagonal(fragments, x, y) {
+        erase[(x, y)] = true
+      }
       match ch {
         '.' | '\'' if self.offset_corner(fragments, x, y) =>
           erase[(x, y)] = true
@@ -178,10 +123,6 @@ fn Grid::arc_joins(self : Grid, fragments : Array[Fragment]) -> Unit {
             erase[(x, y)] = true
           }
         }
-        '.' if self.at(x + 1, y) == '\'' && self.at(x - 1, y + 1) == '\'' =>
-          self.dotted_diagonal(fragments, x, y, erase)
-        '\'' if self.at(x + 1, y) == '.' && self.at(x - 1, y - 1) == '.' =>
-          self.dotted_diagonal(fragments, x, y, erase)
         '.' if self.at(x + 1, y) == '\'' && self.at(x - 1, y + 1) == '/' => {
           fragments.push(
             Arc(
@@ -242,7 +183,7 @@ fn Grid::arc_joins(self : Grid, fragments : Array[Fragment]) -> Unit {
             let next = self.at(x + side, y)
             guard horizontal_stroke(next) || next == '+' else { continue }
             let above = self.at(x - side, y - 1)
-            if above == '.' {
+            if above == '.' && ch == '\'' && !vertical_stroke(self.at(x, y - 1)) {
               let center = left + 4
               let end = if next == '+' {
                 center + side * 8
@@ -287,6 +228,13 @@ fn Grid::arc_joins(self : Grid, fragments : Array[Fragment]) -> Unit {
     if self.at(x, y) == '_' {
       let base = (y + 1) * CellHeight
       write_line(fragments, x * CellWidth, base, (x + 1) * CellWidth, base)
+    }
+    let ch = self.at(x, y)
+    if ch is ('.' | '\'' | '`') {
+      self.junctions[(x, y)] = ch
+      if self.mark(x, y) is (Corner(..) | VerticalEnd(..)) {
+        continue
+      }
     }
     self.rows[y].cells[x] = ' '
   }

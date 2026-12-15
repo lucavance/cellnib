@@ -8,6 +8,7 @@
 /// Use Svgbob 0.7.6 text placement for existing diagrams. Punctuation in
 /// identifiers may become strokes. Non-ASCII words can split because this
 /// mode follows byte-based adjacency. Put literal labels in double quotes.
+/// This mode also follows the reference's stroke joining and paint order.
 ///
 /// ```mbt check
 /// test {
@@ -80,16 +81,7 @@ fn LegacyWords::add(
   }
   self.waiting.remove((group, x))
   self.words[index].1.write_char(ch)
-  let bytes = if ch <= '\u007f' {
-    1
-  } else if ch <= '\u07ff' {
-    2
-  } else if ch <= '\uffff' {
-    3
-  } else {
-    4
-  }
-  let key = (group, x + bytes)
+  let key = (group, x + svgbob_width(ch))
   self.waiting[key] = self.waiting.get(key).unwrap_or(-1).max(index)
 }
 
@@ -108,5 +100,18 @@ fn LegacyWords::emit(
         preserve=false,
       ),
     )
+  }
+}
+
+///|
+fn svgbob_width(ch : Char) -> Int32 {
+  if ch <= '\u007f' {
+    1
+  } else if ch <= '\u07ff' {
+    2
+  } else if ch <= '\uffff' {
+    3
+  } else {
+    4
   }
 }

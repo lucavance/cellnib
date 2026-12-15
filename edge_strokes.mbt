@@ -49,6 +49,10 @@ fn Grid::edge_strokes(self : Grid, out : Array[Fragment]) -> Unit {
         (follows_wide || (!attached && (word_cell(before) || word_cell(after)))) {
         continue
       }
+      if bottom {
+        self.junctions[(start, y)] = '_'
+        self.junctions[(x - 1, y)] = '_'
+      }
       for i in start..<x {
         row.cells[i] = ' '
       }

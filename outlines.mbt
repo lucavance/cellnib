@@ -72,7 +72,25 @@ fn block_branches(
   for index, edge in fragments {
     guard edge is Segment((x1, y1), (x2, y2), _) else { continue }
     let vertical = x1 == x2
-    guard vertical || y1 == y2 else { continue }
+    if !vertical && y1 != y2 {
+      if contacts.links is Some(_) && !(edge is Segment(_, _, Marked(_, ..))) {
+        let (dx, dy) = lattice_step(x2 - x1, y2 - y1)
+        let mut x = x1 + dx
+        let mut y = y1 + dy
+        while x != x2 {
+          if endpoints.get((x, y)) is Some(touching) {
+            for other in touching {
+              if fragments[other] is Segment(_, _, Solid | Dashed) {
+                contacts.join(index, other)
+              }
+            }
+          }
+          x += dx
+          y += dy
+        }
+      }
+      continue
+    }
     let (lo, hi) = if vertical {
       (y1.min(y2), y1.max(y2))
     } else {
@@ -86,6 +104,8 @@ fn block_branches(
             if !(edge is Segment(_, _, Marked(_, ..)) ||
               fragments[other] is Segment(_, _, Marked(_, ..))) {
               contacts.join(index, other)
+            } else if contacts.links is Some(_) {
+              continue
             }
             blocked[index] = true
             blocked[other] = true
@@ -101,6 +121,8 @@ fn block_branches(
 fn write_scene(
   outlines : Array[Outline],
   fragments : Array[Fragment],
+  groups~ : Array[Array[Int32]],
+  templates~ : Array[Fragment],
   ordered~ : Bool,
   settings : Settings,
   out : StringBuilder,
@@ -142,6 +164,9 @@ fn write_scene(
         first = Some(index)
       }
     }
+  }
+  if ordered {
+    contacts.join_words(fragments, groups)
   }
   let visited = block_branches(fragments, endpoints, contacts)
   let consumed = Array::make(fragments.length(), false)
@@ -218,6 +243,17 @@ fn write_scene(
         out.write_string(
           "<circle cx=\"\{settings.px(shape.left + r)}\" cy=\"\{settings.px(shape.top + r)}\" r=\"\{settings.px(r)}\" class=\"\{class_attr}\"/>\n",
         )
+      }
+    }
+  }
+  for arc in templates {
+    arc.write_svg(settings, out)
+  }
+  if ordered {
+    for i, edge in fragments {
+      if edge is Block(_, _, _, filled=false) {
+        edge.write_svg(settings, out)
+        consumed[i] = true
       }
     }
   }

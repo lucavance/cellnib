@@ -12,8 +12,19 @@ fn Grid::curved_sides(
   out : Array[Fragment],
 ) -> Unit {
   for y, row in self.rows {
+    let mut winding_end = 0
     for x, ch in row.cells {
       guard ch is ('(' | ')') else { continue }
+      // Repeated parentheses between two wires form a coil.
+      if horizontal_stroke(self.at(x - 1, y)) {
+        let mut end = x + 1
+        while self.at(end, y) is ('(' | ')') {
+          end += 1
+        }
+        if end > x + 1 && horizontal_stroke(self.at(end, y)) {
+          winding_end = end
+        }
+      }
       let side = if ch == '(' { 1 } else { -1 }
       let col = x + side
       let upper = self.at(col, y - 1)
@@ -27,7 +38,7 @@ fn Grid::curved_sides(
           let cy = y * CellHeight + 8
           cx > c.left && cx < c.right && cy > c.top && cy < c.bottom
         })
-      if !up && !down && !sloping && !inside {
+      if x >= winding_end && !up && !down && !sloping && !inside {
         continue
       }
       let at = if ch == '(' { (x + 1) * CellWidth } else { x * CellWidth }
@@ -39,7 +50,7 @@ fn Grid::curved_sides(
       if up {
         out.push(Arc((arm, top - 8), (short, top - 4), 8, large=false, sweep~))
         write_line(out, short, top - 4, at, top)
-        self.rows[y - 1].cells[col] = ' '
+        self.junctions[(col, y - 1)] = upper
       }
       // A vertical through the bracket takes precedence over an
       // unconnected side. Keep the bracket for the wire pass.
@@ -54,7 +65,7 @@ fn Grid::curved_sides(
         out.push(
           Arc((short, bottom + 4), (arm, bottom + 8), 8, large=false, sweep~),
         )
-        self.rows[y + 1].cells[col] = ' '
+        self.junctions[(col, y + 1)] = lower
       }
       for dy in [-1, 1] {
         if (if dy < 0 { up } else { down }) &&

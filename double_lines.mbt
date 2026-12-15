@@ -80,3 +80,10 @@ fn write_box_cell(
     }
   }
 }
+
+///|
+/// Only a centered downstroke reaches a marker in the next row.
+fn double_stem(ch : Char) -> Bool {
+  double_lines.get(ch) is Some(parts) &&
+  parts.any(p => p is VerticalAt(4, _, 16))
+}

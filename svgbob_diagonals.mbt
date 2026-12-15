@@ -27,18 +27,35 @@ fn merge_slope(a : Int32, b : Int32) -> Bool {
 }
 
 ///|
-/// Rebuild a long shaft from its individual cells and any fractional
-/// ends in drawing order. A later pass may join two longer sections.
-fn svgbob_scene(scene : Array[Fragment]) -> Array[Fragment] {
+/// After coalescing the runs, attach markers at the ends of double-line
+/// junctions and reconstruct any diagonal splits in drawing order.
+fn Grid::svgbob_scene(self : Grid, scene : Array[Fragment]) -> Array[Fragment] {
   let out = []
   for edge in scene {
+    if edge is Segment((x, y), (ex, ey), Solid) &&
+      x == ex &&
+      y < ey &&
+      ey % CellHeight == 0 &&
+      x % CellWidth == 4 {
+      let row = ey / CellHeight
+      let col = x / CellWidth
+      if double_stem(self.at(col, row - 1)) &&
+        self.at(col, row) is ('o' | 'O') &&
+        circle_marker(self.at(col, row)) is Some(marker) {
+        write_line(out, x, y, ex, ey + 8, style=Marked(marker, dashed=false))
+        continue
+      }
+    }
     guard edge is Segment((x, y), (ex, ey), Solid) &&
       ey - y == 2 * (ex - x).abs() &&
+      y % 2 == 0 &&
       ey - y > 8 * CellHeight else {
       out.push(edge)
       continue
     }
     let step = if ex > x { 1 } else { -1 }
+    // Eight full cells can be joined without exceeding the area tolerance.
+    // A later pass may join longer sections that initially stayed apart.
     let widths = []
     let mut row = y
     while row < ey {
@@ -82,7 +99,11 @@ fn paint_key(edge : Fragment) -> (Int32, Int32, Int32, Int32, Int32) {
     Segment((x, y), (ex, ey), _) | Arc((x, y), (ex, ey), _, ..) =>
       (x, y, ex, ey)
     Bend(x, y, right~, down~) =>
-      (x, if down { y } else { y - 4 }, if right { x + 4 } else { x - 4 }, y)
+      if down {
+        (if right { x + 4 } else { x - 4 }, y, x, y + 4)
+      } else {
+        (x, y - 4, if right { x + 4 } else { x - 4 }, y)
+      }
     Triangle((x, y), _, _)
     | SlopingSquare(x, y)
     | Block(x, y, _, ..)
@@ -90,7 +111,11 @@ fn paint_key(edge : Fragment) -> (Int32, Int32, Int32, Int32, Int32) {
     | Diamond(x, y)
     | Text(x, y, _, ..) => (x, y, x, y)
   }
-  let row = y.min(ey) / CellHeight
+  let row = if y == ey && y > 0 {
+    (y - 1) / CellHeight
+  } else {
+    y.min(ey) / CellHeight
+  }
   let col = if (y - ey).abs() < CellHeight { x.min(ex) } else { x }
   (row, col / CellWidth, y, x, ex)
 }

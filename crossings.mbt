@@ -25,9 +25,9 @@ fn Grid::through_wire(self : Grid, x : Int32, y : Int32) -> Bool {
 fn Grid::bridge(self : Grid, x : Int32, y : Int32) -> Fragment? {
   let left = self.at(x, y) == '('
   let above = connects(self.at(x, y - 1), BottomEdge) ||
-    self.at(x, y - 1) == '.'
+    self.junction(x, y - 1) == '.'
   let below = connects(self.at(x, y + 1), TopEdge) ||
-    self.at(x, y + 1) is ('\'' | '`')
+    self.junction(x, y + 1) is ('\'' | '`')
   let top = y * CellHeight
   let edge = x * CellWidth
   let (cx, radius) = if below && (left || above) {
@@ -93,18 +93,20 @@ fn Grid::offset_corner(
     if down && self.at(x + side, y) == '_' {
       write_line(out, edge, cy, cx + side * 4, cy + 8)
       found = true
-    } else if (
-        self.is_broken(x + side, next_row) ||
-        connects(
-          self.at(x + side, next_row),
-          if down {
-            TopEdge
-          } else {
-            BottomEdge
-          },
-        )
-      ) &&
-      !vertical_stroke(self.at(x, next_row)) {
+    } else if self.is_broken(x + side, next_row) ||
+      (if down {
+        self.at(x + side, next_row) == '\''
+      } else {
+        self.at(x + side, next_row) == '.'
+      }) ||
+      connects(
+        self.at(x + side, next_row),
+        if down {
+          TopEdge
+        } else {
+          BottomEdge
+        },
+      ) {
       let end = cx + side * CellWidth
       let (start, finish) = if down {
         ((cx, cy), (end, cy + 8))
@@ -116,5 +118,7 @@ fn Grid::offset_corner(
       found = true
     }
   }
-  found
+  // The offset arm may share its source with an ordinary round corner.
+  // Keep that cell for the vertical stroke pass as well.
+  found && !vertical_stroke(self.at(x, next_row))
 }

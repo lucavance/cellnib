@@ -119,6 +119,7 @@ fn Grid::slash_feeds_column(self : Grid, x : Int32, y : Int32) -> Bool {
   let ch = self.at(x, y)
   guard ch is ('/' | '\\') else { return false }
   let below = self.at(x, y + 1)
+  (ch == '\\' && self.junction(x, y + 1) == '`') ||
   vertical_stroke(below) ||
   (box_edges(below) & TopEdge) != 0 ||
   (ch == '\\' && below == '+')
@@ -140,9 +141,16 @@ fn Grid::diagonal_span(
     let upper = if ch == '|' {
       self.incoming_fork(x, y)
     } else {
-      has_diagonal(self.at(x - step, y - 1), step)
+      has_diagonal(self.at(x - step, y - 1), step) ||
+      (ch == '+' && self.at(x - step, y - 1) == 'X')
     }
-    return axis_span(0, 2, upper, has_diagonal(self.at(x + step, y + 1), step))
+    let lower = self.at(x + step, y + 1)
+    return axis_span(
+      0,
+      2,
+      upper,
+      has_diagonal(lower, step) || (ch == '+' && lower == 'X'),
+    )
   }
   guard has_diagonal(ch, step) else { return None }
   let turns = (ch == '/' && self.slash_feeds_column(x, y)) ||

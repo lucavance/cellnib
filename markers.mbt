@@ -59,7 +59,12 @@ fn write_marker_defs(out : StringBuilder, extra_markers~ : Bool) -> Unit {
 fn Grid::axis_marker(self : Grid, x : Int32, y : Int32) -> Bool {
   (
     self.at(x, y) == '#' &&
-    (self.at(x - 1, y) == '#' || self.at(x + 1, y) == '#')
+    (
+      self.at(x - 1, y) == '#' ||
+      self.at(x + 1, y) == '#' ||
+      self.at(x, y - 1) == '#' ||
+      self.at(x, y + 1) == '#'
+    )
   ) ||
   horizontal_stroke(self.at(x - 1, y)) ||
   horizontal_stroke(self.at(x + 1, y)) ||
@@ -69,6 +74,11 @@ fn Grid::axis_marker(self : Grid, x : Int32, y : Int32) -> Bool {
 
 ///|
 fn Grid::marker_connected(self : Grid, x : Int32, y : Int32) -> Bool {
+  (
+    self.svgbob_text &&
+    self.at(x, y) is ('o' | 'O') &&
+    double_stem(self.at(x, y - 1))
+  ) ||
   self.axis_marker(x, y) ||
   (
     self.at(x, y) != '#' &&
@@ -94,12 +104,36 @@ priv enum MarkerArm {
   Bottom
   Right
   Center
+  SideBar(Int32)
+  Stub
 }
 
 ///|
 /// Svgbob merges the marker with the last touching stroke in reading
 /// order. All other incident strokes stop at the rim.
 fn Grid::marker_arm(self : Grid, x : Int32, y : Int32) -> MarkerArm {
+  let above = self.at(x, y - 1)
+  if self.svgbob_text && self.at(x, y) is ('o' | 'O') {
+    if double_stem(above) {
+      return Top
+    }
+    // A bar encountered before the dot can claim its marker even when
+    // its endpoint is one column away. A lone vertical stub can too.
+    if (above is (':' | '!') && !self.is_broken(x, y - 1)) ||
+      (above == '|' && self.bar_span(x, y - 1) is None) {
+      return Stub
+    }
+    if self.at(x - 1, y) == '|' &&
+      (vertical_stroke(above) || vertical_stroke(self.at(x, y + 1))) {
+      return SideBar(-1)
+    }
+    if self.at(x + 1, y) == '|' &&
+      self.at(x + 1, y - 1) == '|' &&
+      !vertical_stroke(above) &&
+      vertical_stroke(self.at(x, y + 1)) {
+      return SideBar(1)
+    }
+  }
   if horizontal_stroke(self.at(x - 1, y)) {
     Left
   } else if self.incoming_diagonal(x, y, -1) || self.at(x + 1, y - 1) == 'X' {
@@ -134,8 +168,7 @@ fn Grid::write_marker(
   let cy = y * CellHeight + 8
   let ch = self.at(x, y)
   if ch == '#' {
-    if self.axis_marker(x, y) ||
-      (self.svgbob_text && !self.marker_connected(x, y)) {
+    if self.axis_marker(x, y) {
       out.push(Block(cx - 4, cy - 4, 8, filled=true))
     }
     if self.incoming_diagonal(x, y, 1) ||
@@ -164,6 +197,7 @@ fn Grid::write_marker(
       write_line(out, cx - 4, cy, cx, cy)
     Incoming(step) if self.at(x - step, y - 1) == 'X' =>
       write_line(out, cx - 4 * step, cy - 8, cx, cy, style~)
+    Stub => write_line(out, cx, cy - 8, cx, cy, style~)
     Bottom => write_line(out, cx, cy + 4, cx, cy, style~)
     Outgoing(side) => write_line(out, cx + side * 2, cy + 4, cx, cy, style~)
     Center => write_line(out, cx, cy, cx, cy, style~)

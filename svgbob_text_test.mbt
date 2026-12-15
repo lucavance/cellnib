@@ -75,3 +75,57 @@ test "Svgbob keeps separate caps when a long diagonal fails its area test" {
     Arc("M 82,164 A 8,8 0,0,0 88,168"),
   ])
 }
+
+///|
+test "switch contacts split the bar where the next marker attaches" {
+  let (_, _, contacts) = scene(
+    @cellnib.to_svg_with_svgbob_text("  |\n |o\n | \n |o\n  |"),
+  )
+  assert_eq(contacts, [
+    Line(20, 0, 20, 20),
+    Line(20, 60, 20, 80),
+    OpenMarker(12, 16, 20, 24),
+    OpenMarker(12, 32, 20, 56),
+  ])
+  let (_, _, stub) = scene(@cellnib.to_svg_with_svgbob_text(":\no"))
+  assert_eq(stub, [OpenMarker(4, 16, 4, 24), Label(2, 12, ":")])
+}
+
+///|
+test "dot shared with one bracket still blocks a second curved side" {
+  let (_, _, coil) = scene(@cellnib.to_svg_with_svgbob_text("  .\n ((("))
+  assert_eq(coil, [
+    Line(18, 12, 16, 16),
+    Arc("M 24,8 A 8,8 0,0,0 18,12"),
+    Arc("M 16,16 A 16,16 0,0,0 16,32"),
+    Arc("M 32,16 A 16,16 0,0,0 32,32"),
+    Label(18, 28, "("),
+  ])
+}
+
+///|
+test "double rules only claim the marker at a vertical outlet" {
+  let (_, _, free) = scene(@cellnib.to_svg_with_svgbob_text("═\no-"))
+  assert_eq(free, [
+    Line(0, 8, 8, 8),
+    Line(0, 12, 8, 12),
+    OpenMarker(16, 24, 4, 24),
+  ])
+  let (_, _, connected) = scene(@cellnib.to_svg_with_svgbob_text("╪\no"))
+  assert_eq(connected, [
+    Line(0, 8, 8, 8),
+    Line(0, 12, 8, 12),
+    OpenMarker(4, 0, 4, 24),
+  ])
+}
+
+///|
+test "a solid pointer leaves an adjacent open marker on its own wire" {
+  let (_, _, segments) = scene(@cellnib.to_svg_with_svgbob_text("->O--"))
+  assert_eq(segments, [
+    Line(0, 8, 8, 8),
+    Line(32, 8, 40, 8),
+    LargeMarker(32, 8, 20, 8),
+    Polygon("8,4 16,8 8,12"),
+  ])
+}

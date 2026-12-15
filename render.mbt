@@ -88,7 +88,8 @@ fn render_grid(
   let positions = grid.curve_positions()
   let outlines = grid.extract_circles(positions)
   let fragments = []
-  grid.extract_arcs(positions, fragments)
+  let templates = if grid.svgbob_text { [] } else { fragments }
+  grid.extract_arcs(positions, templates)
   let joins = []
   grid.curved_sides(outlines, joins)
   grid.arc_joins(joins)
@@ -144,9 +145,7 @@ fn render_grid(
         SlopingArrow => ()
         SlopingCorner => {
           grid.write_vertical(fragments, x, y)
-          if grid.at(x, y) == '.' && grid.through_slope(x, y) {
-            grid.write_slope_branch(fragments, x, y)
-          }
+          grid.write_slope_branch(fragments, x, y)
         }
         Symbol(ch) => grid.write_symbol(fragments, x, y, ch)
         ParallelBox(lines) => write_box_cell(fragments, x, y, lines)
@@ -154,8 +153,23 @@ fn render_grid(
           grid.write_horizontal(fragments, x, y)
           grid.write_vertical(fragments, x, y)
         }
-        HorizontalArrow(right~, filled~, outlined~) =>
+        HorizontalArrow(right~, filled~, outlined~) => {
           write_arrow(fragments, x, y, right~, filled~, outlined~)
+          if right &&
+            outlined &&
+            grid.at(x + 1, y) is ('o' | 'O') &&
+            circle_marker(grid.at(x + 1, y)) is Some(marker) &&
+            horizontal_stroke(grid.at(x + 2, y)) &&
+            grid.marker_arm(x + 1, y) is Right {
+            let tip = (x + 1) * CellWidth
+            let center = y * CellHeight + 8
+            fragments[fragments.length() - 1] = Segment(
+              (tip, center),
+              (tip + 4, center),
+              Marked(marker, dashed=false),
+            )
+          }
+        }
         VerticalArrow(down~, filled~) => {
           grid.write_vertical(fragments, x, y)
           write_vertical_arrow(fragments, x, y, down~, filled~)
@@ -188,10 +202,12 @@ fn render_grid(
   write_scene(
     outlines,
     if grid.svgbob_text {
-      svgbob_scene(scene)
+      grid.svgbob_scene(scene)
     } else {
       scene
     },
+    groups~,
+    templates=if grid.svgbob_text { templates } else { [] },
     ordered=grid.svgbob_text,
     settings,
     out,

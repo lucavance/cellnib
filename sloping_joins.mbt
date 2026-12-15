@@ -100,7 +100,32 @@ fn Grid::write_slope_branch(
   x : Int32,
   y : Int32,
 ) -> Unit {
-  if self.sloping_join(x, y) is Some(join) {
-    ignore(join.attach(out, x * CellWidth, (y + 1) * CellHeight, -1, top=true))
+  guard self.at(x, y) == '.' else { return }
+  let bottom = (y + 1) * CellHeight
+  let cx = x * CellWidth + 4
+  // Vertical and horizontal branches are independent of the two slopes.
+  let stem = vertical_stroke(self.at(x, y + 1))
+  if stem {
+    write_line(out, cx, bottom - 4, cx, bottom)
+  }
+  guard self.sloping_join(x, y) is Some(join) else { return }
+  if self.through_slope(x, y) {
+    ignore(join.attach(out, cx - 4, bottom, -1, top=true))
+  }
+  let left = connects(self.at(x - 1, y), RightEdge)
+  let right = connects(self.at(x + 1, y), LeftEdge)
+  if stem && left {
+    out.push(Bend(cx, bottom - 8, right=false, down=true))
+  }
+  if stem && right {
+    out.push(Bend(cx, bottom - 8, right=true, down=true))
+  }
+  if (left || right) && join is FromBar(fork~) {
+    let arms = Rounded(left~, right~, tip=fork)
+    for step in [-1, 1] {
+      if self.outgoing_diagonal(x, y, step) {
+        ignore(arms.attach(out, cx + step * 4, bottom, step, top=true))
+      }
+    }
   }
 }

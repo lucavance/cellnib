@@ -72,3 +72,52 @@ test "a connected oval can use four local two-cell bends" {
     Arc("M 72,64 A 32,32 0,0,1 56,80"),
   ])
 }
+
+///|
+test "wire coils do not consume function names and comparisons" {
+  check_scene("--()--", 56, 32, [
+    Line(0, 8, 16, 8),
+    Line(32, 8, 48, 8),
+    Arc("M 24,0 A 16,16 0,0,0 24,16"),
+    Arc("M 24,0 A 16,16 0,0,1 24,16"),
+  ])
+  check_scene("fn() >Option", 104, 32, [
+    Label(2, 12, "fn()"),
+    Label(42, 12, ">Option"),
+  ])
+  check_scene("#20", 32, 32, [Label(2, 12, "#20")])
+}
+
+///|
+test "shared dot keeps a stem and both the upright and sloping bends" {
+  check_scene("-.\n |\\", 32, 48, [
+    Line(0, 8, 8, 8),
+    Line(12, 12, 12, 32),
+    Line(14, 12, 24, 32),
+    Arc("M 8,8 A 4,4 0,0,1 12,12"),
+    Arc("M 8,8 A 8,8 0,0,1 14,12"),
+  ])
+  check_scene("  :\n==+==\n  :", 48, 64, [
+    Label(18, 12, ":"),
+    Label(18, 44, ":"),
+    Line(0, 22, 16, 22),
+    Line(0, 26, 16, 26),
+    Line(20, 16, 20, 32),
+    Line(24, 22, 40, 22),
+    Line(24, 26, 40, 26),
+  ])
+}
+
+///|
+test "a marker attached to an outlined pointer leaves its other arm visible" {
+  check_scene(">O--", 40, 32, [
+    Line(0, 4, 8, 8),
+    LargeMarker(8, 8, 12, 8),
+    Line(16, 8, 32, 8),
+  ])
+  check_scene("+10\n X", 32, 48, [
+    Line(4, 8, 8, 16),
+    Label(10, 12, "10"),
+    Label(10, 28, "X"),
+  ])
+}

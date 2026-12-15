@@ -8,6 +8,7 @@
 priv struct Grid {
   rows : Array[DisplayRow]
   svgbob_text : Bool
+  junctions : Map[(Int32, Int32), Char]
   literals : Array[(Int32, Int32, String)]
   legend : Array[(String, String)]
   width : Int32
@@ -62,6 +63,7 @@ fn Grid::from_text(input : String, svgbob_text~ : Bool = false) -> Grid {
   {
     rows,
     svgbob_text,
+    junctions: Map([]),
     literals,
     legend,
     width: (last_column + 2) * CellWidth,
@@ -148,7 +150,11 @@ fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
     '/' | '\\' | '╱' | '╲' | '╳' => Diagonal
     '|' if self.bar_span(x, y) is None &&
       !supports_horizontal(self.at(x - 1, y), RightEdge) &&
-      !supports_horizontal(self.at(x + 1, y), LeftEdge) => Label
+      !supports_horizontal(self.at(x + 1, y), LeftEdge) &&
+      self.junction(x - 1, y) != '_' &&
+      self.junction(x + 1, y) != '_' &&
+      self.junction(x - 1, y - 1) != '_' &&
+      self.junction(x + 1, y - 1) != '_' => Label
     '|' | '│' => Vertical
     '╭' => Corner(right=true, down=true)
     '╮' => Corner(right=false, down=true)
@@ -163,8 +169,8 @@ fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
     ch if double_lines.get(ch) is Some(lines) => ParallelBox(lines)
     '+' if join_arm(self.at(x - 1, y), RightEdge) ||
       join_arm(self.at(x + 1, y), LeftEdge) ||
-      self.at(x, y - 1) is ('*' | '.') ||
-      self.at(x, y + 1) is ('*' | '\'' | '`') ||
+      self.at(x, y - 1) is ('*' | '.' | ':' | '!') ||
+      self.at(x, y + 1) is ('*' | '\'' | '`' | ':' | '!') ||
       connects(self.at(x, y - 1), BottomEdge) ||
       connects(self.at(x, y + 1), TopEdge) ||
       self.diagonal_span(x, y, -1) is Some(_) ||
@@ -176,7 +182,7 @@ fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
     '.' | ',' | '\'' | '`' => {
       let ch = self.at(x, y)
       let down = ch is ('.' | ',')
-      let side = self.at(x, if down { y + 1 } else { y - 1 })
+      let side = self.junction(x, if down { y + 1 } else { y - 1 })
       let right = connects(self.at(x + 1, y), LeftEdge)
       // A two-row box joins opposite corners directly, without a bar.
       let opposite = if down {
@@ -184,7 +190,10 @@ fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
       } else {
         side == '.' || (ch == '`' && side == ',')
       }
-      if (right || (ch != ',' && connects(self.at(x - 1, y), RightEdge))) &&
+      if (
+          right ||
+          (ch is ('.' | '\'') && connects(self.at(x - 1, y), RightEdge))
+        ) &&
         (
           opposite ||
           side is (':' | '!') ||
@@ -197,7 +206,6 @@ fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
         Label
       }
     }
-    '#' if self.svgbob_text => EndMarker
     'o' | 'O' | '*' | '#' if self.marker_connected(x, y) => EndMarker
     '◂' | '◄' | '◀' =>
       HorizontalArrow(right=false, filled=true, outlined=false)
@@ -210,20 +218,27 @@ fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
       let right = self.at(x, y) == '>'
       let direction = if right { 1 } else { -1 }
       let behind = self.at(x - direction, y)
-      let shaft = connects(behind, if right { RightEdge } else { LeftEdge })
+      let shaft = connects(behind, if right { RightEdge } else { LeftEdge }) ||
+        (self.svgbob_text && behind is ('o' | 'O' | '*' | '#'))
       let filled = shaft ||
         behind == self.at(x, y) ||
         behind == '.' ||
         (right && behind == '`') ||
         (!right && behind == '\'')
       let outlined = !shaft &&
-        connects(
-          self.at(x + direction, y),
-          if right {
-            LeftEdge
-          } else {
-            RightEdge
-          },
+        (
+          (
+            self.at(x + direction, y) is ('o' | 'O' | '*' | '#') &&
+            (self.svgbob_text || self.marker_connected(x + direction, y))
+          ) ||
+          connects(
+            self.at(x + direction, y),
+            if right {
+              LeftEdge
+            } else {
+              RightEdge
+            },
+          )
         )
       if filled || outlined {
         HorizontalArrow(right~, filled~, outlined~)
@@ -258,4 +273,10 @@ fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
     ch if blank(ch) => Space
     _ => Label
   }
+}
+
+///|
+/// A consumed dot or quote can still provide an end to another stroke.
+fn Grid::junction(self : Grid, x : Int32, y : Int32) -> Char {
+  self.junctions.get((x, y)).unwrap_or(self.at(x, y))
 }

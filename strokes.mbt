@@ -118,6 +118,31 @@ fn Grid::write_vertical(
   } else {
     start
   }
+  let mut shaft = start
+  if self.svgbob_text && self.at(x, y) == '|' {
+    for i in y..<row {
+      for side in [-1, 1] {
+        let near = i + (if side < 0 { 1 } else { 0 })
+        let ch = self.at(x + side, near)
+        if ch is ('o' | 'O') &&
+          self.at(x, near) == '|' &&
+          self.marker_arm(x + side, near) is SideBar(offset) &&
+          offset == -side {
+          write_line(
+            out,
+            cx,
+            shaft,
+            cx + side * CellWidth,
+            near * CellHeight + 8,
+            style=Marked(circle_marker(ch).unwrap(), dashed~),
+          )
+          shaft = (i + 1) * CellHeight
+          break
+        }
+      }
+    }
+  }
+  let start = shaft
   let bottom = self.at(x, row)
   if start == end {
     if circle_marker(bottom) is Some(_) {
@@ -126,7 +151,7 @@ fn Grid::write_vertical(
     return
   }
   let shared = bottom is ('o' | 'O' | '*') &&
-    self.marker_arm(x, row) is (Left | Incoming(-1))
+    self.marker_arm(x, row) is (Left | Incoming(-1) | SideBar(_))
   if circle_marker(bottom) is Some(marker) && !shared && end == row * CellHeight {
     write_line(out, cx, start, cx, end + 8, style=Marked(marker, dashed~))
   } else {
@@ -214,16 +239,21 @@ fn Grid::write_horizontal(
     horizontal_stroke(self.at(x, y)) &&
     !horizontal_stroke(self.at(x - 2, y)) &&
     (before is ('○' | '●' | '￮') || self.marker_arm(x - 1, y) is Right) {
-    let split = (start + 8).min(end)
-    write_line(
-      out,
-      split,
-      cy,
-      start - 4,
-      cy,
-      style=Marked(circle_marker(before).unwrap(), dashed~),
-    )
-    start = split
+    let attached = before is ('o' | 'O') &&
+      self.at(x - 2, y) == '>' &&
+      self.mark(x - 2, y) is HorizontalArrow(right=true, outlined=true, ..)
+    if !attached {
+      let split = (start + 8).min(end)
+      write_line(
+        out,
+        split,
+        cy,
+        start - 4,
+        cy,
+        style=Marked(circle_marker(before).unwrap(), dashed~),
+      )
+      start = split
+    }
   } else if before == '*' &&
     horizontal_stroke(self.at(x - 2, y)) &&
     horizontal_stroke(self.at(x, y)) {
@@ -232,7 +262,8 @@ fn Grid::write_horizontal(
     start -= CellWidth / 2
   }
   if circle_marker(self.at(last + 1, y)) is Some(marker) &&
-    horizontal_stroke(self.at(last, y)) {
+    horizontal_stroke(self.at(last, y)) &&
+    !(self.marker_arm(last + 1, y) is Stub) {
     if start == end {
       out.push(marker_dot(self.at(last + 1, y), end + 4, cy))
     } else {

@@ -57,6 +57,9 @@ fn Contacts::paint(
   }
   for _, indices in groups {
     if indices.length() > 1 {
+      if self.links is None {
+        indices.sort_by_key(i => paint_key(fragments[i]))
+      }
       for i in indices {
         fragments[i].write_svg(settings, out)
       }
@@ -105,4 +108,29 @@ fn contact_order(links : Array[(Int32, Int32)], size : Int32) -> Array[Int32] {
     groups = next
   }
   groups.flatten()
+}
+
+///|
+/// CellText uses byte intervals on a row, restricted to the original span.
+fn Contacts::join_words(
+  self : Contacts,
+  fragments : Array[Fragment],
+  groups : Array[Array[Int32]],
+) -> Unit {
+  let latest : Map[(Int32, Int32), (Int32, Int32)] = Map([])
+  for i, fragment in fragments {
+    guard fragment is Text(x, y, label, preserve=false) else { continue }
+    let col = x / CellWidth
+    let row = y / CellHeight
+    let key = (row, groups[row][col])
+    let mut limit = col
+    for ch in label {
+      limit += svgbob_width(ch)
+    }
+    if latest.get(key) is Some((end, j)) && end >= col {
+      self.join(j, i)
+      limit = end.max(limit)
+    }
+    latest[key] = (limit, i)
+  }
 }
