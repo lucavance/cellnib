@@ -38,7 +38,12 @@ fn Grid::edge_strokes(self : Grid, out : Array[Fragment]) -> Unit {
         (
           follows_wide ||
           word_cell(self.at(start - 1, y)) ||
-          word_cell(self.at(x, y))
+          (
+            word_cell(self.at(x, y)) &&
+            !(x - start > 1 &&
+            self.at(x, y).is_ascii_digit() &&
+            self.at(start - 1, y + 1) == '|')
+          )
         ) {
         continue
       }

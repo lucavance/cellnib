@@ -92,7 +92,6 @@ fn render_grid(
   grid.curved_sides(outlines, joins)
   grid.arc_joins(joins)
   grid.edge_strokes(fragments)
-  let mut has_parallel = false
   for y, row in grid.rows {
     let mut x = 0
     while x < row.cells.length() {
@@ -127,16 +126,14 @@ fn render_grid(
           )
           grid.write_vertical(fragments, x, y)
         }
+        Bridge => {
+          fragments.push(grid.bridge(x, y).unwrap())
+          grid.write_horizontal(fragments, x, y)
+        }
         EndMarker => grid.write_marker(fragments, x, y)
         SlopingArrow | SlopingCorner => ()
-        Symbol(ch) => {
-          has_parallel = true
-          grid.write_symbol(fragments, x, y, ch)
-        }
-        ParallelBox(lines) => {
-          has_parallel = true
-          write_box_cell(fragments, x, y, lines)
-        }
+        Symbol(ch) => grid.write_symbol(fragments, x, y, ch)
+        ParallelBox(lines) => write_box_cell(fragments, x, y, lines)
         Join | BoxJoin(_) => {
           grid.write_horizontal(fragments, x, y)
           grid.write_vertical(fragments, x, y)
@@ -149,7 +146,8 @@ fn render_grid(
         }
         Space => ()
       }
-      if mark is (SlopingArrow | VerticalArrow(..)) {
+      if mark is (SlopingArrow | VerticalArrow(..)) &&
+        !(mark is VerticalArrow(..) && grid.split_caret(x, y)) {
         grid.write_sloping_heads(fragments, x, y)
       }
       if mark is (Vertical | Diagonal | Join) {
@@ -167,7 +165,7 @@ fn render_grid(
   }
   // Rust paints contacting strokes above standalone text and outlines.
   fragments.append(joins)
-  let scene = if has_parallel { join_box_strokes(fragments) } else { fragments }
+  let scene = join_box_strokes(fragments)
   write_scene(outlines, scene, settings, out)
   out.write_string("</svg>")
   out.to_string()

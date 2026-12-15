@@ -17,6 +17,7 @@ let double_lines : Map[Char, Array[BoxStroke]] = {
   let h = (y, left, right) => HorizontalAt(y, left, right)
   let v = (x, top, bottom) => VerticalAt(x, top, bottom)
   Map([
+    ('=', [h(6, 0, 8), h(10, 0, 8)]),
     ('═', [h(8, 0, 8), h(12, 0, 8)]),
     ('║', [v(2, 0, 16), v(6, 0, 16)]),
     ('╔', [h(8, 2, 8), v(2, 8, 16), h(12, 6, 8), v(6, 12, 16)]),

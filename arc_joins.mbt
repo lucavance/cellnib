@@ -169,6 +169,8 @@ fn Grid::arc_joins(self : Grid, fragments : Array[Fragment]) -> Unit {
       let left = x * CellWidth
       let top = y * CellHeight
       match ch {
+        '.' | '\'' if self.offset_corner(fragments, x, y) =>
+          erase[(x, y)] = true
         '(' => self.split_circle(fragments, x, y)
         '.' if self.at(x + 1, y) == '\'' && self.at(x - 1, y + 1) == '\'' =>
           self.dotted_diagonal(fragments, x, y, erase)
@@ -217,7 +219,7 @@ fn Grid::arc_joins(self : Grid, fragments : Array[Fragment]) -> Unit {
                 center.max(end),
                 top + 8,
               )
-              if next == '+' && self.mark(x + side, y) is Label {
+              if next == '+' && !self.has_other_arms(x + side, y, side) {
                 erase[(x + side, y)] = true
               }
               erase[(x, y)] = true

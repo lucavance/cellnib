@@ -66,6 +66,7 @@ fn identify_outline(
 fn block_branches(
   fragments : Array[Fragment],
   endpoints : Map[(Int32, Int32), Array[Int32]],
+  contacts : Contacts,
 ) -> Array[Bool] {
   let blocked = Array::make(fragments.length(), false)
   for index, edge in fragments {
@@ -82,6 +83,10 @@ fn block_branches(
       if endpoints.get(point) is Some(touching) {
         for other in touching {
           if fragments[other] is Segment(_, _, _) {
+            if !(edge is Segment(_, _, Marked(_, ..)) ||
+              fragments[other] is Segment(_, _, Marked(_, ..))) {
+              contacts.join(index, other)
+            }
             blocked[index] = true
             blocked[other] = true
           }
@@ -106,7 +111,21 @@ fn write_scene(
       endpoints.get_or_init(b, fn() { [] }).push(i)
     }
   }
-  let visited = block_branches(fragments, endpoints)
+  let contacts : Contacts = { roots: Array::makei(fragments.length(), i => i), }
+  for _, indices in endpoints {
+    let mut first = None
+    for index in indices {
+      if fragments[index] is Segment(_, _, Marked(_, ..)) {
+        continue
+      }
+      if first is Some(i) {
+        contacts.join(i, index)
+      } else {
+        first = Some(index)
+      }
+    }
+  }
+  let visited = block_branches(fragments, endpoints, contacts)
   let consumed = Array::make(fragments.length(), false)
   for first, edge in fragments {
     guard !visited[first] && edge.ends() is Some((start, _)) else { continue }
@@ -184,9 +203,5 @@ fn write_scene(
       }
     }
   }
-  for i, edge in fragments {
-    if !consumed[i] {
-      edge.write_svg(settings, out)
-    }
-  }
+  contacts.paint(fragments, consumed, settings, out)
 }

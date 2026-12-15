@@ -25,7 +25,7 @@ priv enum Fragment {
 ///|
 fn Fragment::ends(self : Fragment) -> ((Int32, Int32), (Int32, Int32))? {
   match self {
-    Segment(a, b, _) => Some((a, b))
+    Segment(a, b, _) | Arc(a, b, _, ..) => Some((a, b))
     Bend(x, y, right~, down~) => {
       let side = (if right { x + 4 } else { x - 4 }, y)
       let vertical = (x, if down { y + 4 } else { y - 4 })

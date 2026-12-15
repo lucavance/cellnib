@@ -84,6 +84,7 @@ priv enum Mark {
   VerticalEnd(down~ : Bool)
   Diagonal
   Corner(right~ : Bool, down~ : Bool)
+  Bridge
   EndMarker
   SlopingArrow
   SlopingCorner
@@ -112,6 +113,11 @@ fn Grid::is_broken(self : Grid, x : Int32, y : Int32) -> Bool {
 }
 
 ///|
+fn join_arm(ch : Char, edge : Int32) -> Bool {
+  connects(ch, edge) || ch is ('.' | '\'' | '`' | '*')
+}
+
+///|
 fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
   match self.at(x, y) {
     ch if horizontal_stroke(ch) => Horizontal
@@ -125,9 +131,14 @@ fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
     '╰' => Corner(right=true, down=false)
     '╯' => Corner(right=false, down=false)
     ch if box_edges(ch) != 0 => BoxJoin(box_edges(ch))
+    '=' if word_cell(self.at(x - 1, y)) && word_cell(self.at(x + 1, y)) => Label
+    '(' | ')' if self.bridge(x, y) is Some(_) => Bridge
+    'X' if self.cross_connected(x, y) => Join
     ch if double_lines.get(ch) is Some(lines) => ParallelBox(lines)
-    '+' if connects(self.at(x - 1, y), RightEdge) ||
-      connects(self.at(x + 1, y), LeftEdge) ||
+    '+' if join_arm(self.at(x - 1, y), RightEdge) ||
+      join_arm(self.at(x + 1, y), LeftEdge) ||
+      self.at(x, y - 1) == '*' ||
+      self.at(x, y + 1) == '*' ||
       connects(self.at(x, y - 1), BottomEdge) ||
       connects(self.at(x, y + 1), TopEdge) ||
       self.diagonal_span(x, y, -1) is Some(_) ||
@@ -166,7 +177,11 @@ fn Grid::mark(self : Grid, x : Int32, y : Int32) -> Mark {
       let direction = if right { 1 } else { -1 }
       let behind = self.at(x - direction, y)
       let shaft = connects(behind, if right { RightEdge } else { LeftEdge })
-      let filled = shaft || behind == self.at(x, y)
+      let filled = shaft ||
+        behind == self.at(x, y) ||
+        behind == '.' ||
+        (right && behind == '`') ||
+        (!right && behind == '\'')
       let outlined = !shaft &&
         connects(
           self.at(x + direction, y),

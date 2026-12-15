@@ -73,6 +73,18 @@ fn Grid::marker_connected(self : Grid, x : Int32, y : Int32) -> Bool {
 }
 
 ///|
+/// One marker can only belong to one stroke. A shaft arriving from
+/// the left wins over a shaft from above. Other arms stop at the rim.
+fn Grid::left_marker_arm(self : Grid, x : Int32, y : Int32) -> Bool {
+  horizontal_stroke(self.at(x - 1, y))
+}
+
+///|
+fn Grid::top_marker_arm(self : Grid, x : Int32, y : Int32) -> Bool {
+  vertical_stroke(self.at(x, y - 1)) || self.at(x, y - 1) == '+'
+}
+
+///|
 /// Incoming strokes carry their own marker. Only a marker at the start
 /// of a run needs a short reversed segment pointing back at its center.
 fn Grid::write_marker(
@@ -96,12 +108,12 @@ fn Grid::write_marker(
     }
     return
   }
-  let left = horizontal_stroke(self.at(x - 1, y))
+  let left = self.left_marker_arm(x, y)
   if left && ch == '*' && !horizontal_stroke(self.at(x + 1, y)) {
     write_line(out, cx - 4, cy, cx, cy)
   }
   guard !left &&
-    !vertical_stroke(self.at(x, y - 1)) &&
+    !self.top_marker_arm(x, y) &&
     !self.incoming_diagonal(x, y, 1) &&
     !self.incoming_diagonal(x, y, -1) else {
     return

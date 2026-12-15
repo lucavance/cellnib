@@ -128,7 +128,7 @@ fn Grid::diagonal_span(
   step : Int32,
 ) -> (Int32, Int32)? {
   let ch = self.at(x, y)
-  if ch is ('|' | '+') {
+  if ch is ('|' | '+' | 'X') {
     let upper = if ch == '|' {
       self.incoming_fork(x, y)
     } else {
