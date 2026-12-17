@@ -1,0 +1,191 @@
+---
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/http",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/socket",
+  "moonbitlang/core/encoding/utf8",
+}
+---
+
+///|
+async fn cli(exe : String, args : Array[String]) -> Bytes {
+  let result = @process.run(exe, args, stdout=Collect, accepted_exit_code=code => {
+    code == 0
+  })
+  result.stdout_binary()
+}
+
+///|
+async fn compare_samples(exe : String, url : String) -> Unit {
+  let mut count = 0
+  for dir in ["verification/course", "verification/fixtures"] {
+    for name in @fs.readdir(dir) {
+      guard name.has_suffix(".bob") else { continue }
+      let path = "\{dir}/\{name}"
+      let input = @fs.read_binary(path)
+      for (query, args) in [("", [path]), ("?svgbob=true", ["--svgbob", path])] {
+        let (response, svg) = @http.post_binary(url + query, input)
+        assert_eq(response.code, 200)
+        assert_eq(
+          response.headers.get("Content-Type"),
+          Some("image/svg+xml; charset=utf-8"),
+        )
+        let expected = cli(exe, args)
+        guard svg.binary() == expected else {
+          fail("HTTP and CLI differ for \{path} \{query}")
+        }
+        count += 1
+      }
+    }
+  }
+  assert_eq(count, 64)
+  println("\{count} sample/mode pairs match the CLI over HTTP")
+}
+
+///|
+async fn check_limits(url : String) -> Unit {
+  // A declared oversize request must fail before the client uploads the body.
+  let addr = @socket.Addr::parse(
+    url.strip_prefix("http://").unwrap().strip_suffix("/").unwrap(),
+  )
+  let socket = @socket.Tcp::connect(addr)
+  defer socket.close()
+  socket.write(
+    b"POST / HTTP/1.1\r\nHost: localhost\r\nContent-Length: 131073\r\nExpect: 100-continue\r\n\r\n",
+  )
+  let line = socket.read_until(b"\r\n").unwrap()
+  assert_true(line.has_prefix(b"HTTP/1.1 413 "))
+  let upload = @socket.Tcp::connect(addr)
+  defer upload.close()
+  upload.write(
+    b"POST / HTTP/1.1\r\nHost: localhost\r\nContent-Length: 3\r\nExpect: 100-continue\r\n\r\n",
+  )
+  assert_true(
+    upload.read_until(b"\r\n\r\n").unwrap().has_prefix(b"HTTP/1.1 100 "),
+  )
+  upload.write(b"-->")
+  assert_true(upload.read_until(b"\r\n").unwrap().has_prefix(b"HTTP/1.1 200 "))
+  // The streaming client sends Transfer-Encoding: chunked without a length.
+  for extra in [0, 1] {
+    let client = @http.post_stream(url)
+    defer client.close()
+    for _ in 0..<8 {
+      client.write(Bytes::make(16384, b' '))
+      client.flush_partial_data()
+    }
+    if extra == 1 {
+      client.write(b"X")
+    }
+    let header = client.end_request()
+    assert_eq(header.code, if extra == 0 { 200 } else { 413 })
+    ignore(client.read_all())
+  }
+}
+
+///|
+async fn verify(exe : String, url : String) -> Unit {
+  let (hello, version) = @http.get(url)
+  assert_eq(hello.code, 200)
+  assert_eq(version.text(), "cellnib " + @utf8.decode(cli(exe, ["--version"])))
+  let (head, empty) = @http.request_text(Head, url, "")
+  assert_eq(head.code, 200)
+  assert_eq(empty.binary(), b"")
+  let (missing, _) = @http.get(url + "not-found")
+  assert_eq(missing.code, 404)
+  let (wrong, _) = @http.put_text(url, "abc")
+  assert_eq(wrong.code, 405)
+  assert_eq(wrong.headers.get("Allow"), Some("GET, HEAD, POST"))
+  let (bad, _) = @http.post_binary(url, b"\xff")
+  assert_eq(bad.code, 400)
+  for
+    query in [
+      "scale=0", "scale=-1", "scale=NaN", "scale=1e308", "scale=2&scale=3", "svgbob=bad",
+      "q=%zz", "file=foo", "scale",
+    ] {
+    let (response, _) = @http.post_text(url + "?" + query, "a_b")
+    assert_eq(response.code, 400)
+  }
+  let (compressed, _) = @http.post_binary(url, b"abc", headers={
+    "Content-Encoding": "gzip",
+  })
+  assert_eq(compressed.code, 415)
+  let (unsupported, _) = @http.post_text(url, "abc", headers={
+    "Expect": "other",
+  })
+  assert_eq(unsupported.code, 417)
+  check_limits(url)
+  let input = "a_b -->"
+  let (ok, scaled) = @http.post_text(url + "?svgbob=true&scale=1.25", input)
+  assert_eq(ok.code, 200)
+  assert_eq(
+    scaled.binary(),
+    cli(exe, ["--scale", "1.25", "--svgbob", "-s", input]),
+  )
+  let (_, normal) = @http.post_text(url, input)
+  assert_eq(normal.binary(), cli(exe, ["-s", input]))
+  let (_, blank) = @http.post_text(url, "")
+  assert_eq(blank.binary(), cli(exe, ["-s", ""]))
+  @async.with_task_group() <| group => {
+    for i in 0..<16 {
+      let alternate = i % 2 == 0
+      group.spawn_bg() <| () => {
+        let target = if alternate {
+          url + "?scale=1.25&svgbob=true"
+        } else {
+          url
+        }
+        let (response, body) = @http.post_text(target, input)
+        assert_eq(response.code, 200)
+        assert_eq(
+          body.binary(),
+          if alternate {
+            scaled.binary()
+          } else {
+            normal.binary()
+          },
+        )
+      }
+    }
+  }
+  compare_samples(exe, url)
+  println("HTTP methods, limits, errors and per-request settings passed")
+}
+
+///|
+async fn main {
+  let tmp = @fs.tmpdir(prefix="cellnib-http")
+  defer @fs.remove(tmp, recursive=true)
+  ignore(
+    @process.run("moon", ["install", "./cmd/cellnib", "--bin", tmp], accepted_exit_code=code => {
+      code == 0
+    }),
+  )
+  let exe = "\{tmp}/cellnib"
+  let invalid = @process.run(
+    exe,
+    ["serve", "--port", "65536"],
+    stderr=Collect,
+    stdout=Collect,
+  )
+  assert_eq(invalid.exit_code, 2)
+  assert_eq(invalid.stdout_binary(), b"")
+  @async.with_timeout(30000) <| () => {
+    @async.with_task_group() <| group => {
+      let server = @process.spawn(
+        group,
+        exe,
+        ["serve", "--port", "0"],
+        stdout=Collect,
+        no_wait=true,
+      )
+      guard server.stdout.read_until(b"\n") is Some(line) else {
+        fail("server did not start")
+      }
+      let url = @utf8.decode(line).trim().to_owned()
+      assert_true(url.has_prefix("http://127.0.0.1:"))
+      verify(exe, url)
+    }
+  }
+}

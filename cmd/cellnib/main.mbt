@@ -94,9 +94,18 @@ async fn Renderer::build(self : Renderer, args : @argparse.Matches) -> Unit {
 
 ///|
 async fn Renderer::run(self : Renderer, args : @argparse.Matches) -> Unit {
-  if args.subcommand is Some((_, batch)) {
-    self.build(batch)
-    return
+  match args.subcommand {
+    Some(("serve", options)) => {
+      let port = listen_port(value(options, "port"), @env.get_env_var("PORT")) catch {
+        err => {
+          report(err, 2)
+          return
+        }
+      }
+      return self.serve(port)
+    }
+    Some(("build", batch)) => return self.build(batch)
+    _ => ()
   }
   let file = value(args, "file")
   let input = match value(args, "inline") {

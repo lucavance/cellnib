@@ -4,13 +4,16 @@
 // Changes: Luca, 2026. Parse options with MoonBit and expose both text modes.
 
 ///|
+const Version = "0.3.0"
+
+///|
 fn command() -> @argparse.Command {
   fn style(name : String, about : String) -> @argparse.OptionArg {
     @argparse.OptionArg(name, long=name, about~, global=true)
   }
   @argparse.Command(
     "cellnib",
-    version="0.3.0",
+    version=Version,
     about="Render a UTF-8 character diagram as SVG.",
     positionals=[
       @argparse.PositionArg(
@@ -51,6 +54,18 @@ fn command() -> @argparse.Command {
     ],
     subcommands=[
       @argparse.Command(
+        "serve",
+        about="Render POST / on 127.0.0.1. Query options: scale, svgbob.",
+        options=[
+          @argparse.OptionArg(
+            "port",
+            short='p',
+            long="port",
+            about="Listen port (default PORT or 3000, 0 for automatic selection)",
+          ),
+        ],
+      ),
+      @argparse.Command(
         "build",
         about="Convert all .bob files in one directory to SVG.",
         options=[
@@ -81,12 +96,7 @@ fn value(args : @argparse.Matches, name : String) -> String? {
 }
 
 ///|
-fn positive(
-  args : @argparse.Matches,
-  name : String,
-  fallback : Double,
-) -> Double raise {
-  guard value(args, name) is Some(raw) else { return fallback }
+fn positive(name : String, raw : StringView) -> Double raise {
   if (Some(@string.parse_double(raw)) catch { _ => None }) is Some(n) &&
     n.is_finite() &&
     n > 0.0 {
@@ -96,13 +106,18 @@ fn positive(
 }
 
 ///|
-fn settings(args : @argparse.Matches) -> @diagram.Settings raise {
-  let defaults = @diagram.Settings::default()
-  let scale = defaults.scale * positive(args, "scale", 1.0)
+fn scale_px(raw : StringView) -> Double raise {
+  let scale = @diagram.Settings::default().scale * positive("scale", raw)
   // Leave enough range for every Int32 coordinate in the scene.
   guard (scale * @int.MAX_VALUE.to_double()).is_finite() else {
     raise Failure("--scale is too large")
   }
+  scale
+}
+
+///|
+fn settings(args : @argparse.Matches) -> @diagram.Settings raise {
+  let defaults = @diagram.Settings::default()
   let font_size = match value(args, "font-size") {
     None => defaults.font_size
     Some(raw) => {
@@ -115,9 +130,15 @@ fn settings(args : @argparse.Matches) -> @diagram.Settings raise {
   }
   {
     ..defaults,
-    scale,
+    scale: match value(args, "scale") {
+      Some(raw) => scale_px(raw)
+      None => defaults.scale
+    },
     font_size,
-    stroke_width: positive(args, "stroke-width", defaults.stroke_width),
+    stroke_width: match value(args, "stroke-width") {
+      Some(raw) => positive("stroke-width", raw)
+      None => defaults.stroke_width
+    },
     font_family: value(args, "font-family").unwrap_or(defaults.font_family),
     stroke_color: value(args, "stroke-color").unwrap_or(defaults.stroke_color),
     fill_color: value(args, "fill-color").unwrap_or(defaults.fill_color),
@@ -127,13 +148,13 @@ fn settings(args : @argparse.Matches) -> @diagram.Settings raise {
 
 ///|
 fn renderer(args : @argparse.Matches) -> Renderer raise {
-  if args.subcommand is Some(_) &&
+  if args.subcommand is Some((name, _)) &&
     (
       value(args, "file") != None ||
       value(args, "inline") != None ||
       value(args, "output") != None
     ) {
-    raise Failure("build takes its own -i and -o options after the subcommand")
+    raise Failure("single-file inputs and -o cannot precede \{name}")
   }
   {
     settings: settings(args),
