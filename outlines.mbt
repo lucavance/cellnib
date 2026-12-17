@@ -118,15 +118,13 @@ fn block_branches(
 }
 
 ///|
-fn write_scene(
+fn collect_elements(
   outlines : Array[Outline],
   fragments : Array[Fragment],
   groups~ : Array[Array[Int32]],
   templates~ : Array[Fragment],
   ordered~ : Bool,
-  settings : Settings,
-  out : StringBuilder,
-) -> Unit {
+) -> ReadOnlyArray[Element] {
   let endpoints : Map[(Int32, Int32), Array[Int32]] = Map([])
   for i, edge in fragments {
     if edge.ends() is Some((a, b)) {
@@ -228,34 +226,21 @@ fn write_scene(
       consumed[i] = true
     }
   }
+  let out = []
   for j, shape in outlines {
-    match shape.kind {
-      Rectangle(radius, dashed~) => {
-        let line = if dashed { "broken" } else { "solid" }
-        let class_attr = ([line, "nofill"] + classes[j]).join(" ")
-        out.write_string(
-          "<rect x=\"\{settings.px(shape.left)}\" y=\"\{settings.px(shape.top)}\" width=\"\{settings.px(shape.right-shape.left)}\" height=\"\{settings.px(shape.bottom-shape.top)}\" rx=\"\{settings.px(radius)}\" class=\"\{class_attr}\"/>\n",
-        )
-      }
-      Circle => {
-        let class_attr = (["nofill"] + classes[j]).join(" ")
-        let r = (shape.right - shape.left) / 2
-        out.write_string(
-          "<circle cx=\"\{settings.px(shape.left + r)}\" cy=\"\{settings.px(shape.top + r)}\" r=\"\{settings.px(r)}\" class=\"\{class_attr}\"/>\n",
-        )
-      }
-    }
+    out.push(shape.element(classes[j]))
   }
   for arc in templates {
-    arc.write_svg(settings, out)
+    out.push(arc.element())
   }
   if ordered {
     for i, edge in fragments {
       if edge is Block(_, _, _, filled=false) {
-        edge.write_svg(settings, out)
+        out.push(edge.element())
         consumed[i] = true
       }
     }
   }
-  contacts.paint(fragments, consumed, settings, out)
+  contacts.collect(fragments, consumed, out)
+  ReadOnlyArray::from_array(out)
 }

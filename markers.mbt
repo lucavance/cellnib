@@ -4,7 +4,9 @@
 // Changes: Luca, 2026. Attach SVG markers to the ends of grid strokes.
 
 ///|
-priv enum Marker {
+/// End of a marked line. Open and Large are hollow circles.
+#derive(Eq)
+pub enum Marker {
   Open
   Large
   Filled

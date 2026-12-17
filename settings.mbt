@@ -43,7 +43,7 @@ fn Settings::px(self : Settings, coord : Int32) -> Double {
 ///|
 fn Settings::write_styles(
   self : Settings,
-  rules : Array[(String, String)],
+  rules : ReadOnlyArray[(String, String)],
   out : StringBuilder,
   extra_markers~ : Bool,
 ) -> Unit {

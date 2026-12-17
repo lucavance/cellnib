@@ -32,12 +32,11 @@ fn Contacts::join(self : Contacts, a : Int32, b : Int32) -> Unit {
 ///|
 /// Marked lines and text are standalone objects. Joined components are
 /// painted after them, in order of the first fragment in each component.
-fn Contacts::paint(
+fn Contacts::collect(
   self : Contacts,
   fragments : Array[Fragment],
   consumed : Array[Bool],
-  settings : Settings,
-  out : StringBuilder,
+  out : Array[Element],
 ) -> Unit {
   let groups : Map[Int32, Array[Int32]] = Map([])
   let order = if self.links is Some(links) {
@@ -52,7 +51,7 @@ fn Contacts::paint(
   }
   for _, indices in groups {
     if indices.length() == 1 {
-      fragments[indices[0]].write_svg(settings, out)
+      out.push(fragments[indices[0]].element())
     }
   }
   for _, indices in groups {
@@ -61,7 +60,7 @@ fn Contacts::paint(
         indices.sort_by_key(i => paint_key(fragments[i]))
       }
       for i in indices {
-        fragments[i].write_svg(settings, out)
+        out.push(fragments[i].element())
       }
     }
   }

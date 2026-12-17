@@ -2,6 +2,8 @@
 package "lampclaw/cellnib"
 
 // Values
+pub fn parse(String, svgbob_text? : Bool) -> Scene
+
 pub fn render(String) -> Diagram
 
 pub fn to_svg(String) -> String
@@ -15,11 +17,58 @@ pub fn to_svg_with_svgbob_text(String, settings? : Settings) -> String
 // Errors
 
 // Types and methods
+#derive(Eq)
+pub enum Cell {
+  Glyph(String, width~ : Int32)
+  Continuation
+}
+
+pub struct CellGrid {
+  row_count : Int32
+  // private fields
+}
+pub fn CellGrid::cell(Self, Int32, Int32) -> Cell?
+pub fn CellGrid::columns(Self, Int32) -> Int32?
+pub fn CellGrid::line(Self, Int32) -> String?
+
 pub struct Diagram {
   svg : String
   width : Int32
   height : Int32
 }
+
+#derive(Eq)
+pub enum Element {
+  Line(Point, Point, dashed~ : Bool, marker~ : Marker?)
+  Arc(Point, Point, radius~ : Int32, large~ : Bool, sweep~ : Bool)
+  Rectangle(Point, width~ : Int32, height~ : Int32, radius~ : Int32, dashed~ : Bool, filled~ : Bool, classes~ : ReadOnlyArray[String])
+  Circle(Point, radius~ : Int32, filled~ : Bool, classes~ : ReadOnlyArray[String])
+  Polygon(ReadOnlyArray[Point])
+  Text(Point, String, preserve~ : Bool)
+}
+
+#derive(Eq)
+pub enum Marker {
+  Open
+  Large
+  Filled
+}
+
+#derive(Eq)
+pub struct Point {
+  x : Double
+  y : Double
+}
+
+pub struct Scene {
+  grid : CellGrid
+  width : Int32
+  height : Int32
+  elements : ReadOnlyArray[Element]
+  legend : ReadOnlyArray[(String, String)]
+  // private fields
+}
+pub fn Scene::to_svg(Self, settings? : Settings, width? : Double, height? : Double) -> String
 
 pub(all) struct Settings {
   font_size : Int32

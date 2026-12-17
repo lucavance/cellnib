@@ -20,8 +20,7 @@ pub fn to_svg_with_svgbob_text(
   input : String,
   settings~ : Settings = Settings::default(),
 ) -> String {
-  let grid = Grid::from_text(input, svgbob_text=true)
-  render_grid(grid, settings, settings.px(grid.width), settings.px(grid.height))
+  parse(input, svgbob_text=true).to_svg(settings~)
 }
 
 ///|

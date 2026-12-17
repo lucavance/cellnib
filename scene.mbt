@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: Apache-2.0
+// Adapted from crates/svgbob/src/map/ascii_map.rs and
+// crates/svgbob/src/buffer/cell_buffer.rs in Svgbob 0.7.6.
+// Copyright 2016 Jovansonlee B. Cesar.
+// Changes: Luca, 2026. Keep recognized geometry available to MoonBit callers.
+
+///|
+/// A read-only drawing. Width and height use the default 8 by 16 coordinates,
+/// including canvas padding. Elements exclude SVG styles, definitions and the
+/// backdrop. Legend entries are ordered pairs of class name and CSS body.
+pub struct Scene {
+  grid : CellGrid
+  width : Int32
+  height : Int32
+  elements : ReadOnlyArray[Element]
+  legend : ReadOnlyArray[(String, String)]
+  priv extra_markers : Bool
+}
+
+///|
+/// Recognize the drawing once, retaining the original grid and the resulting
+/// elements in paint order. Enable svgbob_text to use Svgbob 0.7.6 layout.
+///
+/// ```mbt check
+/// test {
+///   let drawing = @cellnib.parse("-->")
+///   assert_eq((drawing.width, drawing.height), (32, 32))
+///   assert_true(drawing.elements[0] is Line(_, end, ..) && end.x == 16.0)
+///   assert_true(drawing.elements[1] is Polygon(_))
+///   let legacy = @cellnib.parse("a_b", svgbob_text=true)
+///   assert_eq(legacy.to_svg(), @cellnib.to_svg_with_svgbob_text("a_b"))
+/// }
+/// ```
+pub fn parse(input : String, svgbob_text~ : Bool = false) -> Scene {
+  let grid = Grid::from_text(input, svgbob_text~)
+  let extra_markers = grid.rows.any(row => {
+    row.cells.any(ch => {
+      ch is ('*' | 'O' | '●' | '○' | '￮' | '⊕' | '⦵')
+    })
+  })
+  let groups = if grid.svgbob_text { grid.text_groups() } else { [] }
+  let positions = grid.curve_positions()
+  let outlines = grid.extract_circles(positions)
+  let fragments = []
+  let templates = if grid.svgbob_text { [] } else { fragments }
+  grid.extract_arcs(positions, templates)
+  let joins = []
+  grid.curved_sides(outlines, joins)
+  grid.arc_joins(joins)
+  grid.edge_strokes(fragments)
+  for y, row in grid.rows {
+    let words = if grid.svgbob_text { Some(LegacyWords::new()) } else { None }
+    let mut x = 0
+    while x < row.cells.length() {
+      let mark = grid.mark(x, y)
+      match mark {
+        Label if words is Some(w) => w.add(groups[y][x], x, row.cells[x])
+        Label => {
+          let start = x
+          while grid.mark(x, y) is Label {
+            x += 1
+          }
+          let label = row.label(start, x)
+          fragments.push(
+            Text(
+              start * CellWidth + 2,
+              y * CellHeight + 12,
+              label,
+              preserve=false,
+            ),
+          )
+          continue
+        }
+        Horizontal => grid.write_horizontal(fragments, x, y)
+        Vertical | Diagonal => {
+          grid.write_vertical(fragments, x, y)
+          grid.write_horizontal(fragments, x, y)
+        }
+        BrokenVertical | VerticalEnd(down=_) =>
+          grid.write_vertical(fragments, x, y)
+        Corner(right~, down~) => {
+          if right &&
+            connects(grid.at(x - 1, y), RightEdge) &&
+            grid.at(x, y) is ('.' | '\'') {
+            fragments.push(
+              Bend(x * CellWidth + 4, y * CellHeight + 8, right=false, down~),
+            )
+          }
+          fragments.push(
+            Bend(x * CellWidth + 4, y * CellHeight + 8, right~, down~),
+          )
+          grid.write_vertical(fragments, x, y)
+        }
+        Bridge => {
+          fragments.push(grid.bridge(x, y).unwrap())
+          grid.write_horizontal(fragments, x, y)
+        }
+        EndMarker => grid.write_marker(fragments, x, y)
+        SlopingArrow => ()
+        SlopingCorner => {
+          grid.write_vertical(fragments, x, y)
+          grid.write_slope_branch(fragments, x, y)
+        }
+        Symbol(ch) => grid.write_symbol(fragments, x, y, ch)
+        ParallelBox(lines) => write_box_cell(fragments, x, y, lines)
+        Join | BoxJoin(_) => {
+          grid.write_horizontal(fragments, x, y)
+          grid.write_vertical(fragments, x, y)
+        }
+        HorizontalArrow(right~, filled~, outlined~) => {
+          write_arrow(fragments, x, y, right~, filled~, outlined~)
+          if right &&
+            outlined &&
+            grid.at(x + 1, y) is ('o' | 'O') &&
+            circle_marker(grid.at(x + 1, y)) is Some(marker) &&
+            horizontal_stroke(grid.at(x + 2, y)) &&
+            grid.marker_arm(x + 1, y) is Right {
+            let tip = (x + 1) * CellWidth
+            let center = y * CellHeight + 8
+            fragments[fragments.length() - 1] = Segment(
+              (tip, center),
+              (tip + 4, center),
+              Marked(marker, dashed=false),
+            )
+          }
+        }
+        VerticalArrow(down~, filled~) => {
+          grid.write_vertical(fragments, x, y)
+          write_vertical_arrow(fragments, x, y, down~, filled~)
+        }
+        Space => ()
+      }
+      if mark is (SlopingArrow | VerticalArrow(..)) &&
+        !(mark is VerticalArrow(..) && grid.split_caret(x, y)) {
+        grid.write_sloping_heads(fragments, x, y)
+      }
+      if mark is (Vertical | Diagonal | Join) {
+        grid.write_diagonal(fragments, x, y, -1)
+        grid.write_diagonal(fragments, x, y, 1)
+      }
+      x += 1
+    }
+    if words is Some(w) {
+      w.emit(y, fragments)
+    }
+  }
+  for literal in grid.literals {
+    let (x, y, label) = literal
+    fragments.push(
+      Text(x * CellWidth + 2, y * CellHeight + 12, label, preserve=true),
+    )
+  }
+  // Rust paints contacting strokes above standalone text and outlines.
+  fragments.append(joins)
+  let scene = join_strokes(fragments)
+  let elements = collect_elements(
+    outlines,
+    if grid.svgbob_text {
+      grid.svgbob_scene(scene)
+    } else {
+      scene
+    },
+    groups~,
+    templates=if grid.svgbob_text { templates } else { [] },
+    ordered=grid.svgbob_text,
+  )
+  {
+    grid: grid.source_grid(),
+    width: grid.width,
+    height: grid.height,
+    elements,
+    legend: ReadOnlyArray::from_array(grid.legend),
+    extra_markers,
+  }
+}
