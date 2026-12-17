@@ -4,6 +4,7 @@ Svgbob 基线为标签 `0.7.6`，提交为 `04a9d85c4b1879051f205e9e434e058864c3
 
 | 查找内容 | 固定版本的入口 |
 | --- | --- |
+| 字符与图元查询 | 参考 [CellBuffer](https://github.com/ivanceras/svgbob/blob/04a9d85c4b1879051f205e9e434e058864c3d36f/crates/svgbob/src/buffer/cell_buffer.rs) 和 [FragmentBuffer](https://github.com/ivanceras/svgbob/blob/04a9d85c4b1879051f205e9e434e058864c3d36f/crates/svgbob/src/buffer/fragment_buffer.rs)。CellNib 通过 [Scene](../scene.mbt.md) 提供只读网格和合并后的可见图元。上游可变缓冲区、原始片段和源区间未公开。 |
 | 默认 SVG 渲染 | `to_svg` 读取文本，创建 `CellBuffer` 并将节点序列化为 SVG。[库入口](https://github.com/ivanceras/svgbob/blob/04a9d85c4b1879051f205e9e434e058864c3d36f/crates/svgbob/src/lib.rs) |
 | 字符邻域与图元 | 字符、邻接关系和几何图元由这两个模块处理。[buffer](https://github.com/ivanceras/svgbob/tree/04a9d85c4b1879051f205e9e434e058864c3d36f/crates/svgbob/src/buffer) · [map](https://github.com/ivanceras/svgbob/tree/04a9d85c4b1879051f205e9e434e058864c3d36f/crates/svgbob/src/map) |
 | 整圆与圆弧 | [上游轮廓与象限](https://github.com/ivanceras/svgbob/blob/04a9d85c4b1879051f205e9e434e058864c3d36f/crates/svgbob/src/map/circle_map.rs) 对应 [CellNib 轮廓](../circle_templates.mbt) 和[圆弧](../arcs.mbt)。[进度图原稿](../verification/fixtures/arc-progress.bob) 将直径 8 的四种轮廓并排，加上百分比、中文及 Legend 样式。 |

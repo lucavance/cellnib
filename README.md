@@ -16,11 +16,25 @@ fn diagram() -> String {
 
 从源码运行 `moon run tools/build-demo.mbtx`，用浏览器打开 `demo/index.html`。九个示例中，默认展示 Google《Comprehensive Rust》的移动前栈堆图。选择「跨线与连接点」，可以比较相交的导线和实际连接的分支。选择「圆弧进度图」，可以看到 25%、50%、75% 和 100% 四个阶段。将圆内的「完成」改为「达标」，把 `#ccfbf1` 换成 `#fef3c7`，预览和下载的 SVG 会同步更新。[进度图原稿](verification/fixtures/arc-progress.bob) · [中文流程图](verification/fixtures/chinese-flow.bob) · [构建环境与步骤](#打开或构建浏览器演示)
 
-本地候选版 `0.3.0` 在 JavaScript、Native、Wasm 和 Wasm GC 上各通过 133 项测试。固定课程的 **28/28** 个图块与 Svgbob 0.7.6 在同一环境下逐像素一致，按原稿去重为 **24/24**。其中 Box 链表图的画布为 696 × 176 像素。[Box 字符原稿](verification/course/smart-pointers--box-2.bob) · [逐图对照报告](verification/course-report.md)
+本地候选版 `0.3.0` 在 JavaScript、Native、Wasm 和 Wasm GC 上各通过 151 项测试。固定课程的 **28/28** 个图块与 Svgbob 0.7.6 在同一环境下逐像素一致，按原稿去重为 **24/24**。其中 Box 链表图的画布为 696 × 176 像素。[Box 字符原稿](verification/course/smart-pointers--box-2.bob) · [逐图对照报告](verification/course-report.md)
 
 圆与圆弧专项通过 **250/250** 条上游记录，包括 22 个整圆和各 76 个四分之一圆弧、半圆弧、四分之三圆弧。相同原稿只测一次，去重后 **226/226** 份的画布、几何和像素与 Rust 一致。[圆弧专项报告](verification/circles-report.md)
 
 字符与连线专项通过 **202/202** 份输入，覆盖 93 个不同的 Unicode 字符和 109 份组合原稿。组合图形包含线圈、开关触点、共用标点的圆角和斜线分叉。[字符与连线报告](verification/strokes-report.md)
+
+### 读取网格和图元
+
+文档工具可以用 `@cellnib.parse` 提取图中标签和坐标，编辑器可以从同一个解析结果生成预览和导出图。
+
+```moonbit
+let drawing = @cellnib.parse("A-->B")
+let source = drawing.grid.cell(0, 0)
+let elements = drawing.elements
+let preview = drawing.to_svg(settings={ ..@cellnib.Settings::default(), scale: 4.0 })
+let full = drawing.to_svg()
+```
+
+`grid` 按原稿的显示列和行查询，从零开始。`elements` 按绘制顺序提供线段、圆弧、矩形、圆、多边形和文字。默认一格宽 8、高 16。可选参数 `svgbob_text=true` 可用于迁移旧图。[可运行的接口示例](scene.mbt.md) · [公开签名](pkg.generated.mbti)
 
 ### 选择文字排版方式
 

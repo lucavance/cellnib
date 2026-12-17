@@ -1,5 +1,18 @@
 # 验证 CellNib 的渲染结果
 
+## 底层公开接口
+
+在源码根目录运行以下命令。前三条分别检查原始网格、图元与导出、文档中的示例。最后一条包含全部测试和公开函数的文档示例。
+
+```sh
+moon test cell_grid_test.mbt --target all --deny-warn
+moon test scene_test.mbt --target all --deny-warn
+moon test scene.mbt.md --target all --deny-warn
+moon test --target all --deny-warn
+```
+
+[网格测试](../cell_grid_test.mbt)覆盖原始行、宽字符续列、引号和越界。[图元测试](../scene_test.mbt)在两种模式下逐项核对可见 SVG 节点和公开图元，保留绘制顺序。另行验证箭头坐标、Legend 归属、文字转义和同一场景多次缩放导出。[使用示例](../scene.mbt.md)
+
 ## 上游样例与四后端
 
 在仓库根目录执行 `moon run tools/check-upstream.mbtx`。需要 Moon、Node.js、Rust/Cargo、Git、uvx 和 Cairo。首次运行会将 Svgbob 0.7.6 克隆到 `_build/upstream-check/`，核对提交号后在副本中构建参考程序。如果已有该标签的本地 Git 仓库，可在首次运行时设置 `SVGBOB_SOURCE=../svgbob`。[上游报告](upstream-report.md) · [验收脚本](../tools/check-upstream.mbtx)
