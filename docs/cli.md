@@ -26,7 +26,9 @@ _build/bin/cellnib build --svgbob --input 'verification/fixtures/*.bob' --outdir
 
 `build` 在指定目录的第一层读取以小写 `.bob` 结尾的普通文件，跳过符号链接。可传目录或加引号的 `目录/*.bob`，省略 `-i` 时读取当前目录。每个 `name.bob` 生成一个 `name.svg`。省略 `-o` 时写到原稿旁，指定输出目录时会自动创建目录。遇错停止，已经写好的 SVG 会保留。单图的 `-o` 指文件，批处理的 `-o` 指目录，放在 `build` 之后。
 
-## 两种命令共用的选项
+应用需要反复渲染时，可用 `cellnib serve` 在本机启动[HTTP 服务](http.md)。它也支持下列渲染选项。
+
+## 共用渲染选项
 
 | 选项 | 行为 |
 | --- | --- |

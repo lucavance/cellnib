@@ -16,7 +16,7 @@ fn diagram() -> String {
 
 从源码运行 `moon run tools/build-demo.mbtx`，用浏览器打开 `demo/index.html`。九个示例中，默认展示 Google《Comprehensive Rust》的移动前栈堆图。选择「跨线与连接点」，可以比较相交的导线和实际连接的分支。选择「圆弧进度图」，可以看到 25%、50%、75% 和 100% 四个阶段。将圆内的「完成」改为「达标」，把 `#ccfbf1` 换成 `#fef3c7`，预览和下载的 SVG 会同步更新。[进度图原稿](verification/fixtures/arc-progress.bob) · [中文流程图](verification/fixtures/chinese-flow.bob) · [构建环境与步骤](#打开或构建浏览器演示)
 
-本地候选版 `0.3.0` 在 JavaScript、Wasm 和 Wasm GC 上各通过 151 项测试，Native 通过 154 项，含 3 项命令行测试。固定课程的 **28/28** 个图块与 Svgbob 0.7.6 在同一环境下逐像素一致，按原稿去重为 **24/24**。其中 Box 链表图的画布为 696 × 176 像素。[Box 字符原稿](verification/course/smart-pointers--box-2.bob) · [逐图对照报告](verification/course-report.md)
+本地候选版 `0.3.0` 在 JavaScript、Wasm 和 Wasm GC 上各通过 151 项测试，Native 通过 156 项，含 5 项命令行与服务测试。固定课程的 **28/28** 个图块与 Svgbob 0.7.6 在同一环境下逐像素一致，按原稿去重为 **24/24**。其中 Box 链表图的画布为 696 × 176 像素。[Box 字符原稿](verification/course/smart-pointers--box-2.bob) · [逐图对照报告](verification/course-report.md)
 
 圆与圆弧专项通过 **250/250** 条上游记录，包括 22 个整圆和各 76 个四分之一圆弧、半圆弧、四分之三圆弧。相同原稿只测一次，去重后 **226/226** 份的画布、几何和像素与 Rust 一致。[圆弧专项报告](verification/circles-report.md)
 
@@ -33,6 +33,16 @@ _build/bin/cellnib build -i verification/course -o _build/course
 ```
 
 也可以将字符图通过管道传入。用 `--svgbob` 迁移旧图，用 `--scale 2` 放大两倍。[输入输出、样式和退出码](docs/cli.md) · [复核单图和批量结果](verification/README.md#原生命令行工具)
+
+### 本地 HTTP 服务
+
+构建命令行工具后，执行 `_build/bin/cellnib serve --port 3000`。在另一个终端从仓库根目录发送字符图，即可得到 SVG。服务仅监听本机，按 Ctrl+C 停止。
+
+```sh
+curl -fsS --data-binary @verification/fixtures/chinese-flow.bob 'http://127.0.0.1:3000/?scale=2' -o _build/flow.svg
+```
+
+`GET /` 返回程序名和版本。`POST /` 接收最多 128 KiB 的 UTF-8 原文，可逐次设置 `scale` 和 `svgbob`。[接口与错误码](docs/http.md) · [HTTP 对照验收](verification/README.md#本地-http-服务)
 
 ### 读取网格和图元
 
