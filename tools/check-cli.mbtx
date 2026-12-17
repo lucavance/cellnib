@@ -1,0 +1,172 @@
+---
+import {
+  "moonbitlang/core/async" @_,
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+}
+---
+
+///|
+/// Run the installed program with isolated streams, including on error.
+async fn run(
+  exe : String,
+  args : Array[String],
+  stdin~ : @process.ProcessInput = Empty,
+  code~ : Int32 = 0,
+  cwd? : String,
+) -> String {
+  let result = @process.run(
+    exe,
+    args,
+    stdin~,
+    stdout=Collect,
+    stderr=Collect,
+    cwd?=cwd.map(s => s[:]),
+    accepted_exit_code=_ => true,
+  )
+  let err = result.stderr_text()
+  guard result.exit_code == code else {
+    fail(
+      "\{exe} \{args.join(" ")} exited \{result.exit_code}, expected \{code}: \{err}",
+    )
+  }
+  if code == 0 {
+    assert_eq(err, "")
+  } else {
+    assert_true(err.contains("cellnib:"))
+    assert_eq(result.stdout_binary(), b"")
+  }
+  result.stdout_text()
+}
+
+///|
+/// The verification executable prints one extra newline with println.
+async fn reference(
+  exe : String,
+  flags : Array[String],
+  input : String,
+) -> String {
+  let printed = run(exe, flags + [input])
+  guard printed.strip_suffix("\n") is Some(body) else {
+    fail("missing verification newline")
+  }
+  body.to_owned()
+}
+
+///|
+async fn compare_samples(cli : String, lib : String, tmp : String) -> Unit {
+  let mut count = 0
+  for dir in ["verification/fixtures", "verification/course"] {
+    for flags in [[], ["--svgbob"]] {
+      let dest = "\{tmp}/out-\{count}"
+      assert_eq(
+        run(cli, ["build", "-i", "\{dir}/*.bob", "-o", dest] + flags),
+        "",
+      )
+      let mut files = 0
+      for name in @fs.readdir(dir) {
+        guard name.strip_suffix(".bob") is Some(stem) else { continue }
+        let path = "\{dir}/\{name}"
+        let expected = reference(lib, flags, @fs.read_text(path))
+        guard run(cli, flags + [path]) == expected &&
+          @fs.read_binary("\{dest}/\{stem}.svg") == @utf8.encode(expected) else {
+          fail("SVG mismatch for \{path} \{flags.join(" ")}")
+        }
+        count += 1
+        files += 1
+      }
+      assert_eq(@fs.readdir(dest).length(), files)
+    }
+  }
+  assert_eq(count, 64)
+  println(
+    "\{count} sample/mode pairs match the library in both single and batch conversion",
+  )
+}
+
+///|
+async fn main {
+  let tmp = @fs.tmpdir(prefix="cellnib-cli")
+  defer @fs.remove(tmp, recursive=true)
+  for pkg in ["./cmd/cellnib", "./verification"] {
+    ignore(@process.run("moon", ["install", pkg, "--bin", tmp]))
+  }
+  let cli = "\{tmp}/cellnib"
+  let lib = "\{tmp}/verification"
+  let version = run(cli, ["--version"])
+  assert_true(
+    @fs.read_text("moon.mod").contains("version = \"\{version.trim()}\""),
+  )
+  assert_true(run(cli, ["-h"]).contains("--svgbob"))
+  assert_true(run(cli, ["build", "--help"]).contains("--outdir"))
+  compare_samples(cli, lib, tmp)
+  let path = "\{tmp}/图 1.bob"
+  let out = "\{tmp}/图 1.svg"
+  let input = "-->\n中文 a_b\n<--"
+  let expected = reference(lib, [], input)
+  @fs.write_text(path, input)
+  assert_eq(run(cli, ["-s", "-->\\n中文 a_b\\n<--"]), expected)
+  assert_eq(run(cli, ["-", "-o", "-"], stdin=FromFile(path)), expected)
+  assert_eq(run(cli, []), reference(lib, [], ""))
+  // Use a real OS pipe to test the default stdin route.
+  let piped = (@process.Cmd(cli, ["-V"]) | @process.Cmd(cli, [])).run(
+    stdout=Collect,
+  )
+  assert_eq(piped.stdout_text(), reference(lib, [], version))
+  @fs.write_text(out, "old")
+  assert_eq(run(cli, [path, "--output", out]), "")
+  assert_eq(@fs.read_text(out), expected)
+  assert_eq(run(cli, ["build"], cwd=tmp), "")
+  assert_eq(@fs.read_text(out), expected)
+  assert_eq(run(cli, ["build", "-i", tmp, "--scale", "2"]), "")
+  assert_eq(@fs.read_text(out), run(cli, ["--scale=2", path]))
+  assert_true(@fs.read_text(out) != expected)
+  for
+    args in [
+      ["--bad"],
+      ["-s"],
+      ["a", "b"],
+      ["-s", "x", path],
+      ["--scale", "0"],
+      ["--scale", "NaN"],
+      ["--scale", "1e308"],
+      ["--font-size", "3.5"],
+      ["--stroke-width=-1"],
+      ["--stroke-width", "inf"],
+      ["-o", out, "build"],
+    ] {
+    ignore(run(cli, args, code=2))
+  }
+  let saved = @fs.read_binary(out)
+  for
+    args in [
+      ["\{tmp}/missing", "-o", out],
+      [path, "-o", tmp],
+      [path, "-o", "\{tmp}/./图 1.bob"],
+      [path, "-o", "\{tmp}/missing/out.svg"],
+      ["build", "-i", "\{tmp}/out-0"],
+    ] {
+    ignore(run(cli, args, code=1))
+  }
+  if @env.get_env_var("OS") != Some("Windows_NT") {
+    let link = "\{tmp}/link.svg"
+    @fs.symlink(target=path, link)
+    ignore(run(cli, [link, "-o", path], code=1))
+    ignore(run(cli, [path, "-o", link], code=1))
+    @fs.remove(link)
+    @fs.symlink(target="\{tmp}/missing", link)
+    ignore(run(cli, [path, "-o", link], code=1))
+    assert_true(@fs.kind(link, follow_symlink=false) == SymLink)
+  }
+  @fs.write_text("\{tmp}/-dash", input)
+  assert_eq(run(cli, ["--", "-dash"], cwd=tmp), expected)
+  assert_eq(@fs.read_text(path), input)
+  @fs.write_binary(path, b"\xff")
+  ignore(run(cli, [path, "-o", out], code=1))
+  ignore(run(cli, [], stdin=FromFile(path), code=1))
+  ignore(run(cli, ["build", "-i", tmp], code=1))
+  assert_eq(@fs.read_binary(out), saved)
+  println("CLI streams, flags, errors and output protection passed")
+}
