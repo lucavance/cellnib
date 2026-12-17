@@ -1,5 +1,18 @@
 # 验证 CellNib 的渲染结果
 
+## 原生命令行工具
+
+在源码根目录运行以下命令，无需安装 Rust、Node.js 或图像比较工具。
+
+```sh
+moon test cmd/cellnib --target native --deny-warn
+moon run tools/check-cli.mbtx
+```
+
+第一条检查两种排版方式和样式参数。第二条将 [cellnib](../cmd/cellnib/main.mbt) 和 [verification](main.mbt) 编译安装到临时目录。后者直接调用库函数，脚本会去掉它用 `println` 追加的一个换行，保留 SVG 的全部正文，再与正式命令的标准输出和批量文件比较。
+
+[验收脚本](../tools/check-cli.mbtx) 使用 28 份课程原稿和 4 份本地样例。默认和兼容模式合计 64 组，每组都检查单图和目录输出。另测管道、空输入、内联换行、中文路径、参数错误、非法 UTF-8 和原稿保护。成功时显示 `64 sample/mode pairs` 和 `CLI streams, flags, errors and output protection passed`。临时目录会自动清理。[日常用法](../docs/cli.md)
+
 ## 底层公开接口
 
 在源码根目录运行以下命令。前三条分别检查原始网格、图元与导出、文档中的示例。最后一条包含全部测试和公开函数的文档示例。
@@ -69,7 +82,7 @@ cmp _build/box-arrow.svg verification/fixtures/box-arrow.cellnib.svg
 
 要用自己编辑过的图做同样的核对，可以从离线演示下载 SVG，再与各后端的输出比较。[核对浏览器导出与本地构建](../README.md#核对浏览器导出与本地构建)
 
-当前演示可切换九个示例。课程图的浏览器复核覆盖五份下载，包括移动前、移动后、把 `s1` 改成 `s9` 的移动前图、原始 FFI 图，以及把 `~` 改成 `-` 的 FFI 图。五份均与 JavaScript 的 `toSvg` 和四个后端 CLI 的 SVG 正文一致。命令行末尾另加一个换行。
+当前演示可切换九个示例。课程图的浏览器复核覆盖五份下载，包括移动前、移动后、把 `s1` 改成 `s9` 的移动前图、原始 FFI 图，以及把 `~` 改成 `-` 的 FFI 图。五份均与 JavaScript 的 `toSvg` 和四个后端 CLI 的 SVG 正文一致。验证程序末尾另加一个换行。
 
 要复核 Box 链表图，在源码根目录执行 `moon run tools/build-demo.mbtx`，断网打开 `demo/index.html`，将 Box 原稿完整粘贴到编辑框。画布应为 696 × 176，下载的 SVG 应与下方四个后端的输出正文逐字节一致。将下载文件保存为 `_build/box-list.download.svg` 后，可运行以下命令对照四个后端。[Box 原稿](course/smart-pointers--box-2.bob)
 
@@ -90,7 +103,7 @@ done
 2. 核对画布为 328 × 128。三条路径从正上方顺时针转过 90°、180° 和 270°。最右侧整圆的圆心为 (284, 40)，四个图形的半径都是 32 像素。只有整圆带有 Legend 的 `a` 类。[坐标与样式测试](../arc_progress_test.mbt)
 3. 下载原图，把「完成」改成「达标」，把 `#ccfbf1` 改成 `#fef3c7` 并下载。重置示例后再下载一次。首尾文件应完全一致。中间一份应保留三条弧线及所有坐标，只改变文字和填色。
 
-使用断网 Chromium 在 1366 × 768、390 × 844 和 320 × 720 三种视口下分别下载九个示例。对「跨线与连接点」和「圆弧进度图」分别在编辑后、重置后各下载一次。每种视口 13 份，共 39 份下载，正文均与相同输入的 `toSvg` 及四后端命令行输出一致。原始进度图在 CairoSVG 2.9.1 下也与 Svgbob 0.7.6 的栅格图逐字节一致。
+使用断网 Chromium 在 1366 × 768、390 × 844 和 320 × 720 三种视口下分别下载九个示例。对「跨线与连接点」和「圆弧进度图」分别在编辑后、重置后各下载一次。每种视口 13 份，共 39 份下载，正文均与相同输入的 `toSvg` 及四后端验证程序输出一致。原始进度图在 CairoSVG 2.9.1 下也与 Svgbob 0.7.6 的栅格图逐字节一致。
 
 ## 中文排版与框线
 
@@ -106,7 +119,7 @@ CellNib 保留引号在原稿中各占的一列。最后一行的重音符保留
 
 1. 在源码仓库运行 `moon run tools/build-demo.mbtx`。构建完成后断网，用浏览器打开 `demo/index.html`。
 2. 选择「中文流程图」，预览显示 208 × 64。点击“下载 SVG”，再把「输入」改成「采集」并下载。点击“重置”后再次下载。
-3. 将原稿和重置图逐字节比较，再将改字后的下载与相同输入经 `toSvg` 及四后端 CLI 生成的 SVG 正文比较。三组对照都应相等。原稿在 CairoSVG 2.9.1 下也与 Rust 参考结果逐像素一致。[流程图原稿](fixtures/chinese-flow.bob) · [JavaScript 导出](../browser/export.mbt)
+3. 将原稿和重置图逐字节比较，再将改字后的下载与相同输入经 `toSvg` 及四后端验证程序 生成的 SVG 正文比较。三组对照都应相等。原稿在 CairoSVG 2.9.1 下也与 Rust 参考结果逐像素一致。[流程图原稿](fixtures/chinese-flow.bob) · [JavaScript 导出](../browser/export.mbt)
 
 ## 重新生成 Rust 参考图
 

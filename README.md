@@ -16,11 +16,23 @@ fn diagram() -> String {
 
 从源码运行 `moon run tools/build-demo.mbtx`，用浏览器打开 `demo/index.html`。九个示例中，默认展示 Google《Comprehensive Rust》的移动前栈堆图。选择「跨线与连接点」，可以比较相交的导线和实际连接的分支。选择「圆弧进度图」，可以看到 25%、50%、75% 和 100% 四个阶段。将圆内的「完成」改为「达标」，把 `#ccfbf1` 换成 `#fef3c7`，预览和下载的 SVG 会同步更新。[进度图原稿](verification/fixtures/arc-progress.bob) · [中文流程图](verification/fixtures/chinese-flow.bob) · [构建环境与步骤](#打开或构建浏览器演示)
 
-本地候选版 `0.3.0` 在 JavaScript、Native、Wasm 和 Wasm GC 上各通过 151 项测试。固定课程的 **28/28** 个图块与 Svgbob 0.7.6 在同一环境下逐像素一致，按原稿去重为 **24/24**。其中 Box 链表图的画布为 696 × 176 像素。[Box 字符原稿](verification/course/smart-pointers--box-2.bob) · [逐图对照报告](verification/course-report.md)
+本地候选版 `0.3.0` 在 JavaScript、Wasm 和 Wasm GC 上各通过 151 项测试，Native 通过 154 项，含 3 项命令行测试。固定课程的 **28/28** 个图块与 Svgbob 0.7.6 在同一环境下逐像素一致，按原稿去重为 **24/24**。其中 Box 链表图的画布为 696 × 176 像素。[Box 字符原稿](verification/course/smart-pointers--box-2.bob) · [逐图对照报告](verification/course-report.md)
 
 圆与圆弧专项通过 **250/250** 条上游记录，包括 22 个整圆和各 76 个四分之一圆弧、半圆弧、四分之三圆弧。相同原稿只测一次，去重后 **226/226** 份的画布、几何和像素与 Rust 一致。[圆弧专项报告](verification/circles-report.md)
 
 字符与连线专项通过 **202/202** 份输入，覆盖 93 个不同的 Unicode 字符和 109 份组合原稿。组合图形包含线圈、开关触点、共用标点的圆角和斜线分叉。[字符与连线报告](verification/strokes-report.md)
+
+### 在命令行生成 SVG
+
+从源码仓库根目录构建原生命令行工具。下面两条转换命令分别生成一张中文流程图和整套课程插图。
+
+```sh
+moon install ./cmd/cellnib --bin _build/bin
+_build/bin/cellnib verification/fixtures/chinese-flow.bob -o _build/flow.svg
+_build/bin/cellnib build -i verification/course -o _build/course
+```
+
+也可以将字符图通过管道传入。用 `--svgbob` 迁移旧图，用 `--scale 2` 放大两倍。[输入输出、样式和退出码](docs/cli.md) · [复核单图和批量结果](verification/README.md#原生命令行工具)
 
 ### 读取网格和图元
 
@@ -62,7 +74,7 @@ Rust 版 Svgbob 的在线编辑器会加载单独的 Wasm 模块，CellNib 的�
 | 后端 | 调用方式 |
 | --- | --- |
 | JavaScript | Rabbita 离线编辑器直接运行编译后的 JavaScript。运行 `moon build --target js --release browser` 可生成 ES 模块，网页和 Node.js 构建脚本都可导入 `toSvg` 并传入字符图文本。[JavaScript 接口](browser/export.mbt) |
-| Native | MoonBit 文档构建工具可直接调用 `@cellnib.to_svg`。仓库里的 `verification` 命令接受多行字符图，将 SVG 写到标准输出。[本地渲染入口](verification/main.mbt) |
+| Native | MoonBit 文档构建工具可直接调用 `@cellnib.to_svg`。已有构建脚本可通过 [cellnib 命令](docs/cli.md)读取文件或标准输入并生成 SVG。 |
 | Wasm、Wasm GC | 使用 MoonBit 的 `moonrun` 在两个后端运行渲染核心。课程栈堆图、Unicode FFI 图和中文流程图的 SVG 正文均与 JavaScript、Native 一致。[复核步骤](verification/README.md) |
 
 从仓库根目录运行以下命令，可以检查库、在四个后端运行同一组测试，并在本地生成样例 SVG。
@@ -70,7 +82,7 @@ Rust 版 Svgbob 的在线编辑器会加载单独的 Wasm 模块，CellNib 的�
 ```sh
 moon check
 moon test --target all
-moon run --target native verification -- "$(cat verification/fixtures/box-arrow.bob)"
+moon run --target native cmd/cellnib -- verification/fixtures/box-arrow.bob -o _build/box-arrow.svg
 ```
 
 每列宽 8 像素，每行高 16 像素。汉字与全角拉丁字母占两列，组合重音占零列，宽度有歧义的字符按一列处理。双引号内保留原文，后续连线按原稿列定位。将绘图字符放入双引号即可保留为文字。[字宽与框线测试](display_test.mbt)
@@ -163,14 +175,15 @@ Rabbita 0.17.2 负责页面、输入事件与状态更新。编辑器调用本�
 
 1. 在 CellNib 源码仓库根目录运行 `moon check`，生成 `_build/` 目录。
 2. 打开离线演示，选择方框与箭头示例，把框内的 `Cell` 改成 `Moon`，保持连线原样。点击“下载 SVG”，将下载的 `cellnib.svg` 保存到 `_build/`。
-3. 在仓库根目录运行以下命令。第一条命令在同一份样例上替换文字，用 Native 后端生成 SVG。第二条命令给网页文件补上命令行输出所带的末尾换行，然后逐字节比较。
+3. 在仓库根目录运行以下命令，用同样的文字生成 SVG，再与下载的文件逐字节比较。
 
 ```sh
-moon run --target native verification -- "$(sed 's/Cell/Moon/' verification/fixtures/box-arrow.bob)" > _build/box-arrow.cli.svg
-(cat _build/cellnib.svg && printf '\n') | cmp - _build/box-arrow.cli.svg
+moon install ./cmd/cellnib --bin _build/bin
+sed 's/Cell/Moon/' verification/fixtures/box-arrow.bob | _build/bin/cellnib -o _build/box-arrow.cli.svg
+cmp _build/cellnib.svg _build/box-arrow.cli.svg
 ```
 
-`cmp` 成功时无输出，退出码为 0。把 `--target native` 换成 `--target js`、`--target wasm` 或 `--target wasm-gc`，重复最后两条命令即可用同一份网页下载文件复核其他后端。
+`cmp` 成功时无输出，退出码为 0。另可使用 [verification 验证入口](verification/README.md#上游样例与四后端)对照四个后端。该入口通过 `println` 额外输出一个换行，正式命令和浏览器导出均保留库返回的 SVG 原文。
 
 ## 来源与授权
 
