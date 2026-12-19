@@ -1,4 +1,4 @@
-CellNib 0.5.0
+CellNib 0.5.1
 
 The “Before move to s2” and “After move to s2” diagram sources in the playground
 are from Comprehensive Rust, “Move Semantics”, Copyright 2023 Google LLC.
@@ -29,7 +29,7 @@ International Digital Economy Academy.
 https://github.com/moonbitlang/core
 https://github.com/moonbitlang/async
 
-MoonStyle 0.5.0
+MoonStyle 0.4.0
 https://github.com/lucavance/moonstyle
 
 MIT License
