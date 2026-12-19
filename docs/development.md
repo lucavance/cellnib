@@ -1,5 +1,13 @@
 # CellNib 开发路线
 
+## 0.4.0 Markdown 图块接入
+
+`parse_markdown` 提取 `bob` 和 `svgbob` 围栏并保留普通正文。原始围栏、图块正文、属性和行列范围都可读取。原生命令行工具增加 `markdown` 子命令，按图块顺序输出独立 SVG，不改写 Markdown。解析器和 CLI 覆盖多图、缩进、CRLF、空图块、更长围栏和未闭合错误。
+
+## 0.5.0 图元源区间
+
+`SourceSpan` 使用一基行号、零基 UTF-16 列号和半开范围。`Scene::annotated_elements` 与现有绘制顺序相同，为可见图元提供一个或多个来源范围。现有 `Element` 和 SVG 输出接口保持不变。
+
 ## 0.3.0 本地 HTTP 渲染服务
 
 从 `e433809` 继续，实现在 `0fee38f`。[cellnib serve](http.md) 在本机接收 UTF-8 原文，返回 SVG。服务和命令行共用渲染参数，单个请求可指定缩放和旧图排版。仅使用 MoonBit 标准库和现有渲染核心，模块依赖与公开接口不变。

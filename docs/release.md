@@ -1,0 +1,30 @@
+# CellNib 本地发布检查
+
+CellNib 当前没有公开 Git 仓库或远端发布目标。发布检查只生成本地候选包和本地 Git 标签，不推送代码，也不执行正式发布。
+
+当前候选版本为 `0.4.0`。`0.4.0` 记录 Markdown 图块接入，`0.5.0` 记录图元源区间映射。
+
+## 发布前检查
+
+在源码根目录运行以下命令。`moon check` 会确认开发构建规则生成的测试 fixture 已存在于工作树中。
+
+```sh
+moon check --no-mbti
+moon test --target all --deny-warn
+moon test scene.mbt.md --target all --deny-warn
+moon run tools/check-cli.mbtx
+moon run tools/check-http.mbtx
+moon run tools/check-course.mbtx
+moon run tools/check-upstream.mbtx
+moon run tools/check-upstream.mbtx -- --svgbob-text
+moon run tools/check-upstream.mbtx -- --circles
+moon run tools/check-upstream.mbtx -- --strokes
+moon run tools/build-demo.mbtx
+moon publish --dry-run
+```
+
+`moon publish --dry-run` 允许在没有 `repository` 字段时显示 warning。它必须完成发布包解压后的检查，不能出现 fixture 未绑定错误。
+
+## 本地标签
+
+所有门禁通过后创建本地版本标签，例如 `git tag -a v0.4.0 -m 'CellNib 0.4.0'` 和 `git tag -a v0.5.0 -m 'CellNib 0.5.0'`。没有远端时不要执行 `git push` 或正式 `moon publish`。

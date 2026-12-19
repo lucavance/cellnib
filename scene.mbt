@@ -15,6 +15,17 @@ pub struct Scene {
   elements : ReadOnlyArray[Element]
   legend : ReadOnlyArray[(String, String)]
   priv extra_markers : Bool
+  priv annotated : ReadOnlyArray[AnnotatedElement]
+}
+
+///|
+/// Return the visible elements together with source ranges from which they
+/// were recognized. The order and geometry match `elements`. A merged shape
+/// may contain multiple ranges in source order.
+pub fn Scene::annotated_elements(
+  self : Scene,
+) -> ReadOnlyArray[AnnotatedElement] {
+  self.annotated
 }
 
 ///|
@@ -164,6 +175,10 @@ pub fn parse(input : String, svgbob_text~ : Bool = false) -> Scene {
     templates=if grid.svgbob_text { templates } else { [] },
     ordered=grid.svgbob_text,
   )
+  let annotated = []
+  for element in elements {
+    annotated.push({ element, spans: grid.source_spans(element), })
+  }
   {
     grid: grid.source_grid(),
     width: grid.width,
@@ -171,5 +186,6 @@ pub fn parse(input : String, svgbob_text~ : Bool = false) -> Scene {
     elements,
     legend: ReadOnlyArray::from_array(grid.legend),
     extra_markers,
+    annotated: ReadOnlyArray::from_array(annotated),
   }
 }

@@ -123,6 +123,25 @@ async fn main {
   assert_eq(run(cli, ["build", "-i", tmp, "--scale", "2"]), "")
   assert_eq(@fs.read_text(out), run(cli, ["--scale=2", path]))
   assert_true(@fs.read_text(out) != expected)
+  let markdown = "# Diagram\r\n```bob theme=dark\r\n+--->\r\n```\r\ntext\r\n```svgbob legacy\r\nA--->B\r\n```\r\n"
+  let markdown_path = "\{tmp}/guide.md"
+  let markdown_out = "\{tmp}/guide-assets"
+  @fs.write_text(markdown_path, markdown)
+  assert_eq(run(cli, ["markdown", markdown_path, "-o", markdown_out]), "")
+  assert_eq(
+    @fs.read_text("\{markdown_out}/guide-1.svg"),
+    reference(lib, [], "+--->\n"),
+  )
+  assert_eq(
+    @fs.read_text("\{markdown_out}/guide-2.svg"),
+    reference(lib, ["--svgbob"], "A--->B\n"),
+  )
+  assert_eq(@fs.read_text(markdown_path), markdown)
+  @fs.write_text("\{tmp}/plain.md", "```rust\nhello\n```\n")
+  ignore(run(cli, ["markdown", "\{tmp}/plain.md", "-o", "\{tmp}/plain-out"], code=1))
+  @fs.write_text("\{tmp}/broken.md", "```bob\nA-->B\n")
+  ignore(run(cli, ["markdown", "\{tmp}/broken.md", "-o", "\{tmp}/broken-out"], code=1))
+  assert_true(!@fs.exists("\{tmp}/broken-out"))
   for
     args in [
       ["--bad"],

@@ -1,8 +1,14 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "lampclaw/cellnib"
 
+import {
+  "moonbitlang/core/debug",
+}
+
 // Values
 pub fn parse(String, svgbob_text? : Bool) -> Scene
+
+pub fn parse_markdown(String) -> MarkdownDocument raise
 
 pub fn render(String) -> Diagram
 
@@ -17,6 +23,11 @@ pub fn to_svg_with_svgbob_text(String, settings? : Settings) -> String
 // Errors
 
 // Types and methods
+pub struct AnnotatedElement {
+  element : Element
+  spans : ReadOnlyArray[SourceSpan]
+}
+
 #derive(Eq)
 pub enum Cell {
   Glyph(String, width~ : Int32)
@@ -47,6 +58,34 @@ pub enum Element {
   Text(Point, String, preserve~ : Bool)
 }
 
+pub struct MarkdownBlock {
+  index : Int32
+  language : MarkdownLanguage
+  info : String
+  attributes : String
+  body : String
+  raw : String
+  span : SourceSpan
+  body_span : SourceSpan
+}
+pub fn MarkdownBlock::input(Self) -> String
+
+pub struct MarkdownDocument {
+  parts : ReadOnlyArray[MarkdownPart]
+  blocks : ReadOnlyArray[MarkdownBlock]
+}
+
+#derive(Eq, @debug.Debug)
+pub enum MarkdownLanguage {
+  Bob
+  Svgbob
+}
+
+pub enum MarkdownPart {
+  Text(String)
+  Diagram(MarkdownBlock)
+}
+
 #derive(Eq)
 pub enum Marker {
   Open
@@ -68,6 +107,7 @@ pub struct Scene {
   legend : ReadOnlyArray[(String, String)]
   // private fields
 }
+pub fn Scene::annotated_elements(Self) -> ReadOnlyArray[AnnotatedElement]
 pub fn Scene::to_svg(Self, settings? : Settings, width? : Double, height? : Double) -> String
 
 pub(all) struct Settings {
@@ -83,6 +123,14 @@ pub(all) struct Settings {
   include_defs : Bool
 }
 pub fn Settings::default() -> Self
+
+#derive(Eq)
+pub struct SourceSpan {
+  start_line : Int32
+  start_column : Int32
+  end_line : Int32
+  end_column : Int32
+}
 
 // Type aliases
 
