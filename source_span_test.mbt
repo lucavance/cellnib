@@ -54,6 +54,11 @@ test "exact source mapping excludes unrelated rows and box contents" {
       )
     }
   }
+  let line = @cellnib.parse("A-->B")
+    .annotated_elements()
+    .filter(item => item.element is Line(_, _, ..))
+  assert_true(line.length() > 0)
+  assert_true(line.all(item => item.spans.all(span => span.start_line == 1)))
 }
 
 ///|

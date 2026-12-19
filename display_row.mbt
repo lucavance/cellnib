@@ -5,6 +5,7 @@ priv struct DisplayRow {
   source : Array[Char]
   cells : Array[Char]
   offsets : Array[Int32]
+  utf16_offsets : Array[Int32]
 }
 
 ///|
@@ -25,6 +26,10 @@ fn DisplayRow::from_line(
 ) -> DisplayRow {
   let cells = []
   let offsets = []
+  let utf16_offsets = [0]
+  for ch in source {
+    utf16_offsets.push(utf16_offsets.last().unwrap() + ch.utf16_len())
+  }
   let mut i = 0
   while !svgbob_text && i < source.length() && display_width(source[i]) == 0 {
     i += 1
@@ -53,7 +58,7 @@ fn DisplayRow::from_line(
     }
   }
   offsets.push(source.length())
-  { source, cells, offsets, }
+  { source, cells, offsets, utf16_offsets, }
 }
 
 ///|

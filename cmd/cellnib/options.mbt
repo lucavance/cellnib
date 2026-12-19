@@ -4,7 +4,7 @@
 // Changes: Luca, 2026. Parse options with MoonBit and expose both text modes.
 
 ///|
-const Version = "0.5.1"
+const Version = "0.5.3"
 
 ///|
 fn command() -> @argparse.Command {

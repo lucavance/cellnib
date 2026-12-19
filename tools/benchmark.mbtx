@@ -1,0 +1,48 @@
+---
+import {
+  "moonbitlang/core/async" @_,
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/bench",
+}
+---
+
+async fn main {
+  let tmp = @fs.tmpdir(prefix="cellnib-benchmark")
+  defer @fs.remove(tmp, recursive=true)
+  let installed = @process.run(
+    "moon",
+    ["install", "./cmd/cellnib", "--bin", tmp],
+    stdout=Collect,
+    stderr=Collect,
+  )
+  guard installed.exit_code == 0 else {
+    fail(installed.stderr_text())
+  }
+  let fixtures = [
+    "verification/course/smart-pointers--trait-objects-1.bob",
+    "verification/course/idiomatic--leveraging-the-type-system--typestate-pattern--typestate-generics--complete-2.bob",
+    "verification/course/unsafe-deep-dive--introduction--definition-1.bob",
+  ]
+  for fixture in fixtures {
+    let samples = []
+    for _ in 0..<5 {
+      let started = @bench.monotonic_clock_start()
+      let result = @process.run(
+        "\{tmp}/cellnib",
+        [fixture, "-o", "\{tmp}/out.svg"],
+        stdout=Collect,
+        stderr=Collect,
+      )
+      guard result.exit_code == 0 else { fail(result.stderr_text()) }
+      samples.push(@bench.monotonic_clock_end(started))
+    }
+    let output = StringBuilder()
+    for i, value in samples {
+      if i > 0 { output.write_char(',') }
+      // monotonic_clock_end returns microseconds. Report milliseconds.
+      output.write_string((value / 1000.0).to_string())
+    }
+    println("\{fixture} samples_ms=\{output}")
+  }
+}

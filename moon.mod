@@ -1,6 +1,6 @@
 name = "lampclaw/cellnib"
 
-version = "0.5.1"
+version = "0.5.3"
 
 readme = "README.md"
 

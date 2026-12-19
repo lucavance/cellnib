@@ -41,11 +41,7 @@ fn SourceSpan::before(a : SourceSpan, b : SourceSpan) -> Bool {
 ///|
 fn DisplayRow::utf16_offset(self : DisplayRow, codepoint : Int32) -> Int32 {
   let end = codepoint.min(self.source.length()).max(0)
-  let mut offset = 0
-  for i in 0..<end {
-    offset += self.source[i].utf16_len()
-  }
-  offset
+  self.utf16_offsets[end]
 }
 
 ///|
@@ -283,7 +279,7 @@ fn Grid::text_source_spans(
   } else {
     @unicodewidth.str_width(label)
   }
-  let first = if preserve { col } else { col }
+  let first = col
   let last = if preserve { col + width + 2 } else { col + width }
   self.source_cell_span(spans, first, row)
   if row >= 0 && row < self.rows.length() {

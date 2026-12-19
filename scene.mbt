@@ -15,7 +15,9 @@ pub struct Scene {
   elements : ReadOnlyArray[Element]
   legend : ReadOnlyArray[(String, String)]
   priv extra_markers : Bool
-  priv annotated : ReadOnlyArray[AnnotatedElement]
+  // Keep the recognition grid for on-demand source mapping. Ordinary SVG
+  // rendering does not pay for annotation construction.
+  priv source : Grid
 }
 
 ///|
@@ -25,7 +27,11 @@ pub struct Scene {
 pub fn Scene::annotated_elements(
   self : Scene,
 ) -> ReadOnlyArray[AnnotatedElement] {
-  self.annotated
+  let annotated = []
+  for element in self.elements {
+    annotated.push({ element, spans: self.source.source_spans(element), })
+  }
+  ReadOnlyArray::from_array(annotated)
 }
 
 ///|
@@ -175,10 +181,6 @@ pub fn parse(input : String, svgbob_text~ : Bool = false) -> Scene {
     templates=if grid.svgbob_text { templates } else { [] },
     ordered=grid.svgbob_text,
   )
-  let annotated = []
-  for element in elements {
-    annotated.push({ element, spans: grid.source_spans(element), })
-  }
   {
     grid: grid.source_grid(),
     width: grid.width,
@@ -186,6 +188,6 @@ pub fn parse(input : String, svgbob_text~ : Bool = false) -> Scene {
     elements,
     legend: ReadOnlyArray::from_array(grid.legend),
     extra_markers,
-    annotated: ReadOnlyArray::from_array(annotated),
+    source: grid,
   }
 }
