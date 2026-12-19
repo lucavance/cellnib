@@ -4,7 +4,7 @@ A MoonBit port of Svgbob for rendering ASCII and Unicode diagrams as SVG.
 
 CellNib 将字符图渲染为 SVG。**MoonBit 可以把同一份渲染核心编译为 JavaScript、原生代码（Native）、Wasm 和 Wasm GC。** 浏览器中的离线编辑器、Node.js 文档脚本和原生构建工具可以共用这套渲染规则。[各后端的调用方式](#渲染后端)
 
-当前候选版为 `lampclaw/cellnib@0.8.0`。`to_svg(input : String) -> String` 接收多行字符图。支持跨线弧、多向节点、单线、双线和混合框线、圆角框、整圆、圆弧、分支、直向与斜向箭头、虚线、圆形与方形端点和双引号文字。中文标签可与 ASCII 连线混排。闭合方框会合并为 SVG 矩形，共用框边和带分支的连接点则保留独立线段。
+当前候选版为 `lampclaw/cellnib@0.9.0`。`to_svg(input : String) -> String` 接收多行字符图。支持跨线弧、多向节点、单线、双线和混合框线、圆角框、整圆、圆弧、分支、直向与斜向箭头、虚线、圆形与方形端点和双引号文字。中文标签可与 ASCII 连线混排。闭合方框会合并为 SVG 矩形，共用框边和带分支的连接点则保留独立线段。
 
 ```moonbit
 fn diagram() -> String {
@@ -16,7 +16,7 @@ fn diagram() -> String {
 
 从源码运行 `moon run tools/build-demo.mbtx`，用浏览器打开 `demo/index.html`。九个示例中，默认展示 Google《Comprehensive Rust》的移动前栈堆图。选择「跨线与连接点」，可以比较相交的导线和实际连接的分支。选择「圆弧进度图」，可以看到 25%、50%、75% 和 100% 四个阶段。将圆内的「完成」改为「达标」，把 `#ccfbf1` 换成 `#fef3c7`，预览和下载的 SVG 会同步更新。[进度图原稿](verification/fixtures/arc-progress.bob) · [中文流程图](verification/fixtures/chinese-flow.bob) · [构建环境与步骤](#打开或构建浏览器演示)
 
-本地候选版 `0.8.0` 在 JavaScript、Wasm 和 Wasm GC 上各通过 165 项测试，Native 通过 170 项，含 Markdown、源区间、命令行与服务测试。固定课程的 **28/28** 个图块与 Svgbob 0.7.6 在同一环境下逐像素一致，按原稿去重为 **24/24**。其中 Box 链表图的画布为 696 × 176 像素。[Box 字符原稿](verification/course/smart-pointers--box-2.bob) · [逐图对照报告](verification/course-report.md)
+本地候选版 `0.9.0` 在 JavaScript、Wasm 和 Wasm GC 上各通过 165 项测试，Native 通过 170 项，含 Markdown、源区间、命令行与服务测试。固定课程的 **28/28** 个图块与 Svgbob 0.7.6 在同一环境下逐像素一致，按原稿去重为 **24/24**。其中 Box 链表图的画布为 696 × 176 像素。[Box 字符原稿](verification/course/smart-pointers--box-2.bob) · [逐图对照报告](verification/course-report.md)
 
 圆与圆弧专项通过 **250/250** 条上游记录，包括 22 个整圆和各 76 个四分之一圆弧、半圆弧、四分之三圆弧。相同原稿只测一次，去重后 **226/226** 份的画布、几何和像素与 Rust 一致。[圆弧专项报告](verification/circles-report.md)
 

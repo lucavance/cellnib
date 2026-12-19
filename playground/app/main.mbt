@@ -33,8 +33,35 @@ fn toolbar(
   emit : @rabbita.Emit[Msg],
   example : Example,
   url : String,
+  mode : Mode,
 ) -> @rabbita.Html {
   @html.div(attrs=@css.attrs(@styles.toolbar), [
+    @html.div(attrs=@css.attrs(@styles.examples), [
+      @html.button(
+        type_="button",
+        on_click=emit(SetMode(DiagramMode)),
+        attrs=@css.attrs(@styles.reset),
+        text(
+          if mode is DiagramMode {
+            "字符图 · 当前"
+          } else {
+            "字符图"
+          },
+        ),
+      ),
+      @html.button(
+        type_="button",
+        on_click=emit(SetMode(MarkdownMode)),
+        attrs=@css.attrs(@styles.reset),
+        text(
+          if mode is MarkdownMode {
+            "Markdown · 当前"
+          } else {
+            "Markdown"
+          },
+        ),
+      ),
+    ]),
     @html.div(attrs=@css.attrs(@styles.examples), [
       @html.label(for_="example", text("示例")),
       @html.select(
@@ -87,9 +114,20 @@ fn toolbar(
             selected=example == SignalCrossing,
             text("跨线与连接点"),
           ),
+          @html.option(
+            value="markdown-guide",
+            selected=example == MarkdownGuide,
+            text("Markdown 多图块"),
+          ),
         ],
       ),
     ]),
+    @html.button(
+      type_="button",
+      on_click=emit(ToggleLayout),
+      attrs=@css.attrs(@styles.reset),
+      text(if mode is DiagramMode { "默认排版" } else { "Markdown 图块" }),
+    ),
     @html.a(
       id="download",
       href=url,
@@ -143,7 +181,7 @@ fn editor(emit : @rabbita.Emit[Msg], source : String) -> @rabbita.Html {
 }
 
 ///|
-fn preview(diagram : @cellnib.Diagram, url : String) -> @rabbita.Html {
+fn preview(width : Int32, height : Int32, url : String) -> @rabbita.Html {
   @html.section(
     attrs=@css.attrs(
       @styles.panel,
@@ -163,7 +201,7 @@ fn preview(diagram : @cellnib.Diagram, url : String) -> @rabbita.Html {
             @styles.dimensions,
             base=@html.Attrs::build().aria_live("off"),
           ),
-          text("\{diagram.width} × \{diagram.height}"),
+          text("\{width} × \{height}"),
         ),
       ]),
       @html.div(
@@ -175,7 +213,7 @@ fn preview(diagram : @cellnib.Diagram, url : String) -> @rabbita.Html {
           id="image",
           src=url,
           alt="当前字符图的渲染结果",
-          width=diagram.width * 5 / 2,
+          width=width * 5 / 2,
           attrs=@css.attrs(@styles.image),
         ),
       ),
@@ -184,10 +222,159 @@ fn preview(diagram : @cellnib.Diagram, url : String) -> @rabbita.Html {
 }
 
 ///|
+/// Keep element inspection read-only. Selecting an item only changes which
+/// source lines are marked in the inspector below the preview.
+fn element_kind(element : @cellnib.Element) -> String {
+  match element {
+    Line(_, _, ..) => "line"
+    Arc(_, _, ..) => "arc"
+    Rectangle(_, ..) => "rectangle"
+    Circle(_, ..) => "circle"
+    Polygon(_) => "polygon"
+    Text(_, _, ..) => "text"
+  }
+}
+
+///|
+fn source_lines(
+  source : String,
+  spans : ReadOnlyArray[@cellnib.SourceSpan],
+) -> @rabbita.Html {
+  let lines = []
+  for line_number, line in source.split("\n") {
+    let highlighted = spans.any(span => {
+      let line_index = line_number + 1
+      line_index >= span.start_line && line_index <= span.end_line
+    })
+    let prefix = if highlighted { "▶ " } else { "  " }
+    lines.push(
+      @html.div(attrs=@css.attrs(@styles.editor), [
+        text(prefix + "\{line_number + 1}: " + line.to_owned()),
+      ]),
+    )
+  }
+  @html.div(attrs=@css.attrs(@styles.editor), lines)
+}
+
+///|
+fn inspector(
+  emit : @rabbita.Emit[Msg],
+  source : String,
+  scene : @cellnib.Scene,
+  selected : Int32?,
+) -> @rabbita.Html {
+  let annotated = scene.annotated_elements()
+  let entries = []
+  for index, item in annotated {
+    let marker = if selected == Some(index) { "● " } else { "○ " }
+    entries.push(
+      @html.button(
+        type_="button",
+        on_click=emit(Inspect(Some(index))),
+        attrs=@css.attrs(@styles.reset),
+        [text("\{marker}\{index + 1}. \{element_kind(item.element)}")],
+      ),
+    )
+  }
+  let spans = match selected {
+    Some(index) if index >= 0 && index < annotated.length() =>
+      annotated[index].spans
+    _ => []
+  }
+  @html.section(attrs=@css.attrs(@styles.panel), [
+    @html.div(attrs=@css.attrs(@styles.panelHead), [
+      @html.h2(attrs=@css.attrs(@styles.panelTitle), text("图元与来源")),
+      text("\{annotated.length()} 个图元"),
+    ]),
+    @html.div(attrs=@css.attrs(@styles.examples), entries),
+    source_lines(source, spans),
+  ])
+}
+
+///|
+fn markdown_cards(document : @cellnib.MarkdownDocument) -> @rabbita.Html {
+  let cards = []
+  for block in document.blocks {
+    let legacy = block.language is @cellnib.MarkdownLanguage::Svgbob
+    let scene = @cellnib.parse(block.input(), svgbob_text=legacy)
+    let svg = scene.to_svg()
+    let url = "data:image/svg+xml;base64=" + @base64.encode(@utf8.encode(svg))
+    let language = if legacy { "svgbob" } else { "bob" }
+    cards.push(
+      @html.section(attrs=@css.attrs(@styles.panel), [
+        @html.h3(
+          attrs=@css.attrs(@styles.panelTitle),
+          text(
+            "图块 \{block.index + 1} · \{language} · \{scene.width} × \{scene.height}",
+          ),
+        ),
+        @html.img(
+          src=url,
+          alt="Markdown 图块 \{block.index + 1}",
+          width=scene.width * 5 / 2,
+          attrs=@css.attrs(@styles.image),
+        ),
+      ]),
+    )
+  }
+  @html.div(attrs=@css.attrs(@styles.workbench), cards)
+}
+
+///|
+fn markdown_inspector(
+  source : String,
+  document : @cellnib.MarkdownDocument,
+) -> @rabbita.Html {
+  let rows = []
+  for block in document.blocks {
+    let spans = ReadOnlyArray::from_array([block.span])
+    rows.push(
+      @html.div(attrs=@css.attrs(@styles.examples), [
+        text(
+          "图块 \{block.index + 1} · \{if block.language is @cellnib.MarkdownLanguage::Bob { "bob" } else { "svgbob" }} · \{block.span.start_line}–\{block.span.end_line}",
+        ),
+        source_lines(source, spans),
+      ]),
+    )
+  }
+  @html.section(attrs=@css.attrs(@styles.panel), [
+    @html.div(attrs=@css.attrs(@styles.panelHead), [
+      @html.h2(attrs=@css.attrs(@styles.panelTitle), text("Markdown 来源")),
+      text("\{document.blocks.length()} 个图块"),
+    ]),
+    @html.div(attrs=@css.attrs(@styles.examples), rows),
+  ])
+}
+
+///|
 fn view(emit : @rabbita.Emit[Msg], model : Model) -> @rabbita.Html {
-  let diagram = @cellnib.render(model.source)
-  let url = "data:image/svg+xml;base64," +
-    @base64.encode(@utf8.encode(diagram.svg))
+  let scene = @cellnib.parse(model.source, svgbob_text=model.svgbob_text)
+  let svg = scene.to_svg()
+  let url = "data:image/svg+xml;base64," + @base64.encode(@utf8.encode(svg))
+  let content = match model.mode {
+    DiagramMode =>
+      @html.div(attrs=@css.attrs(@styles.workbench), [
+        editor(emit, model.source),
+        preview(scene.width, scene.height, url),
+        inspector(emit, model.source, scene, model.selected_element),
+      ])
+    MarkdownMode => {
+      let document = @cellnib.parse_markdown(model.source) catch {
+        err =>
+          return @html.div([
+            editor(emit, model.source),
+            @html.div(attrs=@css.attrs(@styles.panel), [
+              text("Markdown 解析失败：\{err}"),
+            ]),
+          ])
+      }
+      @html.div(attrs=@css.attrs(@styles.workbench), [
+        editor(emit, model.source),
+        markdown_cards(document),
+        markdown_inspector(model.source, document),
+      ])
+    }
+  }
   @html.div([
     masthead(),
     @html.main_(
@@ -213,14 +400,13 @@ fn view(emit : @rabbita.Emit[Msg], model : Model) -> @rabbita.Html {
                 "输入信号在圆点处分到 TX 和 LOG。时钟线跨过输入线，单独通往 SYNC。"
               Pipeline | Branch =>
                 "编辑左侧的字符图，右侧预览会同步更新。"
+              MarkdownGuide =>
+                "Markdown 图块按顺序渲染，图块来源行保持只读高亮。"
             },
           ),
         ]),
-        toolbar(emit, model.example, url),
-        @html.div(attrs=@css.attrs(@styles.workbench), [
-          editor(emit, model.source),
-          preview(diagram, url),
-        ]),
+        toolbar(emit, model.example, url, model.mode),
+        content,
         @html.footer(attrs=@css.attrs(@styles.footer), [
           @html.a(
             href="LICENSE",
