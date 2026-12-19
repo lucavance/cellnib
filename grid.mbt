@@ -11,6 +11,9 @@ priv struct Grid {
   junctions : Map[(Int32, Int32), Char]
   literals : Array[(Int32, Int32, String)]
   legend : Array[(String, String)]
+  // Curves consume their recognition cells. Keep their source ownership so
+  // annotated elements do not have to rediscover those cells by geometry.
+  source_regions : Array[(Element, Array[(Int32, Int32)])]
   width : Int32
   height : Int32
 }
@@ -66,6 +69,7 @@ fn Grid::from_text(input : String, svgbob_text~ : Bool = false) -> Grid {
     junctions: Map([]),
     literals,
     legend,
+    source_regions: [],
     width: (last_column + 2) * CellWidth,
     height: (last_row + 2) * CellHeight,
   }

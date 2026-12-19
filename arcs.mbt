@@ -117,10 +117,25 @@ fn Grid::extract_arcs(
       self.consume_curve(col, row, pattern.cells)
       let x = col * CellWidth
       let y = row * CellHeight
+      let start = (x + pattern.start.0, y + pattern.start.1)
+      let end = (x + pattern.end.0, y + pattern.end.1)
+      let cells = pattern.cells.map(cell => (col + cell.0, row + cell.1))
+      self.source_regions.push(
+        (
+          Arc(
+            point(start.0, start.1),
+            point(end.0, end.1),
+            radius=pattern.radius,
+            large=pattern.large,
+            sweep=pattern.sweep,
+          ),
+          cells,
+        ),
+      )
       fragments.push(
         Arc(
-          (x + pattern.start.0, y + pattern.start.1),
-          (x + pattern.end.0, y + pattern.end.1),
+          start,
+          end,
           pattern.radius,
           large=pattern.large,
           sweep=pattern.sweep,

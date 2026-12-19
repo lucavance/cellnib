@@ -64,6 +64,18 @@ fn DisplayRow::label(self : DisplayRow, first : Int32, end : Int32) -> String {
 }
 
 ///|
+/// The original base character for a display cell, before recognition
+/// consumes a curve or quoted literal. Continuation cells have no character
+/// of their own.
+fn DisplayRow::original_char(self : DisplayRow, index : Int32) -> Char? {
+  guard index >= 0 && index + 1 < self.offsets.length() else { return None }
+  let start = self.offsets[index]
+  let end = self.offsets[index + 1]
+  guard start < end && start < self.source.length() else { return None }
+  Some(self.source[start])
+}
+
+///|
 fn DisplayRow::is_wide(self : DisplayRow, index : Int32) -> Bool {
   index + 1 < self.cells.length() &&
   self.offsets[index + 1] == self.offsets[index + 2]
