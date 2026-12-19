@@ -11,7 +11,7 @@ moon install ./cmd/cellnib --bin _build/bin
 _build/bin/cellnib serve --port 3000
 ```
 
-在同一目录打开第二个终端。第一条请求返回 `cellnib 0.7.0`。第二条把中文流程图渲染为 416 × 128 像素的 SVG。第三条用兼容模式渲染旧图。
+在同一目录打开第二个终端。第一条请求返回 `cellnib 0.8.0`。第二条把中文流程图渲染为 416 × 128 像素的 SVG。第三条用兼容模式渲染旧图。
 
 ```sh
 curl -fsS http://127.0.0.1:3000/

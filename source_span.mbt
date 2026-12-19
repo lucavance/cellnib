@@ -188,7 +188,9 @@ fn Grid::line_source_spans(
   if y1 == y2 {
     let row = y1 / CellHeight
     guard row >= 0 && row < self.rows.length() else { return }
-    for x in 0..<self.rows[row].cells.length() {
+    let first = (left / CellWidth - 1).max(0)
+    let end = (right / CellWidth + 2).min(self.rows[row].cells.length())
+    for x in first..<end {
       let cell_left = x * CellWidth
       let cell_right = cell_left + CellWidth
       if cell_right >= left &&
@@ -200,7 +202,9 @@ fn Grid::line_source_spans(
     }
   } else if x1 == x2 {
     let col = x1 / CellWidth
-    for y in 0..<self.rows.length() {
+    let first = (top / CellHeight - 1).max(0)
+    let end = (bottom / CellHeight + 2).min(self.rows.length())
+    for y in first..<end {
       let cell_top = y * CellHeight
       let cell_bottom = cell_top + CellHeight
       if cell_bottom >= top &&
@@ -214,11 +218,9 @@ fn Grid::line_source_spans(
     // Diagonal fragments occupy one cell per row. Restrict candidates to the
     // fragment box and require the original diagonal glyph, so nearby labels
     // and the interior of a box are never attributed to the stroke.
-    for y in 0..<self.rows.length() {
-      let cell_top = y * CellHeight
-      if cell_top > bottom || cell_top + CellHeight < top {
-        continue
-      }
+    let first_row = (top / CellHeight - 1).max(0)
+    let end_row = (bottom / CellHeight + 2).min(self.rows.length())
+    for y in first_row..<end_row {
       for x in 0..<self.rows[y].cells.length() {
         let cell_left = x * CellWidth
         if cell_left > right || cell_left + CellWidth < left {
@@ -313,30 +315,32 @@ fn Grid::outline_source_spans(
   let right = left + width
   let bottom = top + height
   // Horizontal edges are on cell centres at the top and bottom rows.
-  for y in 0..<self.rows.length() {
-    let cy = y * CellHeight + CellHeight / 2
-    if cy != top && cy != bottom {
-      continue
-    }
-    for x in 0..<self.rows[y].cells.length() {
+  for edge_y in [top, bottom] {
+    let row = (edge_y - CellHeight / 2) / CellHeight
+    guard row >= 0 && row < self.rows.length() else { continue }
+    let first = (left / CellWidth - 1).max(0)
+    let end = (right / CellWidth + 2).min(self.rows[row].cells.length())
+    for x in first..<end {
       let cell_left = x * CellWidth
       if cell_left + CellWidth >= left &&
         cell_left <= right &&
-        self.source_char(x, y) is Some(ch) &&
+        self.source_char(x, row) is Some(ch) &&
         source_horizontal_char(ch) {
-        self.source_cell_span(spans, x, y)
+        self.source_cell_span(spans, x, row)
       }
     }
   }
   // Vertical edges are on cell centres at the left and right columns.
-  for y in 0..<self.rows.length() {
-    let cy = y * CellHeight + CellHeight / 2
-    if cy < top || cy > bottom {
-      continue
-    }
-    for x in 0..<self.rows[y].cells.length() {
-      let cx = x * CellWidth + CellWidth / 2
-      if (cx == left || cx == right) &&
+  let first_row = (top / CellHeight - 1).max(0)
+  let end_row = (bottom / CellHeight + 2).min(self.rows.length())
+  let columns = [
+    (left - CellWidth / 2) / CellWidth,
+    (right - CellWidth / 2) / CellWidth,
+  ]
+  for y in first_row..<end_row {
+    for x in columns {
+      if x >= 0 &&
+        x < self.rows[y].cells.length() &&
         self.source_char(x, y) is Some(ch) &&
         source_vertical_char(ch) {
         self.source_cell_span(spans, x, y)
@@ -362,16 +366,12 @@ fn Grid::polygon_source_spans(
     top = top.min(p.y.to_int())
     bottom = bottom.max(p.y.to_int())
   }
-  for y in 0..<self.rows.length() {
-    let cy = y * CellHeight + CellHeight / 2
-    if cy < top || cy > bottom {
-      continue
-    }
-    for x in 0..<self.rows[y].cells.length() {
-      let cx = x * CellWidth + CellWidth / 2
-      if cx < left || cx > right {
-        continue
-      }
+  let first_row = (top / CellHeight - 1).max(0)
+  let end_row = (bottom / CellHeight + 2).min(self.rows.length())
+  for y in first_row..<end_row {
+    let first_col = (left / CellWidth - 1).max(0)
+    let end_col = (right / CellWidth + 2).min(self.rows[y].cells.length())
+    for x in first_col..<end_col {
       if self.source_char(x, y) is Some(ch) &&
         (
           source_diagonal_char(ch) ||

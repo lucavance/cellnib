@@ -26,3 +26,9 @@ zero-based index. Blocks retain the language, information string,
 attributes, body, raw fence, and both source spans.
 
 ## JavaScript
+
+浏览器包导出 toSvg、parseJson、parseJsonWithSvgbobText 和
+parseMarkdownJson。parseJson 的第二个参数可省略，省略时使用默认文字排版。
+两个场景函数返回 cellnib.scene.v1，Markdown 函数返回
+cellnib.markdown.v1。未闭合的 Markdown 围栏会返回带 Markdown schema
+和 error 字段的对象。
