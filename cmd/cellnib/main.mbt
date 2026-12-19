@@ -15,10 +15,12 @@ fn Renderer::svg(self : Renderer, input : String) -> String {
 }
 
 ///|
-fn Renderer::svg_mode(self : Renderer, input : String, svgbob_text : Bool) -> String {
-  @diagram.parse(input, svgbob_text=svgbob_text).to_svg(
-    settings=self.settings,
-  )
+fn Renderer::svg_mode(
+  self : Renderer,
+  input : String,
+  svgbob_text : Bool,
+) -> String {
+  @diagram.parse(input, svgbob_text~).to_svg(settings=self.settings)
 }
 
 ///|
@@ -102,7 +104,9 @@ async fn Renderer::build(self : Renderer, args : @argparse.Matches) -> Unit {
 /// atomically written SVG. The Markdown source is never rewritten.
 async fn Renderer::markdown(self : Renderer, args : @argparse.Matches) -> Unit {
   let input = value(args, "input").unwrap_or("")
-  guard !input.is_empty() else { raise Failure("markdown requires an input file") }
+  guard !input.is_empty() else {
+    raise Failure("markdown requires an input file")
+  }
   let document = @diagram.parse_markdown(read_input(input))
   guard !document.blocks.is_empty() else {
     raise Failure("no bob or svgbob fences in \{input}")
@@ -110,20 +114,54 @@ async fn Renderer::markdown(self : Renderer, args : @argparse.Matches) -> Unit {
   let source_path = @path.Path(input)
   let basename = source_path.basename().to_owned()
   let stem = basename.strip_suffix(".md").unwrap_or(basename[:]).to_owned()
-  let out = @path.Path(value(args, "outdir").unwrap_or(
-    (source_path.dirname() / @path.Path(stem + ".cellnib")).to_string(),
-  ))
+  let out = @path.Path(
+    value(args, "outdir").unwrap_or(
+      (source_path.dirname() / @path.Path(stem + ".cellnib")).to_string(),
+    ),
+  )
   let rendered = []
   for block in document.blocks {
     let legacy = self.svgbob_text ||
-      (block.language is @diagram.MarkdownLanguage::Svgbob)
+      block.language is @diagram.MarkdownLanguage::Svgbob
     let svg = self.svg_mode(block.input(), legacy)
     rendered.push((block.index, svg))
   }
-  @fs.mkdir(out.to_string(), recursive=true, allow_existing=true)
+  // Render into a sibling staging directory first. This keeps an existing
+  // output directory untouched when file creation or rendering fails midway,
+  // and gives the commit phase a complete, deterministic set of files.
+  let parent = out.dirname()
+  @fs.mkdir(parent.to_string(), recursive=true, allow_existing=true)
+  guard @env.rand(12) is Some(nonce) else {
+    raise Failure("cannot generate a temporary Markdown output directory")
+  }
+  let staging = (parent /
+  @path.Path(".cellnib-\{out.basename()}-\{@hex.encode(nonce)}.tmp")).to_string()
+  @fs.mkdir(staging, recursive=false, allow_existing=false)
+  defer @fs.remove(staging, recursive=true, allow_missing=true)
   for (index, svg) in rendered {
-    let target = (out / @path.Path("\{stem}-\{index + 1}.svg")).to_string()
-    write_svg(target, svg, None)
+    let target = @path.Path(staging) / @path.Path("\{stem}-\{index + 1}.svg")
+    write_svg(target.to_string(), svg, None)
+  }
+  // Validate every destination before replacing any of them. The final rename
+  // is atomic per file and never exposes a partially written SVG.
+  @fs.mkdir(out.to_string(), recursive=true, allow_existing=true)
+  for block in document.blocks {
+    let target = (out / @path.Path("\{stem}-\{block.index + 1}.svg")).to_string()
+    let existing = Some(@fs.kind(target, follow_symlink=false)) catch {
+      @os_error.OsError(NotFound, ..) => None
+      err => raise err
+    }
+    if existing is Some(kind) {
+      guard kind == Regular else {
+        raise Failure("expected a regular output file: {target}")
+      }
+    }
+  }
+  for block in document.blocks {
+    let staged = (@path.Path(staging) /
+    @path.Path("\{stem}-\{block.index + 1}.svg")).to_string()
+    let target = (out / @path.Path("\{stem}-\{block.index + 1}.svg")).to_string()
+    @fs.rename(staged, target)
   }
 }
 

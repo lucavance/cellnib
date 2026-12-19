@@ -29,6 +29,7 @@ test "markdown supports svgbob, indentation, and empty blocks" {
   assert_true(document.blocks[0].language is @cellnib.MarkdownLanguage::Svgbob)
   assert_eq(document.blocks[0].body, "  A-->B\n")
   assert_eq(document.blocks[0].input(), "  A-->B\n")
+  assert_eq(document.blocks[0].span.start_column, 2)
   assert_eq(document.blocks[0].body_span.start_line, 2)
   assert_eq(document.blocks[1].body, "")
   assert_eq(document.blocks[1].input(), "")
@@ -56,6 +57,30 @@ test "markdown uses a matching longer fence and ignores ordinary fences" {
 }
 
 ///|
+test "markdown leaves an unlabelled fence and nested supported-looking lines alone" {
+  let source = "before\n```\n```bob\nA-->B\n```\n```\nafter\n"
+  let document = @cellnib.parse_markdown(source)
+  assert_eq(document.blocks.length(), 0)
+  assert_eq(document.parts.length(), 1)
+  guard document.parts[0] is Text(text) else { fail("missing ordinary text") }
+  assert_eq(text, source)
+}
+
+///|
+test "markdown requires a lowercase first information token" {
+  let source = "```BOB\nA-->B\n```\n```bobish\nC-->D\n```\n``` bob class=wide\nE-->F\n```\n"
+  let document = @cellnib.parse_markdown(source)
+  assert_eq(document.blocks.length(), 1)
+  assert_eq(document.blocks[0].info, "bob class=wide")
+  assert_eq(document.blocks[0].attributes, "class=wide")
+  guard document.parts[0] is Text(prefix) else {
+    fail("missing ordinary prefix")
+  }
+  assert_true(prefix.contains("```BOB"))
+  assert_true(prefix.contains("```bobish"))
+}
+
+///|
 test "markdown reports an unclosed supported fence" {
   let result = try {
     ignore(@cellnib.parse_markdown("head\n```bob\nA-->B\n"))
@@ -65,4 +90,25 @@ test "markdown reports an unclosed supported fence" {
   }
   guard result is Some(message) else { fail("expected an error") }
   assert_true(message.contains("line 2"))
+}
+
+///|
+test "markdown JSON retains lossless parts and source ranges" {
+  let fence = String::from_array(['\u{60}', '\u{60}', '\u{60}'])
+  let source = "before\n" + fence + "svgbob legacy\nA-->\n" + fence + "\nafter"
+  let document = @cellnib.parse_markdown(source)
+  let encoded = document.to_json()
+  assert_true(
+    encoded.has_prefix("{\"schema\":\"cellnib.markdown.v1\",\"parts\":["),
+  )
+  assert_true(encoded.contains("\"kind\":\"text\",\"text\":\"before\\n\""))
+  assert_true(encoded.contains("\"kind\":\"diagram\",\"index\":0"))
+  assert_true(encoded.contains("\"language\":\"svgbob\""))
+  assert_true(encoded.contains("\"attributes\":\"legacy\""))
+  assert_true(encoded.contains("\"start_line\":2"))
+  assert_true(encoded.contains("\"body\":\"A-->\\n\""))
+  assert_true(
+    encoded.find("\"parts\":").unwrap() < encoded.find("\"blocks\":").unwrap(),
+  )
+  assert_eq(document.to_json(), encoded)
 }

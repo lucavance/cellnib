@@ -27,7 +27,8 @@ cellnib markdown guide.md -o guide-assets
 ```moonbit
 let document = @cellnib.parse_markdown(markdown)
 for block in document.blocks {
-  let svg = @cellnib.parse(block.input()).to_svg()
+  let legacy = block.language is @cellnib.MarkdownLanguage::Svgbob
+  let svg = @cellnib.parse(block.input(), svgbob_text=legacy).to_svg()
   println(svg)
 }
 ```
