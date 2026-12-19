@@ -234,3 +234,23 @@ test "visible nodes preserve the scene order for default and legacy diagrams" {
     }
   }
 }
+
+///|
+test "scene JSON is versioned deterministic and escaped" {
+  let source = "\"A & <B>\" --> C"
+  let drawing = @cellnib.parse(source)
+  let first = drawing.to_json()
+  let second = drawing.to_json()
+  assert_eq(first, second)
+  assert_true(first.has_prefix("{\"schema\":\"cellnib.scene.v1\",\"width\":"))
+  assert_true(first.contains("\"elements\":["))
+  assert_true(first.contains("\"kind\":\"line\""))
+  assert_true(first.contains("\"text\":\"A & <B>\""))
+  assert_true(first.contains("\"annotations\":["))
+  assert_true(first.contains("\"width\":"))
+  assert_true(first.contains("\"height\":"))
+  assert_true(first.contains("\"elements\":"))
+  assert_true(first.contains("\"legend\":"))
+  let decoded = @json.parse(first)
+  assert_true(decoded is @json.Json::Object(_))
+}

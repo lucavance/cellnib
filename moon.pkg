@@ -8,6 +8,10 @@ import {
   "moonbitlang/core/string",
 } for "test"
 
+import {
+  "moonbitlang/core/json",
+}
+
 rule(
   name: "box-input",
   command: ":embed -i $input -o $output --name box_input --text",

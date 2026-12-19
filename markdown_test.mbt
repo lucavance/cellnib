@@ -111,4 +111,6 @@ test "markdown JSON retains lossless parts and source ranges" {
     encoded.find("\"parts\":").unwrap() < encoded.find("\"blocks\":").unwrap(),
   )
   assert_eq(document.to_json(), encoded)
+  let decoded = @json.parse(encoded)
+  assert_true(decoded is @json.Json::Object(_))
 }

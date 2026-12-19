@@ -4,7 +4,7 @@
 // Changes: Luca, 2026. Parse options with MoonBit and expose both text modes.
 
 ///|
-const Version = "0.6.0"
+const Version = "0.7.0"
 
 ///|
 fn command() -> @argparse.Command {
@@ -57,10 +57,7 @@ fn command() -> @argparse.Command {
         "markdown",
         about="Render bob and svgbob fences from a Markdown file to SVG files.",
         positionals=[
-          @argparse.PositionArg(
-            "input",
-            about="Markdown file to read",
-          ),
+          @argparse.PositionArg("input", about="Markdown file to read"),
         ],
         options=[
           @argparse.OptionArg(

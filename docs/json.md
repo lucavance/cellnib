@@ -1,0 +1,28 @@
+# Versioned JSON APIs
+
+CellNib exposes deterministic, one-way JSON views for the public scene and
+Markdown extraction APIs. The strings are compact JSON with stable object key
+order and array order. Consumers should dispatch on the schema field and
+reject schema identifiers they do not understand.
+
+## Scene
+
+Scene::to_json() returns a document with
+"schema":"cellnib.scene.v1", canvas width and height, visible
+elements in paint order, legend entries, and annotations. Each annotation
+contains an element_index and source spans with one-based lines,
+zero-based UTF-16 columns, and half-open endpoints.
+
+The element kind values are line, arc, rectangle, circle, polygon,
+and text. Numeric coordinates use the same default pixel coordinate system
+as Scene::elements.
+
+## Markdown
+
+MarkdownDocument::to_json() returns
+"schema":"cellnib.markdown.v1", lossless parts, and recognized blocks.
+Text parts contain the original text. Diagram parts refer to a block by its
+zero-based index. Blocks retain the language, information string,
+attributes, body, raw fence, and both source spans.
+
+## JavaScript
