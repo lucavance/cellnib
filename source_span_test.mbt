@@ -75,3 +75,72 @@ test "curves retain consumed source cells" {
   assert_true(arc.length() == 1)
   assert_true(arc[0].spans.length() > 0)
 }
+
+///|
+test "unicode marker glyphs retain their source cells" {
+  for
+    input in [
+      "□", "◆", "▪", "◜", "⤹", "⋀", "△", "⊕", "⦵", "▏", "∠",
+    ] {
+    let annotated = @cellnib.parse(input).annotated_elements()
+    assert_true(annotated.length() > 0)
+    assert_true(annotated.all(item => !item.spans.is_empty()))
+  }
+}
+
+///|
+test "source spans count combining marks and surrogate pairs as utf16" {
+  let combining = @cellnib.parse("e\u{301}").annotated_elements()
+  assert_true(
+    combining.any(item => {
+      item.spans.any(span => {
+        span.start_line == 1 && span.start_column == 0 && span.end_column == 2
+      })
+    }),
+  )
+  let emoji = @cellnib.parse("😀").annotated_elements()
+  assert_true(
+    emoji.any(item => {
+      item.spans.any(span => {
+        span.start_line == 1 && span.start_column == 0 && span.end_column == 2
+      })
+    }),
+  )
+}
+
+///|
+test "arrows and merged strokes keep ordered deduplicated spans" {
+  let arrow = @cellnib.parse("-->").annotated_elements()
+  assert_true(
+    arrow.any(item => item.element is Polygon(_) && !item.spans.is_empty()),
+  )
+  let adjacent_marker = @cellnib.parse("◆-->").annotated_elements()
+  let arrow_polygons = adjacent_marker.filter(item => {
+    item.element is Polygon(points) && points.any(point => point.x > 8.0)
+  })
+  assert_true(arrow_polygons.length() > 0)
+  assert_true(
+    arrow_polygons.all(item => item.spans.all(span => span.start_column > 0)),
+  )
+  let boxed = @cellnib.parse("+---+\n|   |\n+---+").annotated_elements()
+  for item in boxed {
+    let spans = item.spans
+    for i in 1..<spans.length() {
+      let previous = spans[i - 1]
+      let current = spans[i]
+      assert_true(
+        previous.start_line < current.start_line ||
+        (
+          previous.start_line == current.start_line &&
+          previous.start_column <= current.start_column
+        ),
+      )
+      assert_false(
+        previous.start_line == current.start_line &&
+        previous.start_column == current.start_column &&
+        previous.end_line == current.end_line &&
+        previous.end_column == current.end_column,
+      )
+    }
+  }
+}

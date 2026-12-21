@@ -24,6 +24,10 @@ pub fn parse_json_with_svgbob_text(input : String) -> String {
 #export_name("parseMarkdownJson")
 pub fn parse_markdown_json(input : String) -> String {
   @cellnib.parse_markdown(input).to_json() catch {
-    err => "{\"schema\":\"cellnib.markdown.v1\",\"error\":\"\{err}\"}"
+    err => {
+      let message = err.to_string()
+      let escaped = @json.Json::string(message).stringify()
+      "{\"schema\":\"cellnib.markdown.v1\",\"error\":\{escaped}}"
+    }
   }
 }

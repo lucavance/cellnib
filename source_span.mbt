@@ -171,6 +171,68 @@ fn source_diagonal_char(ch : Char) -> Bool {
 }
 
 ///|
+/// Unicode symbols are consumed before the generic stroke pass. Keep their
+/// cell as provenance for the small generated block, diamond, arc, and marker
+/// elements instead of treating the geometry as source-less.
+fn source_marker_char(ch : Char) -> Bool {
+  ch
+  is ('#'
+  | '□'
+  | '◆'
+  | '▪'
+  | '▏'
+  | '▕'
+  | '∠'
+  | '⋀'
+  | '△'
+  | '≠'
+  | '⌊'
+  | '⊕'
+  | '⦵'
+  | '○'
+  | '●'
+  | '￮'
+  | '◜'
+  | '◝'
+  | '◟'
+  | '◞'
+  | '⤹'
+  | '▁'..<='█')
+}
+
+///|
+fn Grid::marker_source_spans(
+  self : Grid,
+  spans : Array[SourceSpan],
+  left : Int32,
+  right : Int32,
+  top : Int32,
+  bottom : Int32,
+) -> Unit {
+  // Symbol fragments are emitted from one source cell. Use the geometric
+  // centre to avoid attributing a neighbouring marker merely because the
+  // generated bounds touch a cell boundary.
+  let x = (left + right) / 2 / CellWidth
+  let y = (top + bottom) / 2 / CellHeight
+  // A symbol can put a line exactly on the next row's boundary. Prefer the
+  // geometric centre, then inspect the immediately adjacent source cells.
+  for
+    (candidate_x, candidate_y) in [
+      (x, y),
+      (x, y - 1),
+      (x, y + 1),
+      (x - 1, y),
+      (x + 1, y),
+    ] {
+    if self.source_char(candidate_x, candidate_y) is Some(ch) &&
+      source_marker_char(ch) {
+      self.source_cell_span(spans, candidate_x, candidate_y)
+      return
+    }
+  }
+}
+
+///|
 fn Grid::line_source_spans(
   self : Grid,
   spans : Array[SourceSpan],
@@ -372,10 +434,15 @@ fn Grid::polygon_source_spans(
     let first_col = (left / CellWidth - 1).max(0)
     let end_col = (right / CellWidth + 2).min(self.rows[y].cells.length())
     for x in first_col..<end_col {
-      if self.source_char(x, y) is Some(ch) &&
+      let cell_left = x * CellWidth
+      let cell_right = cell_left + CellWidth
+      if cell_right >= left &&
+        cell_left <= right &&
+        self.source_char(x, y) is Some(ch) &&
         (
           source_diagonal_char(ch) ||
-          ch is ('◄' | '◀' | '►' | '▶' | '▲' | '▼')
+          ch is ('◄' | '◀' | '►' | '▶' | '▲' | '▼') ||
+          source_marker_char(ch)
         ) {
         self.source_cell_span(spans, x, y)
       }
@@ -392,7 +459,18 @@ fn Grid::source_spans(
   match element {
     Text(anchor, label, preserve~) =>
       self.text_source_spans(spans, anchor, label, preserve)
-    Line(a, b, ..) => self.line_source_spans(spans, a, b)
+    Line(a, b, ..) => {
+      self.line_source_spans(spans, a, b)
+      if spans.length() == 0 {
+        self.marker_source_spans(
+          spans,
+          a.x.to_int().min(b.x.to_int()),
+          a.x.to_int().max(b.x.to_int()),
+          a.y.to_int().min(b.y.to_int()),
+          a.y.to_int().max(b.y.to_int()),
+        )
+      }
+    }
     Arc(_, _, ..) | Circle(_, ..) =>
       if !self.region_source_spans(spans, element) {
         match element {
@@ -401,11 +479,33 @@ fn Grid::source_spans(
             let y = center.y.to_int() / CellHeight
             self.source_cell_span(spans, x, y)
           }
+          Arc(a, b, ..) =>
+            self.marker_source_spans(
+              spans,
+              a.x.to_int().min(b.x.to_int()),
+              a.x.to_int().max(b.x.to_int()),
+              a.y.to_int().min(b.y.to_int()),
+              a.y.to_int().max(b.y.to_int()),
+            )
           _ => ()
         }
       }
-    Rectangle(origin, width~, height~, ..) =>
+    Rectangle(origin, width~, height~, ..) => {
       self.outline_source_spans(spans, origin, width, height)
+      // A single-cell symbol such as □ or ▪ is rendered as a rectangle, but
+      // has no horizontal or vertical edge glyph for the outline scanner.
+      // Attribute it only when the generated shape fits one display cell and
+      // only to a recognized marker glyph. This avoids box interiors.
+      if spans.length() == 0 && width <= CellWidth && height <= CellHeight {
+        self.marker_source_spans(
+          spans,
+          origin.x.to_int(),
+          origin.x.to_int() + width,
+          origin.y.to_int(),
+          origin.y.to_int() + height,
+        )
+      }
+    }
     Polygon(points) => self.polygon_source_spans(spans, points)
   }
   sort_source_spans(spans)

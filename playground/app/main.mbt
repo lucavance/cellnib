@@ -32,9 +32,31 @@ fn masthead() -> @rabbita.Html {
 fn toolbar(
   emit : @rabbita.Emit[Msg],
   example : Example,
-  url : String,
+  url : String?,
   mode : Mode,
 ) -> @rabbita.Html {
+  let layout = if mode is DiagramMode {
+    @html.button(
+      type_="button",
+      on_click=emit(ToggleLayout),
+      attrs=@css.attrs(@styles.reset),
+      text("默认排版"),
+    )
+  } else {
+    @html.nothing
+  }
+  let download = match (mode, url) {
+    (DiagramMode, Some(href)) =>
+      @html.a(
+        id="download",
+        href~,
+        download="cellnib.svg",
+        escape=true,
+        attrs=@css.attrs(@styles.download),
+        text("下载 SVG"),
+      )
+    _ => @html.nothing
+  }
   @html.div(attrs=@css.attrs(@styles.toolbar), [
     @html.div(attrs=@css.attrs(@styles.examples), [
       @html.button(
@@ -122,20 +144,8 @@ fn toolbar(
         ],
       ),
     ]),
-    @html.button(
-      type_="button",
-      on_click=emit(ToggleLayout),
-      attrs=@css.attrs(@styles.reset),
-      text(if mode is DiagramMode { "默认排版" } else { "Markdown 图块" }),
-    ),
-    @html.a(
-      id="download",
-      href=url,
-      download="cellnib.svg",
-      escape=true,
-      attrs=@css.attrs(@styles.download),
-      text("下载 SVG"),
-    ),
+    layout,
+    download,
   ])
 }
 
@@ -314,10 +324,30 @@ fn markdown_cards(document : @cellnib.MarkdownDocument) -> @rabbita.Html {
           width=scene.width * 5 / 2,
           attrs=@css.attrs(@styles.image),
         ),
+        @html.a(
+          href=url,
+          download="cellnib-block-\{block.index + 1}.svg",
+          escape=true,
+          attrs=@css.attrs(@styles.download),
+          text("下载图块 SVG"),
+        ),
       ]),
     )
   }
   @html.div(attrs=@css.attrs(@styles.workbench), cards)
+}
+
+///|
+fn markdown_content(
+  emit : @rabbita.Emit[Msg],
+  source : String,
+) -> @rabbita.Html raise {
+  let document = @cellnib.parse_markdown(source)
+  @html.div(attrs=@css.attrs(@styles.workbench), [
+    editor(emit, source),
+    markdown_cards(document),
+    markdown_inspector(source, document),
+  ])
 }
 
 ///|
@@ -348,33 +378,34 @@ fn markdown_inspector(
 
 ///|
 fn view(emit : @rabbita.Emit[Msg], model : Model) -> @rabbita.Html {
-  let scene = @cellnib.parse(model.source, svgbob_text=model.svgbob_text)
-  let svg = scene.to_svg()
-  let url = "data:image/svg+xml;base64," + @base64.encode(@utf8.encode(svg))
-  let content = match model.mode {
-    DiagramMode =>
-      @html.div(attrs=@css.attrs(@styles.workbench), [
-        editor(emit, model.source),
-        preview(scene.width, scene.height, url),
-        inspector(emit, model.source, scene, model.selected_element),
-      ])
+  let (url, content) = match model.mode {
+    DiagramMode => {
+      let scene = @cellnib.parse(model.source, svgbob_text=model.svgbob_text)
+      let svg = scene.to_svg()
+      let url = "data:image/svg+xml;base64=" + @base64.encode(@utf8.encode(svg))
+      (
+        Some(url),
+        @html.div(attrs=@css.attrs(@styles.workbench), [
+          editor(emit, model.source),
+          preview(scene.width, scene.height, url),
+          inspector(emit, model.source, scene, model.selected_element),
+        ]),
+      )
+    }
     MarkdownMode => {
-      let document = @cellnib.parse_markdown(model.source) catch {
+      let content = markdown_content(emit, model.source) catch {
         err =>
-          return @html.div([
+          @html.div([
             editor(emit, model.source),
             @html.div(attrs=@css.attrs(@styles.panel), [
               text("Markdown 解析失败：\{err}"),
             ]),
           ])
       }
-      @html.div(attrs=@css.attrs(@styles.workbench), [
-        editor(emit, model.source),
-        markdown_cards(document),
-        markdown_inspector(model.source, document),
-      ])
+      (None, content)
     }
   }
+
   @html.div([
     masthead(),
     @html.main_(
