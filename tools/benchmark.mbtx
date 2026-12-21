@@ -5,6 +5,7 @@ import {
   "moonbitlang/core/async/process",
   "moonbitlang/core/bench",
 }
+
 ---
 
 async fn main {
@@ -25,6 +26,7 @@ async fn main {
     "verification/course/unsafe-deep-dive--introduction--definition-1.bob",
   ]
   for fixture in fixtures {
+    let source = @fs.read_text(fixture)
     let samples = []
     for _ in 0..<5 {
       let started = @bench.monotonic_clock_start()
@@ -44,5 +46,13 @@ async fn main {
       output.write_string((value / 1000.0).to_string())
     }
     println("\{fixture} samples_ms=\{output}")
+    let core = @process.run(
+      "moon",
+      ["run", "--target", "native", "verification", "--", "--benchmark", source],
+      stdout=Collect,
+      stderr=Collect,
+    )
+    guard core.exit_code == 0 else { fail(core.stderr_text()) }
+    println(core.stdout_text())
   }
 }

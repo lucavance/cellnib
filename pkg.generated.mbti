@@ -14,6 +14,8 @@ pub fn render(String) -> Diagram
 
 pub fn to_svg(String) -> String
 
+pub fn to_svg_compressed(String) -> String
+
 pub fn to_svg_with_override_size(String, Settings, Double, Double) -> String
 
 pub fn to_svg_with_settings(String, Settings) -> String
@@ -125,6 +127,7 @@ pub(all) struct Settings {
   include_defs : Bool
 }
 pub fn Settings::default() -> Self
+pub fn Settings::for_debug() -> Self
 
 #derive(Eq)
 pub struct SourceSpan {

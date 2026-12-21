@@ -2,6 +2,8 @@
 
 Svgbob 基线为标签 `0.7.6`，提交为 `04a9d85c4b1879051f205e9e434e058864c3d36f`。单独克隆 CellNib 后也可以获取此版本并复核输出。[固定版本的源码](https://github.com/ivanceras/svgbob/tree/04a9d85c4b1879051f205e9e434e058864c3d36f) · [复现命令](../verification/README.md)
 
+升级兼容轨固定 Svgbob master 提交 `6d00ad9b1b091eb08f0a149cc58d1abf24a30859`。当前主线与 `0.7.6` 的渲染源文件相同，仅增加了 `example.bob` 中的 Unicode 垂直线样例。运行 `moon run tools/check-upstream.mbtx -- --master`，结果写入独立的 `verification/upstream-master-report.md`。固定基线报告仍以 `0.7.6` 为准。
+
 | 查找内容 | 固定版本的入口 |
 | --- | --- |
 | 字符与图元查询 | 参考 [CellBuffer](https://github.com/ivanceras/svgbob/blob/04a9d85c4b1879051f205e9e434e058864c3d36f/crates/svgbob/src/buffer/cell_buffer.rs) 和 [FragmentBuffer](https://github.com/ivanceras/svgbob/blob/04a9d85c4b1879051f205e9e434e058864c3d36f/crates/svgbob/src/buffer/fragment_buffer.rs)。CellNib 通过 [Scene](../scene.mbt.md) 提供只读网格和合并后的可见图元。上游可变缓冲区、原始片段和源区间未公开。 |

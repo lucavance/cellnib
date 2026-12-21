@@ -1,4 +1,4 @@
-CellNib 0.9.1
+CellNib 0.9.2
 
 The “Before move to s2” and “After move to s2” diagram sources in the playground
 are from Comprehensive Rust, “Move Semantics”, Copyright 2023 Google LLC.

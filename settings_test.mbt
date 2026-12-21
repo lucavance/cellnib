@@ -116,3 +116,12 @@ test "quoted spaces remain in the SVG with or without CSS" {
     assert_eq(svg.contains("white-space:pre"), include_styles)
   }
 }
+
+///|
+test "debug settings omit presentation scaffolding" {
+  let svg = @cellnib.to_svg_with_settings("-->", @cellnib.Settings::for_debug())
+  assert_false(svg.contains("<style>"))
+  assert_false(svg.contains("<defs>"))
+  assert_false(svg.contains("backdrop"))
+  assert_true(svg.contains("<line"))
+}

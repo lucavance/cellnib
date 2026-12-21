@@ -36,6 +36,19 @@ pub fn Settings::default() -> Settings {
 }
 
 ///|
+/// Return presentation settings suitable for inspecting only visible SVG
+/// elements. This mirrors Svgbob's debug settings by omitting the backdrop,
+/// embedded stylesheet, and marker definitions.
+pub fn Settings::for_debug() -> Settings {
+  {
+    ..Settings::default(),
+    include_backdrop: false,
+    include_styles: false,
+    include_defs: false,
+  }
+}
+
+///|
 fn Settings::px(self : Settings, coord : Int32) -> Double {
   coord.to_double() * (self.scale / CellWidth.to_double())
 }

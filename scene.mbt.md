@@ -71,4 +71,4 @@ test "export a preview and a full-size drawing" {
 
 `settings.scale` 表示导出时每列的像素宽度，几何坐标乘以 `scale / 8`。单独指定 `width` 或 `height` 只改变视口，未指定的一边按比例自动计算。字体大小和笔画宽度由各自的设置控制。
 
-迁移旧稿时使用 `@cellnib.parse(input, svgbob_text=true)`，它与 `to_svg_with_svgbob_text` 采用相同的文字合并、线段分段和绘制顺序。两种模式都返回只读结果，目前没有图元编辑或源字符到图元的逐一映射。
+迁移旧稿时使用 `@cellnib.parse(input, svgbob_text=true)`，它与 `to_svg_with_svgbob_text` 采用相同的文字合并、线段分段和绘制顺序。两种模式都返回只读结果，图元可通过 `Scene::annotated_elements` 读取只读源区间，但仍没有反向编辑能力。

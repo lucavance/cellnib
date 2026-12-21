@@ -10,10 +10,29 @@ import {
 ---
 
 ///|
-const Pin = "04a9d85c4b1879051f205e9e434e058864c3d36f"
+const LegacyPin = "04a9d85c4b1879051f205e9e434e058864c3d36f"
+
+///|
+const MasterPin = "6d00ad9b1b091eb08f0a149cc58d1abf24a30859"
 
 ///|
 const Work = "_build/upstream-check"
+
+///|
+struct UpstreamRef {
+  label : String
+  branch : String
+  pin : String
+}
+
+///|
+fn upstream_ref(master : Bool) -> UpstreamRef {
+  if master {
+    { label: "master", branch: "master", pin: MasterPin, }
+  } else {
+    { label: "0.7.6", branch: "0.7.6", pin: LegacyPin, }
+  }
+}
 
 ///|
 async fn output(cmd : String, args : Array[String]) -> String {
@@ -23,16 +42,18 @@ async fn output(cmd : String, args : Array[String]) -> String {
 }
 
 ///|
-async fn build_reference() -> String {
-  let dir = Work + "/svgbob"
+async fn build_reference(reference : UpstreamRef) -> String {
+  let dir = Work + "/svgbob-" + reference.label
   if !@fs.exists(dir) {
     let source = @env.get_env_var("SVGBOB_SOURCE").unwrap_or(
       "https://github.com/ivanceras/svgbob.git",
     )
-    @shell.Cmd("git", ["clone", "--quiet", "--branch", "0.7.6", source, dir]).run()
+    @shell.Cmd("git", [
+      "clone", "--quiet", "--branch", reference.branch, source, dir,
+    ]).run()
   }
-  guard output("git", ["-C", dir, "rev-parse", "HEAD"]).trim() == Pin else {
-    fail("Expected Svgbob " + Pin + " in " + dir)
+  guard output("git", ["-C", dir, "rev-parse", "HEAD"]).trim() == reference.pin else {
+    fail("Expected Svgbob " + reference.pin + " in " + dir)
   }
   // The tag still records 0.7.5 for the workspace crates in Cargo.lock.
   @shell.Cmd("git", [
@@ -46,7 +67,7 @@ async fn build_reference() -> String {
     "-p",
     "svgbob_cli",
     "--target-dir",
-    Work + "/rust",
+    Work + "/rust-" + reference.label,
   ]).run()
   dir + "/crates/svgbob"
 }
@@ -151,10 +172,11 @@ async fn pixel_difference(
 ///|
 async fn render_pair(
   input : String,
+  rust_bin : String,
   svgbob_text~ : Bool = false,
 ) -> (String, String, Array[String]) {
   @fs.write_file(Work + "/input.bob", input)
-  let rust = output(Work + "/rust/debug/svgbob_cli", [Work + "/input.bob"])
+  let rust = output(rust_bin, [Work + "/input.bob"])
   let draw = async fn(target) {
     let args = ["run", "--target", target, "verification", "--"]
     if svgbob_text {
@@ -248,7 +270,13 @@ fn curve_geometry(svg : String) -> String raise {
 }
 
 ///|
-async fn check_curves(src : String) -> Unit {
+async fn check_curves(
+  src : String,
+  rust_bin : String,
+  report_path : String,
+  upstream_pin : String,
+  upstream_name : String,
+) -> Unit {
   let cases = curve_cases(
     @fs.read_file(src + "/test_data/circles_generated.bob").text(),
   )
@@ -268,7 +296,7 @@ async fn check_curves(src : String) -> Unit {
     for sample in samples {
       let input = sample.input
       if !cache.contains(input) {
-        let (rust, moon, different) = render_pair(input)
+        let (rust, moon, different) = render_pair(input, rust_bin)
         let reference = curve_geometry(rust)
         let actual = curve_geometry(moon)
         guard reference.has_prefix(
@@ -313,11 +341,11 @@ async fn check_curves(src : String) -> Unit {
   let summary = "通过 \{passed}/250 条记录，按原稿去重通过 \{unique}/226 份。"
   @fs.write_file(Work + "/circles.tsv", details.to_string())
   @fs.write_file(
-    "verification/circles-report.md",
-    "# Svgbob 0.7.6 圆与圆弧对照\n\n" +
+    report_path,
+    "# Svgbob \{upstream_name} 圆与圆弧对照\n\n" +
     summary +
     "每份原稿独立渲染，核对四后端 SVG 字节、Rust 与 CellNib 的画布、圆心和半径或圆弧路径，以及 CairoSVG 2.9.1 的栅格结果。重复原稿共享同一份实测结果。[上游原稿](https://github.com/ivanceras/svgbob/blob/" +
-    Pin +
+    upstream_pin +
     "/crates/svgbob/test_data/circles_generated.bob) · [复现步骤](README.md#圆与圆弧专项)\n\n| 类型 | 通过 | 记录数 |\n| --- | ---: | ---: |\n" +
     table.to_string(),
   )
@@ -457,7 +485,13 @@ fn geometry_difference(
 }
 
 ///|
-async fn check_strokes(src : String) -> Unit {
+async fn check_strokes(
+  src : String,
+  rust_bin : String,
+  report_path : String,
+  upstream_pin : String,
+  upstream_name : String,
+) -> Unit {
   let symbols = unicode_inputs(
     @fs.read_file(src + "/src/map/unicode_map.rs").text(),
   )
@@ -558,6 +592,7 @@ async fn check_strokes(src : String) -> Unit {
     for input in inputs {
       let (rust, moon, different) = render_pair(
         input,
+        rust_bin,
         svgbob_text=name == legacy,
       )
       let (w, h) = size(rust)
@@ -587,9 +622,9 @@ async fn check_strokes(src : String) -> Unit {
   }
   @fs.write_file(Work + "/strokes.tsv", details.to_string())
   @fs.write_file(
-    "verification/strokes-report.md",
-    "# Svgbob 0.7.6 字符与连线对照\n\n通过 \{passed}/\{total} 份原稿。Unicode 单字符取自[上游映射表](https://github.com/ivanceras/svgbob/blob/" +
-    Pin +
+    report_path,
+    "# Svgbob \{upstream_name} 字符与连线对照\n\n通过 \{passed}/\{total} 份原稿。Unicode 单字符取自[上游映射表](https://github.com/ivanceras/svgbob/blob/" +
+    upstream_pin +
     "/crates/svgbob/src/map/unicode_map.rs)，按字符去重。组合原稿单独计数。Svgbob 文字与触点组调用 `to_svg_with_svgbob_text`，其余各组调用 `to_svg`。每份原稿均检查四后端 SVG 字节，并与 Rust 对照画布、可见图元和 CairoSVG 2.9.1 栅格像素。[复现步骤](README.md#字符与连线专项)\n\n| 类型 | 通过 | 输入数 |\n| --- | ---: | ---: |\n" +
     rows.to_string(),
   )
@@ -601,16 +636,41 @@ async fn check_strokes(src : String) -> Unit {
 ///|
 async fn main {
   @fs.mkdir(Work, recursive=true, allow_exist=true)
-  let src = build_reference()
-  let svgbob_text = match @env.args()[1:] {
-    ["--circles"] => return check_curves(src)
-    ["--strokes"] => return check_strokes(src)
-    [] => false
-    ["--svgbob-text"] => true
-    _ =>
+  let args = @env.args()[1:]
+  for arg in args {
+    guard arg is ("--master" | "--svgbob-text" | "--circles" | "--strokes") else {
       fail(
-        "Usage: moon run tools/check-upstream.mbtx [-- --circles|--strokes|--svgbob-text]",
+        "Usage: moon run tools/check-upstream.mbtx [-- --master] [--svgbob-text|--circles|--strokes]",
       )
+    }
+  }
+  guard !(args.any(a => a == "--circles") && args.any(a => a == "--strokes")) else {
+    fail("Choose only one of --circles and --strokes")
+  }
+  let reference = upstream_ref(args.any(a => a == "--master"))
+  let src = build_reference(reference)
+  let rust_bin = Work + "/rust-" + reference.label + "/debug/svgbob_cli"
+  let svgbob_text = args.any(a => a == "--svgbob-text")
+  let report_prefix = if reference.label == "master" {
+    "verification/upstream-master"
+  } else {
+    "verification/upstream"
+  }
+  let circles_report = if reference.label == "master" {
+    "verification/upstream-master-circles-report.md"
+  } else {
+    "verification/circles-report.md"
+  }
+  let strokes_report = if reference.label == "master" {
+    "verification/upstream-master-strokes-report.md"
+  } else {
+    "verification/strokes-report.md"
+  }
+  if args.any(a => a == "--circles") {
+    return check_curves(src, rust_bin, circles_report, reference.pin, reference.label)
+  }
+  if args.any(a => a == "--strokes") {
+    return check_strokes(src, rust_bin, strokes_report, reference.pin, reference.label)
   }
   let cases : Array[(String, String, Bool)] = []
   let basic = @fs.read_file(src + "/tests/simple_shapes.rs").text()
@@ -647,7 +707,7 @@ async fn main {
   let failures = []
   for case in cases {
     let (name, input, require_pixels) = case
-    let (rust, moon, different) = render_pair(input, svgbob_text~)
+    let (rust, moon, different) = render_pair(input, rust_bin, svgbob_text~)
     if different.is_empty() {
       backends += 1
     } else {
@@ -709,19 +769,24 @@ async fn main {
   let summary = "四后端 SVG 字节一致 \{backends}/\{total}，与 Rust 画布尺寸一致 \{sizes}/\{total}，整张图像素一致 \{matching}/\{total}。"
   let (path, mode) = if svgbob_text {
     (
-      "verification/svgbob-text-report.md", "兼容模式 `to_svg_with_svgbob_text`",
+      if reference.label == "master" {
+        "verification/upstream-master-svgbob-text-report.md"
+      } else {
+        "verification/svgbob-text-report.md"
+      },
+      "兼容模式 `to_svg_with_svgbob_text`",
     )
   } else {
-    ("verification/upstream-report.md", "默认模式 `to_svg`")
+    (report_prefix + "-report.md", "默认模式 `to_svg`")
   }
   @fs.write_file(
     path,
-    "# Svgbob 0.7.6 上游对照\n\n" +
+    "# Svgbob \{reference.label} 上游对照\n\n" +
     mode +
     "。" +
     summary +
     "使用同一环境的 CairoSVG 2.9.1 按原始比例分条栅格化，每个 RGB 值不同的像素计一次，首个差异坐标从左上角计。画布大小不同时只比较两者的重叠区域。未匹配图元按 Rust / CellNib 分列，计入文字与重复线段，忽略绘制顺序。[固定源码](https://github.com/ivanceras/svgbob/tree/" +
-    Pin +
+    reference.pin +
     "/crates/svgbob) · [复现步骤](README.md#上游样例与四后端)\n\n" +
     "| 原稿 | 四后端 SVG | Rust 画布 | CellNib 画布 | 差异像素数 | RGB 比较 | 未匹配图元 |\n| --- | --- | --- | --- | ---: | --- | ---: |\n" +
     rows.to_string(),

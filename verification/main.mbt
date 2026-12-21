@@ -9,6 +9,10 @@ const FirstArg : Int32 = 1
 ///|
 fn main {
   let args = @env.args()
+  if args.length() == FirstArg + 2 && args[FirstArg] == "--benchmark" {
+    benchmark(args[FirstArg + 1])
+    return
+  }
   if args.length() == FirstArg + 2 && args[FirstArg] == "--svgbob" {
     println(@cellnib.to_svg_with_svgbob_text(args[FirstArg + 1]))
     return
@@ -18,4 +22,27 @@ fn main {
     @env.exit(2)
   }
   println(@cellnib.to_svg(args[FirstArg]))
+}
+
+///|
+fn benchmark(source : String) -> Unit {
+  let markdown = "before\n```bob\n" + source + "\n```\nafter\n"
+  let measure = (name : String, action : () -> Unit) => {
+    let samples = []
+    for _ in 0..<5 {
+      let started = @bench.monotonic_clock_start()
+      for _ in 0..<20 {
+        action()
+      }
+      samples.push(
+        (@bench.monotonic_clock_end(started) / 20.0 / 1000.0).to_string(),
+      )
+    }
+    println("core_\{name}_ms=\{samples.join(",")}")
+  }
+  measure("parse", () => ignore(@cellnib.parse(source)))
+  measure("svg", () => ignore(@cellnib.to_svg(source)))
+  measure("annotate", () => ignore(@cellnib.parse(source).annotated_elements()))
+  measure("json", () => ignore(@cellnib.parse(source).to_json()))
+  measure("markdown", () => ignore(try! @cellnib.parse_markdown(markdown)))
 }

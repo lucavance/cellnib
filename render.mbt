@@ -18,6 +18,26 @@ pub fn to_svg(input : String) -> String {
 }
 
 ///|
+/// Render a diagram as a compact SVG string. Newlines used only to format the
+/// serializer output are removed. Text spaces, geometry, and CSS values are
+/// preserved.
+pub fn to_svg_compressed(input : String) -> String {
+  compact_svg(to_svg(input))
+}
+
+///|
+fn compact_svg(svg : String) -> String {
+  let out = StringBuilder(capacity=svg.length())
+  for ch in svg {
+    if ch is ('\n' | '\r') {
+      continue
+    }
+    out.write_char(ch)
+  }
+  out.to_string()
+}
+
+///|
 /// The standalone SVG and the intrinsic size of its canvas in pixels.
 pub struct Diagram {
   svg : String

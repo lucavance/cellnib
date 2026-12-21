@@ -222,3 +222,18 @@ test "empty and whitespace-only inputs have the upstream minimum canvas" {
     check_scene(input, 16, 32, [])
   }
 }
+
+///|
+test "compressed SVG preserves visible content without serializer newlines" {
+  let pretty = @cellnib.to_svg("-->")
+  let compact = @cellnib.to_svg_compressed("-->")
+  assert_false(compact.contains("\n"))
+  assert_false(compact.contains("\r"))
+  assert_true(compact.has_prefix("<svg"))
+  assert_true(compact.has_suffix("</svg>"))
+  assert_true(compact.contains("<polygon"))
+  assert_true(
+    pretty.replace_all(old="\n", new="").replace_all(old="\r", new="") ==
+    compact,
+  )
+}
