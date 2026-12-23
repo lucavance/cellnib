@@ -28,8 +28,22 @@ pub fn Scene::annotated_elements(
   self : Scene,
 ) -> ReadOnlyArray[AnnotatedElement] {
   let annotated = []
+  // Leading combining marks are emitted before quoted literals. Both
+  // can have the exact same anchor and text on the same input line.
+  let mut previous_literal_row = -1
   for element in self.elements {
-    annotated.push({ element, spans: self.source.source_spans(element), })
+    let leading = if element is Text(anchor, _, preserve=true) {
+      let y = (anchor.y.to_int() - 12) / CellHeight
+      let first = previous_literal_row != y
+      previous_literal_row = y
+      first && self.source.rows[y].offsets[0] > 0
+    } else {
+      false
+    }
+    annotated.push({
+      element,
+      spans: self.source.source_spans(element, leading),
+    })
   }
   ReadOnlyArray::from_array(annotated)
 }
@@ -139,7 +153,9 @@ pub fn parse(
           grid.write_vertical(fragments, x, y)
         }
         Bridge => {
-          fragments.push(grid.bridge(x, y).unwrap())
+          let arc = grid.bridge(x, y).unwrap()
+          grid.record_arc(arc, x, y)
+          fragments.push(arc)
           grid.write_horizontal(fragments, x, y)
         }
         EndMarker => grid.write_marker(fragments, x, y)

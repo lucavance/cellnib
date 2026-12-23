@@ -5,9 +5,9 @@ import {
   "moonbitlang/core/async/process",
   "moonbitlang/core/bench",
 }
-
 ---
 
+///|
 async fn main {
   let tmp = @fs.tmpdir(prefix="cellnib-benchmark")
   defer @fs.remove(tmp, recursive=true)
@@ -17,15 +17,29 @@ async fn main {
     stdout=Collect,
     stderr=Collect,
   )
-  guard installed.exit_code == 0 else {
-    fail(installed.stderr_text())
-  }
+  guard installed.exit_code == 0 else { fail(installed.stderr_text()) }
   let fixtures = [
-    "verification/course/smart-pointers--trait-objects-1.bob",
-    "verification/course/idiomatic--leveraging-the-type-system--typestate-pattern--typestate-generics--complete-2.bob",
+    "verification/course/smart-pointers--trait-objects-1.bob", "verification/course/idiomatic--leveraging-the-type-system--typestate-pattern--typestate-generics--complete-2.bob",
     "verification/course/unsafe-deep-dive--introduction--definition-1.bob",
   ]
+  let circles = [" .--.   ", "(    )  ", " `--'   "]
+    .map(line => line.repeat(512))
+    .join("\n")
+  for
+    (name, drawing) in [
+      ("long-line", "-".repeat(8192)),
+      ("circles", circles),
+      (
+        "diagonals",
+        Array::makei(160, i => " ".repeat(i) + "\\  \\".repeat(12)).join("\n"),
+      ),
+    ] {
+    let path = "\{tmp}/\{name}.bob"
+    @fs.write_text(path, drawing)
+    fixtures.push(path)
+  }
   for fixture in fixtures {
+    let large = fixture.has_prefix(tmp)
     let source = @fs.read_text(fixture)
     let samples = []
     for _ in 0..<5 {
@@ -41,14 +55,33 @@ async fn main {
     }
     let output = StringBuilder()
     for i, value in samples {
-      if i > 0 { output.write_char(',') }
+      if i > 0 {
+        output.write_char(',')
+      }
       // monotonic_clock_end returns microseconds. Report milliseconds.
       output.write_string((value / 1000.0).to_string())
     }
-    println("\{fixture} samples_ms=\{output}")
+    let label = if large {
+      "generated/" + fixture.split("/").last().unwrap().to_owned()
+    } else {
+      fixture
+    }
+    println("\{label} samples_ms=\{output}")
     let core = @process.run(
       "moon",
-      ["run", "--target", "native", "verification", "--", "--benchmark", source],
+      [
+        "run",
+        "--target",
+        "native",
+        "verification",
+        "--",
+        if large {
+          "--benchmark-large"
+        } else {
+          "--benchmark"
+        },
+        source,
+      ],
       stdout=Collect,
       stderr=Collect,
     )

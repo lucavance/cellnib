@@ -1,0 +1,99 @@
+---
+import {
+  "moonbitlang/core/async" @_,
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/string",
+  "moonbitlang/core/env",
+}
+---
+
+///|
+async fn main {
+  let tmp = @fs.tmpdir(prefix="cellnib-provenance")
+  defer @fs.remove(tmp, recursive=true)
+  let installed = @process.run(
+    "moon",
+    ["install", "./verification", "--bin", tmp],
+    stdout=Collect,
+    stderr=Collect,
+  )
+  guard installed.exit_code == 0 else { fail(installed.stderr_text()) }
+  let dirs = [
+    ("课程", "verification/course", 28),
+    ("本地样例", "verification/fixtures", 4),
+  ]
+  let args = @env.args()[1:]
+  let upstream = args is ["--upstream"]
+  guard upstream || args.is_empty() else { fail("Expected only --upstream") }
+  if upstream {
+    dirs.push(
+      (
+        "Svgbob 0.7.6", "_build/upstream-check/svgbob-0.7.6/crates/svgbob/test_data",
+        8,
+      ),
+    )
+  }
+  let report = StringBuilder()
+  report.write_string(
+    "# 图元来源覆盖率\n\n各列为有来源的图元数 / 可见图元数。逐项核对绘制顺序、UTF-16 边界、非空区间、排序、合并和文字还原。几何归属精度另由单元测试验证。\n\n",
+  )
+  report.write_string(
+    "| 数据集 | 模式 | 线段 | 弧 | 圆 | 矩形 | 多边形 | 文字 | 合计 |\n| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n",
+  )
+  let mut missing = 0
+  for (label, dir, expected) in dirs {
+    let files = @fs.readdir(dir, sort=true).filter(name => {
+      name.has_suffix(".bob")
+    })
+    guard files.length() == expected else {
+      fail("\{dir}: expected \{expected} files")
+    }
+    let counts : Map[(String, String), (Int32, Int32)] = Map([])
+    for file in files {
+      let source = @fs.read_text(dir + "/" + file)
+      let result = @process.run(
+        tmp + "/verification",
+        ["--provenance", source],
+        stdout=Collect,
+        stderr=Collect,
+      )
+      guard result.exit_code == 0 else {
+        fail(file + " " + result.stderr_text())
+      }
+      let lines = result.stdout_text().trim().split("\n").collect()
+      guard lines.length() == 18 else { fail(file + " invalid report") }
+      for row in lines {
+        guard row.split(" ").collect() is [mode, kind, found, total] else {
+          fail("Malformed report row")
+        }
+        let key = (mode.to_owned(), kind.to_owned())
+        let (a, b) = counts.get(key).unwrap_or((0, 0))
+        let m = @string.parse_int(found)
+        let n = @string.parse_int(total)
+        if m != n {
+          println("\{file} \{row}")
+        }
+        counts[key] = (a + m, b + n)
+      }
+    }
+    for mode in ["default", "svgbob", "strict"] {
+      report.write_string("| \{label}（\{expected}） | \{mode} |")
+      let mut mapped = 0
+      let mut total = 0
+      for kind in ["line", "arc", "circle", "rectangle", "polygon", "text"] {
+        let (a, b) = counts[(mode, kind)]
+        report.write_string(" \{a}/\{b} |")
+        mapped += a
+        total += b
+      }
+      report.write_string(" \{mapped}/\{total} |\n")
+      missing += total - mapped
+    }
+  }
+  println(report.to_string())
+  guard missing == 0 else { fail("\{missing} unmapped elements") }
+  if upstream {
+    @fs.write_text("verification/provenance-report.md", report.to_string())
+  }
+}

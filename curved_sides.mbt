@@ -49,6 +49,7 @@ fn Grid::curved_sides(
       let short = at + 2 * side
       if up {
         out.push(Arc((arm, top - 8), (short, top - 4), 8, large=false, sweep~))
+        self.record_arc(out.last().unwrap(), col, y - 1)
         write_line(out, short, top - 4, at, top)
         self.junctions[(col, y - 1)] = upper
       }
@@ -59,12 +60,14 @@ fn Grid::curved_sides(
         self.at(x, y + 1) is ('\'' | '`')
       if !wired {
         out.push(Arc((at, top), (at, bottom), 16, large=false, sweep~))
+        self.record_arc(out.last().unwrap(), x, y)
       }
       if down {
         write_line(out, at, bottom, short, bottom + 4)
         out.push(
           Arc((short, bottom + 4), (arm, bottom + 8), 8, large=false, sweep~),
         )
+        self.record_arc(out.last().unwrap(), col, y + 1)
         self.junctions[(col, y + 1)] = lower
       }
       for dy in [-1, 1] {

@@ -36,6 +36,12 @@ moon test --target all --deny-warn
 
 [网格测试](../cell_grid_test.mbt)覆盖原始行、宽字符续列、引号和越界。[图元测试](../scene_test.mbt)在两种模式下逐项核对可见 SVG 节点和公开图元，保留绘制顺序。另行验证箭头坐标、Legend 归属、文字转义和同一场景多次缩放导出。[使用示例](../scene.mbt.md)
 
+## 图元来源
+
+运行 `moon run tools/check-provenance.mbtx` 检查 28 份课程输入和 4 份本地样例。已运行过固定上游对照时，可再运行 `moon run tools/check-provenance.mbtx -- --upstream`，加入缓存中的 8 份 Svgbob 0.7.6 原稿并更新[逐类报告](provenance-report.md)。三种模式独立计数，课程图含重复引用。零分母代表该类型没有出现。
+
+检查依据为原始输入和公开的图元序列。区间必须非空、按行列排序且相邻区间已合并，不能越界或拆分代理对。按区间提取的文字必须能还原标签。任意图元缺少来源会导致这组固定样例的检查失败。单元测试另外核对箭头、双线框、圆角、平行斜线、组合符和跨列文字的具体归属。[来源测试](../source_span_test.mbt)
+
 ## 上游样例与四后端
 
 在仓库根目录执行 `moon run tools/check-upstream.mbtx`。需要 Moon、Node.js、Rust/Cargo、Git、uvx 和 Cairo。首次运行会将 Svgbob 0.7.6 克隆到 `_build/upstream-check/`，核对提交号后在副本中构建参考程序。如果已有该标签的本地 Git 仓库，可在首次运行时设置 `SVGBOB_SOURCE=../svgbob`。[上游报告](upstream-report.md) · [验收脚本](../tools/check-upstream.mbtx)

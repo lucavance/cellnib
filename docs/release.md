@@ -2,7 +2,7 @@
 
 CellNib 当前没有公开 Git 仓库或远端发布目标。发布检查只生成本地候选包和本地 Git 标签，不推送代码，也不执行正式发布。
 
-当前候选版本为 `0.12.0`。版本历史见[开发路线](development.md#已完成里程碑)。
+当前候选版本为 `0.12.1`。版本历史见[开发路线](development.md#已完成里程碑)。
 
 ## 发布前检查
 
@@ -19,6 +19,7 @@ moon run tools/check-upstream.mbtx
 moon run tools/check-upstream.mbtx -- --svgbob-text
 moon run tools/check-upstream.mbtx -- --svgbob-text --strict-elements
 moon run tools/check-upstream.mbtx -- --internal-tests
+moon run tools/check-provenance.mbtx -- --upstream
 moon run tools/check-upstream.mbtx -- --circles
 moon run tools/check-upstream.mbtx -- --strokes
 moon run tools/check-upstream.mbtx -- --master
@@ -57,4 +58,4 @@ moon run tools/check-release.mbtx
 
 ## 本地标签
 
-所有门禁通过后创建本地版本标签，例如 `git tag -a v0.12.0 -m 'CellNib 0.12.0'`。没有远端时不要执行 `git push` 或正式 `moon publish`。
+所有门禁通过后创建本地版本标签，例如 `git tag -a v0.12.1 -m 'CellNib 0.12.1'`。没有远端时不要执行 `git push` 或正式 `moon publish`。

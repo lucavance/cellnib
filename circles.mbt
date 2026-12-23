@@ -76,9 +76,7 @@ fn Grid::extract_circles(
       let cy = y * CellHeight + pattern.cy
       let r = pattern.radius
       let cells = pattern.cells.map(cell => (x + cell.0, y + cell.1))
-      self.source_regions.push(
-        (Circle(point(cx, cy), radius=r, filled=false, classes=[]), cells),
-      )
+      self.record_curve(Ring(cx, cy, r), cells)
       circles.push({
         left: cx - r,
         top: cy - r,

@@ -286,7 +286,7 @@ pub fn parse_markdown(input : String) -> MarkdownDocument raise {
         start_line: open_line,
         start_column: fence_start_column(lines[open_line - 1].text),
         end_line: close_line,
-        end_column: utf16_length(lines[close].text),
+        end_column: lines[close].text.length(),
       },
       body_span,
     }

@@ -46,6 +46,8 @@ fn Grid::split_circle(
       sweep=true,
     ),
   )
+  self.record_arc(fragments[fragments.length() - 2], x, y)
+  self.record_arc(fragments.last().unwrap(), right, y)
   self.rows[y].cells[x] = ' '
   self.rows[y].cells[right] = ' '
   // Leave underscores for edge_strokes so adjoining bars and slashes
@@ -97,15 +99,18 @@ fn Grid::arc_joins(self : Grid, fragments : Array[Fragment]) -> Unit {
       if ch is ('.' | '\'' | '`') && self.dotted_diagonal(fragments, x, y) {
         erase[(x, y)] = true
       }
+      if ch == '(' {
+        self.split_circle(fragments, x, y)
+        if self.at(x, y) != ch {
+          continue
+        }
+      }
+      let first = fragments.length()
       match ch {
         '.' | '\'' if self.offset_corner(fragments, x, y) =>
           erase[(x, y)] = true
-        '(' | ')' => {
-          if ch == '(' {
-            self.split_circle(fragments, x, y)
-          }
-          if self.at(x, y) == ch &&
-            (
+        '(' | ')' =>
+          if (
               (self.at(x - 1, y) == '_' && !word_cell(self.at(x - 2, y))) ||
               (self.at(x + 1, y) == '_' && !word_cell(self.at(x + 2, y)))
             ) &&
@@ -122,7 +127,6 @@ fn Grid::arc_joins(self : Grid, fragments : Array[Fragment]) -> Unit {
             )
             erase[(x, y)] = true
           }
-        }
         '.' if self.at(x + 1, y) == '\'' && self.at(x - 1, y + 1) == '/' => {
           fragments.push(
             Arc(
@@ -219,6 +223,9 @@ fn Grid::arc_joins(self : Grid, fragments : Array[Fragment]) -> Unit {
             }
           }
         _ => ()
+      }
+      for i in first..<fragments.length() {
+        self.record_arc(fragments[i], x, y)
       }
     }
   }

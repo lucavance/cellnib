@@ -25,109 +25,81 @@ pub struct AnnotatedElement {
 }
 
 ///|
-fn source_span_eq(a : SourceSpan, b : SourceSpan) -> Bool {
-  a.start_line == b.start_line &&
-  a.start_column == b.start_column &&
-  a.end_line == b.end_line &&
-  a.end_column == b.end_column
+/// Geometry in recognition units, independent of later class assignment.
+#derive(Eq, Hash)
+priv enum CurveKey {
+  Ring(Int32, Int32, Int32)
+  ArcKey((Int32, Int32), (Int32, Int32), Int32, Bool, Bool)
 }
 
 ///|
-fn SourceSpan::before(a : SourceSpan, b : SourceSpan) -> Bool {
-  a.start_line < b.start_line ||
-  (a.start_line == b.start_line && a.start_column < b.start_column)
-}
-
-///|
-fn DisplayRow::utf16_offset(self : DisplayRow, codepoint : Int32) -> Int32 {
-  let end = codepoint.min(self.source.length()).max(0)
-  self.utf16_offsets[end]
-}
-
-///|
-/// Count UTF-16 code units in a source string for public range endpoints.
-fn utf16_length(text : String) -> Int32 {
-  let mut length = 0
-  for ch in text.iter() {
-    length += ch.utf16_len()
+fn Grid::record_curve(
+  self : Grid,
+  key : CurveKey,
+  cells : Array[(Int32, Int32)],
+) -> Unit {
+  match self.source_regions.get(key) {
+    Some(previous) => previous.append(cells)
+    None => self.source_regions[key] = cells
   }
-  length
 }
 
 ///|
-fn DisplayRow::source_span(
-  self : DisplayRow,
-  line : Int32,
-  first : Int32,
-  last : Int32,
-) -> SourceSpan? {
-  guard first >= 0 && first < self.offsets.length() else { return None }
-  let end_index = last.min(self.offsets.length() - 1).max(first)
-  let start = self.utf16_offset(self.offsets[first])
-  let end = self.utf16_offset(self.offsets[end_index])
-  guard start < end else { return None }
-  Some({
-    start_line: line + 1,
-    start_column: start,
-    end_line: line + 1,
-    end_column: end,
-  })
+fn Grid::record_arc(
+  self : Grid,
+  fragment : Fragment,
+  x : Int32,
+  y : Int32,
+) -> Unit {
+  if fragment is Arc(a, b, radius, large~, sweep~) {
+    self.record_curve(ArcKey(a, b, radius, large, sweep), [(x, y)])
+  }
 }
 
 ///|
-
-///|
-fn span_order(a : SourceSpan, b : SourceSpan) -> Bool {
-  a.before(b) || source_span_eq(a, b)
-}
-
-///|
+/// Merge monotone runs as they arrive, especially long horizontal strokes.
 fn add_source_span(spans : Array[SourceSpan], span : SourceSpan) -> Unit {
-  if !spans.any(existing => source_span_eq(existing, span)) {
-    spans.push(span)
-  }
-}
-
-///|
-fn sort_source_spans(spans : Array[SourceSpan]) -> Unit {
-  for i in 1..<spans.length() {
-    let value = spans[i]
-    let mut j = i
-    while j > 0 && !span_order(spans[j - 1], value) {
-      spans[j] = spans[j - 1]
-      j -= 1
+  if spans.last() is Some(last) &&
+    last.start_line == span.start_line &&
+    last.start_column <= span.start_column &&
+    span.start_column <= last.end_column {
+    if last.end_column < span.end_column {
+      spans[spans.length() - 1] = { ..last, end_column: span.end_column, }
     }
-    spans[j] = value
+    return
   }
+  spans.push(span)
 }
 
 ///|
-/// Coalesce adjacent source cells into the smallest set of half-open ranges.
-/// This keeps a horizontal stroke as one range while retaining separate rows
-/// and separate sides of a merged outline.
+/// Only outlines and unordered templates normally need sorting. Fold
+/// repeated corner cells and overlapping runs into the same array.
 fn merge_source_spans(spans : Array[SourceSpan]) -> Unit {
-  guard spans.length() > 1 else { return }
-  let merged : Array[SourceSpan] = []
-  for span in spans {
-    if merged.length() > 0 {
-      let last = merged[merged.length() - 1]
-      if last.end_line == span.start_line &&
-        last.end_column >= span.start_column {
-        if span.end_column > last.end_column {
-          merged[merged.length() - 1] = {
-            start_line: last.start_line,
-            start_column: last.start_column,
-            end_line: span.end_line,
-            end_column: span.end_column,
-          }
+  for i in 1..<spans.length() {
+    let prev = spans[i - 1]
+    let curr = spans[i]
+    if prev.end_line < curr.start_line ||
+      (prev.end_line == curr.start_line && prev.end_column < curr.start_column) {
+      continue
+    }
+    spans.sort_by_key(s => (s.start_line, s.start_column))
+    let mut n = 1
+    for j in 1..<spans.length() {
+      let prev = spans[n - 1]
+      let next = spans[j]
+      if prev.end_line == next.start_line &&
+        prev.end_column >= next.start_column {
+        if prev.end_column < next.end_column {
+          spans[n - 1] = { ..prev, end_column: next.end_column, }
         }
-        continue
+      } else {
+        spans[n] = next
+        n += 1
       }
     }
-    merged.push(span)
+    spans.truncate(n)
+    return
   }
-  spans.clear()
-  spans.append(merged)
 }
 
 ///|
@@ -138,96 +110,141 @@ fn Grid::source_cell_span(
   y : Int32,
 ) -> Unit {
   guard y >= 0 && y < self.rows.length() else { return }
-  guard self.rows[y].source_span(y, x, x + 1) is Some(span) else { return }
-  add_source_span(spans, span)
+  let row = self.rows[y]
+  guard x >= 0 && x < row.cells.length() else { return }
+  let start = row.utf16_offsets[row.offsets[x]]
+  let end = row.utf16_offsets[row.offsets[x + 1]]
+  if start < end {
+    add_source_span(spans, {
+      start_line: y + 1,
+      start_column: start,
+      end_line: y + 1,
+      end_column: end,
+    })
+  }
 }
 
 ///|
-/// Return the original cell character even after shape recognition has
-/// blanked the working grid.
 fn Grid::source_char(self : Grid, x : Int32, y : Int32) -> Char? {
   guard y >= 0 && y < self.rows.length() else { return None }
   self.rows[y].original_char(x)
 }
 
 ///|
-fn source_horizontal_char(ch : Char) -> Bool {
-  horizontal_stroke(ch) ||
-  (box_edges(ch) & (LeftEdge | RightEdge)) != 0 ||
-  ch
-  is ('+' | 'X' | '<' | '>' | '◄' | '◀' | '►' | '▶' | '*' | 'o' | 'O')
+fn source_corner(ch : Char) -> Bool {
+  ch is ('.' | ',' | '\'' | '`' | '╭' | '╮' | '╰' | '╯')
 }
 
 ///|
-fn source_vertical_char(ch : Char) -> Bool {
-  vertical_stroke(ch) ||
-  (box_edges(ch) & (TopEdge | BottomEdge)) != 0 ||
-  ch is ('+' | 'X' | '^' | 'v' | 'V' | '▲' | '▼' | '*' | 'o' | 'O')
+fn source_marker(ch : Char) -> Bool {
+  ch is ('#' | 'o' | 'O' | '*' | '○' | '●' | '￮')
 }
 
 ///|
-fn source_diagonal_char(ch : Char) -> Bool {
-  ch is ('/' | '\\' | '╱' | '╲' | '╳' | '^' | 'v' | 'V' | '<' | '>')
+fn source_horizontal(ch : Char, offset : Int32) -> Bool {
+  if offset == 8 &&
+    (
+      horizontal_stroke(ch) ||
+      (box_edges(ch) & (LeftEdge | RightEdge)) != 0 ||
+      ch is ('+' | 'X' | '|' | '/' | '\\' | '(' | ')' | '⊕' | '⦵') ||
+      source_corner(ch) ||
+      source_marker(ch)
+    ) {
+    return true
+  }
+  if ch == '≠' {
+    return offset is (6 | 10)
+  }
+  double_lines.get(ch) is Some(lines) &&
+  lines.any(part => part is HorizontalAt(y, _, _) && y == offset)
 }
 
 ///|
-/// Unicode symbols are consumed before the generic stroke pass. Keep their
-/// cell as provenance for the small generated block, diamond, arc, and marker
-/// elements instead of treating the geometry as source-less.
-fn source_marker_char(ch : Char) -> Bool {
-  ch
-  is ('#'
-  | '□'
-  | '◆'
-  | '▪'
-  | '▏'
-  | '▕'
-  | '∠'
-  | '⋀'
-  | '△'
-  | '≠'
-  | '⌊'
-  | '⊕'
-  | '⦵'
-  | '○'
-  | '●'
-  | '￮'
-  | '◜'
-  | '◝'
-  | '◟'
-  | '◞'
-  | '⤹'
-  | '▁'..<='█')
+fn source_vertical(ch : Char, offset : Int32) -> Bool {
+  if offset == 4 &&
+    (
+      vertical_stroke(ch) ||
+      (box_edges(ch) & (TopEdge | BottomEdge)) != 0 ||
+      ch
+      is ('+'
+      | 'X'
+      | '^'
+      | 'v'
+      | 'V'
+      | '▲'
+      | '▼'
+      | '▴'
+      | '▾'
+      | '/'
+      | '\\'
+      | '⊕'
+      | '◜'
+      | '◝'
+      | '◟'
+      | '◞') ||
+      source_corner(ch) ||
+      source_marker(ch)
+    ) {
+    return true
+  }
+  match ch {
+    '▏' => offset == 2
+    '▕' => offset == 6
+    '⌊' => offset == 0
+    _ =>
+      double_lines.get(ch) is Some(lines) &&
+      lines.any(part => part is VerticalAt(x, _, _) && x == offset)
+  }
 }
 
 ///|
-fn Grid::marker_source_spans(
+/// Only cells with positive overlap own a stroke. An underscore lives
+/// above the row boundary while an overline lives directly below it.
+fn Grid::horizontal_sources(
   self : Grid,
   spans : Array[SourceSpan],
   left : Int32,
   right : Int32,
+  height : Int32,
+) -> Unit {
+  let row = height / CellHeight
+  let offset = height % CellHeight
+  let first = (left / CellWidth).max(0)
+  let end = (right + CellWidth - 1) / CellWidth
+  if offset == 0 && row > 0 && row <= self.rows.length() {
+    for x in first..<end.min(self.rows[row - 1].cells.length()) {
+      if self.source_char(x, row - 1) is Some('_' | '∠' | '△' | '⌊') {
+        self.source_cell_span(spans, x, row - 1)
+      }
+    }
+  }
+  guard row >= 0 && row < self.rows.length() else { return }
+  for x in first..<end.min(self.rows[row].cells.length()) {
+    if self.source_char(x, row) is Some(ch) &&
+      (if offset == 0 {
+        ch is ('‾' | '¯')
+      } else {
+        source_horizontal(ch, offset)
+      }) {
+      self.source_cell_span(spans, x, row)
+    }
+  }
+}
+
+///|
+fn Grid::vertical_sources(
+  self : Grid,
+  spans : Array[SourceSpan],
   top : Int32,
   bottom : Int32,
+  width : Int32,
 ) -> Unit {
-  // Symbol fragments are emitted from one source cell. Use the geometric
-  // centre to avoid attributing a neighbouring marker merely because the
-  // generated bounds touch a cell boundary.
-  let x = (left + right) / 2 / CellWidth
-  let y = (top + bottom) / 2 / CellHeight
-  // A symbol can put a line exactly on the next row's boundary. Prefer the
-  // geometric centre, then inspect the immediately adjacent source cells.
-  for
-    (candidate_x, candidate_y) in [
-      (x, y),
-      (x, y - 1),
-      (x, y + 1),
-      (x - 1, y),
-      (x + 1, y),
-    ] {
-    if self.source_char(candidate_x, candidate_y) is Some(ch) &&
-      source_marker_char(ch) {
-      self.source_cell_span(spans, candidate_x, candidate_y)
-      return
+  let col = width / CellWidth
+  let end = ((bottom + CellHeight - 1) / CellHeight).min(self.rows.length())
+  for y in (top / CellHeight).max(0)..<end {
+    if self.source_char(col, y) is Some(ch) &&
+      source_vertical(ch, width % CellWidth) {
+      self.source_cell_span(spans, col, y)
     }
   }
 }
@@ -243,55 +260,58 @@ fn Grid::line_source_spans(
   let y1 = a.y.to_int()
   let x2 = b.x.to_int()
   let y2 = b.y.to_int()
-  let left = x1.min(x2)
-  let right = x1.max(x2)
-  let top = y1.min(y2)
-  let bottom = y1.max(y2)
-  if y1 == y2 {
-    let row = y1 / CellHeight
-    guard row >= 0 && row < self.rows.length() else { return }
-    let first = (left / CellWidth - 1).max(0)
-    let end = (right / CellWidth + 2).min(self.rows[row].cells.length())
-    for x in first..<end {
-      let cell_left = x * CellWidth
-      let cell_right = cell_left + CellWidth
-      if cell_right >= left &&
-        cell_left <= right &&
-        self.source_char(x, row) is Some(ch) &&
-        source_horizontal_char(ch) {
-        self.source_cell_span(spans, x, row)
-      }
-    }
+  if x1 == x2 && y1 == y2 {
+    self.source_cell_span(spans, x1 / CellWidth, y1 / CellHeight)
+  } else if y1 == y2 {
+    self.horizontal_sources(spans, x1.min(x2), x1.max(x2), y1)
   } else if x1 == x2 {
-    let col = x1 / CellWidth
-    let first = (top / CellHeight - 1).max(0)
-    let end = (bottom / CellHeight + 2).min(self.rows.length())
-    for y in first..<end {
-      let cell_top = y * CellHeight
-      let cell_bottom = cell_top + CellHeight
-      if cell_bottom >= top &&
-        cell_top <= bottom &&
-        self.source_char(col, y) is Some(ch) &&
-        source_vertical_char(ch) {
-        self.source_cell_span(spans, col, y)
-      }
-    }
+    self.vertical_sources(spans, y1.min(y2), y1.max(y2), x1)
   } else {
-    // Diagonal fragments occupy one cell per row. Restrict candidates to the
-    // fragment box and require the original diagonal glyph, so nearby labels
-    // and the interior of a box are never attributed to the stroke.
-    let first_row = (top / CellHeight - 1).max(0)
-    let end_row = (bottom / CellHeight + 2).min(self.rows.length())
-    for y in first_row..<end_row {
-      for x in 0..<self.rows[y].cells.length() {
-        let cell_left = x * CellWidth
-        if cell_left > right || cell_left + CellWidth < left {
-          continue
-        }
-        if self.source_char(x, y) is Some(ch) && source_diagonal_char(ch) {
+    // Clip against each intersected row. Do not claim parallel strokes
+    // elsewhere in the bounding box, or cells touched only at a corner.
+    let (start, finish) = if y1 < y2 { (a, b) } else { (b, a) }
+    let slope = (finish.x - start.x) / (finish.y - start.y)
+    let step = if slope > 0 { 1 } else { -1 }
+    let first = (start.y.to_int() / CellHeight).max(0)
+    let end = ((finish.y.to_int() + CellHeight - 1) / CellHeight).min(
+      self.rows.length(),
+    )
+    let mut edge = start.x
+    for y in first..<end {
+      let next = start.x +
+        (((y + 1) * CellHeight).to_double().min(finish.y) - start.y) * slope
+      let left = (edge.min(next) / CellWidth.to_double())
+        .floor()
+        .to_int()
+        .max(0)
+      let right = (edge.max(next) / CellWidth.to_double())
+        .ceil()
+        .to_int()
+        .min(self.rows[y].cells.length())
+      for x in left..<right {
+        if self.source_char(x, y) is Some(ch) &&
+          (
+            has_diagonal(ch, step) ||
+            source_corner(ch) ||
+            source_marker(ch) ||
+            ch
+            is ('+'
+            | 'X'
+            | '|'
+            | '^'
+            | 'v'
+            | 'V'
+            | '<'
+            | '>'
+            | '⋀'
+            | '△'
+            | '∠'
+            | '≠')
+          ) {
           self.source_cell_span(spans, x, y)
         }
       }
+      edge = next
     }
   }
 }
@@ -300,32 +320,13 @@ fn Grid::line_source_spans(
 fn Grid::region_source_spans(
   self : Grid,
   spans : Array[SourceSpan],
-  element : Element,
+  key : CurveKey,
 ) -> Bool {
-  let mut found = false
-  for (source, cells) in self.source_regions {
-    let matches = match (source, element) {
-      (Circle(center, radius~, ..), Circle(other, radius=other_radius, ..)) =>
-        center == other && radius == other_radius
-      (
-        Arc(a, b, radius~, large~, sweep~),
-        Arc(c, d, radius=other_radius, large=other_large, sweep=other_sweep),
-      ) =>
-        a == c &&
-        b == d &&
-        radius == other_radius &&
-        large == other_large &&
-        sweep == other_sweep
-      _ => false
-    }
-    if matches {
-      found = true
-      for (x, y) in cells {
-        self.source_cell_span(spans, x, y)
-      }
-    }
+  guard self.source_regions.get(key) is Some(cells) else { return false }
+  for (x, y) in cells {
+    self.source_cell_span(spans, x, y)
   }
-  found
+  true
 }
 
 ///|
@@ -335,118 +336,32 @@ fn Grid::text_source_spans(
   anchor : Point,
   label : String,
   preserve : Bool,
+  leading : Bool,
 ) -> Unit {
-  let row = (anchor.y.to_int() - 12) / CellHeight
-  let col = (anchor.x.to_int() - 2) / CellWidth
-  let width = if self.svgbob_text {
-    label.iter().count().to_int()
-  } else {
-    @unicodewidth.str_width(label)
+  let y = (anchor.y.to_int() - 12) / CellHeight
+  let x = (anchor.x.to_int() - 2) / CellWidth
+  guard y >= 0 && y < self.rows.length() else { return }
+  let row = self.rows[y]
+  guard x >= 0 && x < row.offsets.length() else { return }
+  if self.svgbob_text && !preserve {
+    // LegacyWords advances by UTF-8 bytes. Characters of the same word
+    // may be separated in the original input by a different word.
+    let mut col = x
+    for ch in label.iter() {
+      self.source_cell_span(spans, col, y)
+      col += svgbob_width(ch)
+    }
+    return
   }
-  let first = col
-  let last = if preserve { col + width + 2 } else { col + width }
-  self.source_cell_span(spans, first, row)
-  if row >= 0 && row < self.rows.length() {
-    guard first >= 0 && first < self.rows[row].offsets.length() - 1 else {
-      return
-    }
-    let end = last.min(self.rows[row].offsets.length() - 1)
-    guard self.rows[row].source_span(row, first, end) is Some(span) else {
-      return
-    }
-    // Replace the first-cell approximation with the complete contiguous label
-    // span. This is one operation for ordinary text and avoids per-cell scans.
-    if spans.length() > 0 {
-      spans[spans.length() - 1] = span
-    } else {
-      spans.push(span)
-    }
-  }
-}
-
-///|
-fn Grid::outline_source_spans(
-  self : Grid,
-  spans : Array[SourceSpan],
-  origin : Point,
-  width : Int32,
-  height : Int32,
-) -> Unit {
-  let left = origin.x.to_int()
-  let top = origin.y.to_int()
-  let right = left + width
-  let bottom = top + height
-  // Horizontal edges are on cell centres at the top and bottom rows.
-  for edge_y in [top, bottom] {
-    let row = (edge_y - CellHeight / 2) / CellHeight
-    guard row >= 0 && row < self.rows.length() else { continue }
-    let first = (left / CellWidth - 1).max(0)
-    let end = (right / CellWidth + 2).min(self.rows[row].cells.length())
-    for x in first..<end {
-      let cell_left = x * CellWidth
-      if cell_left + CellWidth >= left &&
-        cell_left <= right &&
-        self.source_char(x, row) is Some(ch) &&
-        source_horizontal_char(ch) {
-        self.source_cell_span(spans, x, row)
-      }
-    }
-  }
-  // Vertical edges are on cell centres at the left and right columns.
-  let first_row = (top / CellHeight - 1).max(0)
-  let end_row = (bottom / CellHeight + 2).min(self.rows.length())
-  let columns = [
-    (left - CellWidth / 2) / CellWidth,
-    (right - CellWidth / 2) / CellWidth,
-  ]
-  for y in first_row..<end_row {
-    for x in columns {
-      if x >= 0 &&
-        x < self.rows[y].cells.length() &&
-        self.source_char(x, y) is Some(ch) &&
-        source_vertical_char(ch) {
-        self.source_cell_span(spans, x, y)
-      }
-    }
-  }
-}
-
-///|
-fn Grid::polygon_source_spans(
-  self : Grid,
-  spans : Array[SourceSpan],
-  points : ReadOnlyArray[Point],
-) -> Unit {
-  guard points.length() > 0 else { return }
-  let mut left = points[0].x.to_int()
-  let mut right = left
-  let mut top = points[0].y.to_int()
-  let mut bottom = top
-  for p in points {
-    left = left.min(p.x.to_int())
-    right = right.max(p.x.to_int())
-    top = top.min(p.y.to_int())
-    bottom = bottom.max(p.y.to_int())
-  }
-  let first_row = (top / CellHeight - 1).max(0)
-  let end_row = (bottom / CellHeight + 2).min(self.rows.length())
-  for y in first_row..<end_row {
-    let first_col = (left / CellWidth - 1).max(0)
-    let end_col = (right / CellWidth + 2).min(self.rows[y].cells.length())
-    for x in first_col..<end_col {
-      let cell_left = x * CellWidth
-      let cell_right = cell_left + CellWidth
-      if cell_right >= left &&
-        cell_left <= right &&
-        self.source_char(x, y) is Some(ch) &&
-        (
-          source_diagonal_char(ch) ||
-          ch is ('◄' | '◀' | '►' | '▶' | '▲' | '▼') ||
-          source_marker_char(ch)
-        ) {
-        self.source_cell_span(spans, x, y)
-      }
-    }
+  let start = if leading { 0 } else { row.utf16_offsets[row.offsets[x]] }
+  let end = start + label.length() + (if preserve && !leading { 2 } else { 0 })
+  if end > start {
+    spans.push({
+      start_line: y + 1,
+      start_column: start,
+      end_line: y + 1,
+      end_column: end,
+    })
   }
 }
 
@@ -454,61 +369,77 @@ fn Grid::polygon_source_spans(
 fn Grid::source_spans(
   self : Grid,
   element : Element,
+  leading : Bool,
 ) -> ReadOnlyArray[SourceSpan] {
   let spans = []
   match element {
     Text(anchor, label, preserve~) =>
-      self.text_source_spans(spans, anchor, label, preserve)
-    Line(a, b, ..) => {
-      self.line_source_spans(spans, a, b)
-      if spans.length() == 0 {
-        self.marker_source_spans(
-          spans,
-          a.x.to_int().min(b.x.to_int()),
-          a.x.to_int().max(b.x.to_int()),
-          a.y.to_int().min(b.y.to_int()),
-          a.y.to_int().max(b.y.to_int()),
-        )
-      }
-    }
-    Arc(_, _, ..) | Circle(_, ..) =>
-      if !self.region_source_spans(spans, element) {
-        match element {
-          Circle(center, ..) => {
-            let x = center.x.to_int() / CellWidth
-            let y = center.y.to_int() / CellHeight
-            self.source_cell_span(spans, x, y)
-          }
-          Arc(a, b, ..) =>
-            self.marker_source_spans(
-              spans,
-              a.x.to_int().min(b.x.to_int()),
-              a.x.to_int().max(b.x.to_int()),
-              a.y.to_int().min(b.y.to_int()),
-              a.y.to_int().max(b.y.to_int()),
-            )
-          _ => ()
+      self.text_source_spans(spans, anchor, label, preserve, leading)
+    Line(a, b, ..) => self.line_source_spans(spans, a, b)
+    Arc(a, b, radius~, large~, sweep~) => {
+      let key = ArcKey(
+        (a.x.to_int(), a.y.to_int()),
+        (b.x.to_int(), b.y.to_int()),
+        radius,
+        large,
+        sweep,
+      )
+      if !self.region_source_spans(spans, key) {
+        // Local bends, sloping corners, and symbols have their midpoint
+        // inside the contributing cell. Templates and joins were indexed.
+        let x = (a.x + b.x).to_int() / (2 * CellWidth)
+        let y = (a.y + b.y).to_int() / (2 * CellHeight)
+        if self.source_char(x, y) is Some(ch) &&
+          (source_corner(ch) || is_symbol(ch)) {
+          self.source_cell_span(spans, x, y)
         }
       }
-    Rectangle(origin, width~, height~, ..) => {
-      self.outline_source_spans(spans, origin, width, height)
-      // A single-cell symbol such as □ or ▪ is rendered as a rectangle, but
-      // has no horizontal or vertical edge glyph for the outline scanner.
-      // Attribute it only when the generated shape fits one display cell and
-      // only to a recognized marker glyph. This avoids box interiors.
-      if spans.length() == 0 && width <= CellWidth && height <= CellHeight {
-        self.marker_source_spans(
-          spans,
-          origin.x.to_int(),
-          origin.x.to_int() + width,
-          origin.y.to_int(),
-          origin.y.to_int() + height,
-        )
+    }
+    Circle(center, radius~, ..) => {
+      let x = center.x.to_int()
+      let y = center.y.to_int()
+      if !self.region_source_spans(spans, Ring(x, y, radius)) {
+        self.source_cell_span(spans, x / CellWidth, y / CellHeight)
       }
     }
-    Polygon(points) => self.polygon_source_spans(spans, points)
+    Rectangle(origin, width~, height~, ..) => {
+      let left = origin.x.to_int()
+      let top = origin.y.to_int()
+      let right = left + width
+      let bottom = top + height
+      let x = (left + right) / (2 * CellWidth)
+      let y = (top + bottom) / (2 * CellHeight)
+      if width == CellWidth &&
+        height <= CellHeight &&
+        self.source_char(x, y) is Some('#' | '□' | '▪' | '▁'..<='█') {
+        self.source_cell_span(spans, x, y)
+      } else {
+        self.horizontal_sources(spans, left, right, top)
+        self.vertical_sources(spans, top, bottom, left)
+        self.vertical_sources(spans, top, bottom, right)
+        self.horizontal_sources(spans, left, right, bottom)
+      }
+    }
+    Polygon(points) => {
+      guard points.length() > 0 else { return [] }
+      let mut left = points[0].x
+      let mut right = left
+      let mut top = points[0].y
+      let mut bottom = top
+      for p in points {
+        left = left.min(p.x)
+        right = right.max(p.x)
+        top = top.min(p.y)
+        bottom = bottom.max(p.y)
+      }
+      // All polygons are single glyphs, even when a tip overhangs its cell.
+      self.source_cell_span(
+        spans,
+        (left + right).to_int() / (2 * CellWidth),
+        (top + bottom).to_int() / (2 * CellHeight),
+      )
+    }
   }
-  sort_source_spans(spans)
   merge_source_spans(spans)
   ReadOnlyArray::from_array(spans)
 }

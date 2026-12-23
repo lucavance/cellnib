@@ -182,3 +182,133 @@ test "all annotation spans are valid ordered utf16 half-open ranges" {
     }
   }
 }
+
+///|
+fn span_ranges(
+  item : @cellnib.AnnotatedElement,
+) -> Array[(Int32, Int32, Int32)] {
+  item.spans
+  .iter()
+  .map(s => (s.start_line, s.start_column, s.end_column))
+  .collect()
+}
+
+///|
+test "parallel diagonals own only the crossed cells in either direction" {
+  for step in [-1, 1] {
+    let slash = if step == 1 { "\\" } else { "/" }
+    let source = Array::makei(32, i => {
+      let x = if step == 1 { i } else { 31 - i }
+      " ".repeat(x) + slash + " " + slash
+    }).join("\n")
+    for legacy in [false, true] {
+      let lines = @cellnib.parse(source, svgbob_text=legacy).annotated_elements()
+      assert_eq(lines.length(), 2)
+      for line in lines {
+        assert_true(line.element is Line(_, _, ..))
+        let first = line.spans[0].start_column
+        assert_eq(line.spans.length(), 32)
+        for i, span in line.spans {
+          assert_eq(span.start_line, i + 1)
+          assert_eq(span.start_column, first + step * i)
+          assert_eq(span.end_column, span.start_column + 1)
+        }
+      }
+    }
+  }
+}
+
+///|
+test "touching arrow heads, glyphs, baselines and markers stay distinct" {
+  for input in ["->>", "◆◆◆", "□□□", "○○○"] {
+    let items = @cellnib.parse(input).annotated_elements()
+    assert_eq(items.length(), 3)
+    for i, item in items {
+      assert_eq(span_ranges(item), [(1, i, i + 1)])
+    }
+  }
+  let rows = @cellnib.parse("___\n---").annotated_elements()
+  assert_eq(span_ranges(rows[0]), [(1, 0, 3)])
+  assert_eq(span_ranges(rows[1]), [(2, 0, 3)])
+  assert_eq(span_ranges(@cellnib.parse("--o").annotated_elements()[0]), [
+    (1, 0, 3),
+  ])
+  let adjacent = @cellnib.parse("⤹⤹").annotated_elements()
+  assert_eq(adjacent.length(), 4)
+  for i, item in adjacent {
+    assert_eq(span_ranges(item), [(1, i / 2, i / 2 + 1)])
+  }
+}
+
+///|
+test "outline ownership includes both double edges and rounded corner cells" {
+  for
+    (input, count) in [
+      ("╔═╗\n║X║\n╚═╝", 2),
+      ("╭─╮\n│X│\n╰─╯", 1),
+      (".-.\n|X|\n'-'", 1),
+    ] {
+    let items = @cellnib.parse(input).annotated_elements()
+    let boxes = items.filter(item => item.element is Rectangle(_, ..))
+    assert_eq(boxes.length(), count)
+    for item in boxes {
+      assert_eq(span_ranges(item), [(1, 0, 3), (2, 0, 1), (2, 2, 3), (3, 0, 3)])
+    }
+  }
+}
+
+///|
+test "unmerged bends and split circles retain the original punctuation" {
+  let arcs = @cellnib.parse("(  )").annotated_elements()
+  assert_eq(arcs.length(), 2)
+  assert_eq(span_ranges(arcs[0]), [(1, 0, 1)])
+  assert_eq(span_ranges(arcs[1]), [(1, 3, 4)])
+  let bend = @cellnib.parse("-.\n |").annotated_elements()
+  assert_true(bend[1].element is Arc(_, _, ..))
+  assert_eq(span_ranges(bend[1]), [(1, 1, 2)])
+  assert_eq(span_ranges(bend[2]), [(1, 1, 2), (2, 1, 2)])
+}
+
+///|
+test "legacy UTF-8 adjacency skips unrelated cells while ranges count UTF-16" {
+  for
+    (input, expected) in [
+      ("中 A\n ABC", [(1, 0, 1), (1, 2, 3)]),
+      ("é-Z", [(1, 0, 1), (1, 2, 3)]),
+      ("😀 -A\nBBBBB", [(1, 0, 2), (1, 4, 5)]),
+    ] {
+    let words = @cellnib.parse(input, svgbob_text=true).annotated_elements()
+    assert_true(
+      words.any(item => {
+        item.element is Text(_, _, ..) && span_ranges(item) == expected
+      }),
+    )
+  }
+  for legacy in [false, true] {
+    let quoted = @cellnib.parse("\"中😀\"X", svgbob_text=legacy).annotated_elements()
+    assert_true(
+      quoted.any(item => {
+        item.element is Text(_, "中😀", ..) &&
+        span_ranges(item) == [(1, 0, 5)]
+      }),
+    )
+  }
+}
+
+///|
+test "leading combining marks are distinct from a literal with the same anchor" {
+  let scene = @cellnib.parse("\u{301}\"\u{301}\"")
+  for _ in 0..<2 {
+    let items = scene.annotated_elements()
+    assert_eq(items.length(), 2)
+    assert_eq(span_ranges(items[0]), [(1, 0, 1)])
+    assert_eq(span_ranges(items[1]), [(1, 1, 4)])
+  }
+}
+
+///|
+test "long merged run produces one half-open range" {
+  let items = @cellnib.parse("-".repeat(8192)).annotated_elements()
+  assert_eq(items.length(), 1)
+  assert_eq(span_ranges(items[0]), [(1, 0, 8192)])
+}

@@ -11,6 +11,7 @@ test "strict replay only adds the junction component shared with a marked line" 
     (a.x, a.y, b.x, b.y) == (8.0, 24.0, 16.0, 24.0),
   )
   assert_true(strict.elements[2] == legacy.elements[1])
+  assert_eq(span_ranges(strict.annotated_elements()[1]), [(2, 1, 2)])
   assert_eq(
     @cellnib.parse(input, strict_elements=true).to_svg(),
     @cellnib.to_svg(input),
