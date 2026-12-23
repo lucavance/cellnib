@@ -32,3 +32,7 @@ parseMarkdownJson。parseJson 的第二个参数可省略，省略时使用默�
 两个场景函数返回 cellnib.scene.v1，Markdown 函数返回
 cellnib.markdown.v1。未闭合的 Markdown 围栏会返回带 Markdown schema
 和 error 字段的对象。
+
+## JavaScript helper
+
+保留浏览器包的字符串导出后，可以从 `browser/sdk.mjs` 导入 `decodeSceneJson` 和 `decodeMarkdownJson`。helper 校验 `cellnib.scene.v1` 或 `cellnib.markdown.v1`，格式错误和 schema 不匹配抛出 `CellNibJsonError`。Markdown 解析失败仍返回带 `error` 字段的 v1 对象。

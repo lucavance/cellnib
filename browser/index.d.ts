@@ -9,3 +9,146 @@ export function parseJsonWithSvgbobText(input: string): string;
 
 /** Parse Markdown diagram fences and return stable cellnib.markdown.v1 JSON. */
 export function parseMarkdownJson(markdown: string): string;
+
+export type SceneMarker = "open" | "large" | "filled" | null;
+
+export interface SourceSpan {
+  start_line: number;
+  start_column: number;
+  end_line: number;
+  end_column: number;
+}
+
+export interface PointJson {
+  x: number;
+  y: number;
+}
+
+export interface LineElementJson {
+  kind: "line";
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  dashed: boolean;
+  marker: SceneMarker;
+}
+
+export interface ArcElementJson {
+  kind: "arc";
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  radius: number;
+  large: boolean;
+  sweep: boolean;
+}
+
+export interface RectangleElementJson {
+  kind: "rectangle";
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  radius: number;
+  dashed: boolean;
+  filled: boolean;
+  classes: string[];
+}
+
+export interface CircleElementJson {
+  kind: "circle";
+  cx: number;
+  cy: number;
+  radius: number;
+  filled: boolean;
+  classes: string[];
+}
+
+export interface PolygonElementJson {
+  kind: "polygon";
+  points: PointJson[];
+}
+
+export interface TextElementJson {
+  kind: "text";
+  x: number;
+  y: number;
+  text: string;
+  preserve: boolean;
+}
+
+export type SceneElementJson =
+  | LineElementJson
+  | ArcElementJson
+  | RectangleElementJson
+  | CircleElementJson
+  | PolygonElementJson
+  | TextElementJson;
+
+export interface SceneAnnotationJson {
+  element_index: number;
+  spans: SourceSpan[];
+}
+
+export interface SceneLegendJson {
+  name: string;
+  body: string;
+}
+
+export interface SceneJsonV1 {
+  schema: "cellnib.scene.v1";
+  width: number;
+  height: number;
+  elements: SceneElementJson[];
+  legend: SceneLegendJson[];
+  annotations: SceneAnnotationJson[];
+}
+
+export interface MarkdownTextPartJson {
+  kind: "text";
+  text: string;
+}
+
+export interface MarkdownDiagramPartJson {
+  kind: "diagram";
+  index: number;
+}
+
+export interface MarkdownBlockJson {
+  index: number;
+  language: "bob" | "svgbob";
+  info: string;
+  attributes: string;
+  body: string;
+  raw: string;
+  span: SourceSpan;
+  body_span: SourceSpan;
+}
+
+export interface MarkdownDocumentJsonV1 {
+  schema: "cellnib.markdown.v1";
+  parts: Array<MarkdownTextPartJson | MarkdownDiagramPartJson>;
+  blocks: MarkdownBlockJson[];
+}
+
+export interface MarkdownErrorJsonV1 {
+  schema: "cellnib.markdown.v1";
+  error: string;
+}
+
+export type MarkdownJsonV1 = MarkdownDocumentJsonV1 | MarkdownErrorJsonV1;
+
+export type CellNibJsonErrorCode = "invalid-json" | "schema-mismatch";
+
+export class CellNibJsonError extends Error {
+  readonly code: CellNibJsonErrorCode;
+  constructor(code: CellNibJsonErrorCode, message: string);
+}
+
+/** Decode and validate a cellnib.scene.v1 string returned by parseJson. */
+export function decodeSceneJson(raw: string): SceneJsonV1;
+
+/** Decode and validate a cellnib.markdown.v1 string returned by parseMarkdownJson. */
+export function decodeMarkdownJson(raw: string): MarkdownJsonV1;
