@@ -23,6 +23,22 @@ test "proposal shaft and tip have inspectable default coordinates" {
 }
 
 ///|
+test "scene semantic getters mirror the stable read-only view" {
+  let drawing = @cellnib.parse(
+    "+---+\n| X |\n+---+\n# Legend:\na = {fill: red;}",
+  )
+  assert_eq(drawing.canvas_size(), (48, 64))
+  let visible = drawing.visible_elements()
+  assert_eq(visible.length(), drawing.elements.length())
+  for i, element in visible {
+    assert_true(element == drawing.elements[i])
+  }
+  assert_eq(drawing.source_grid().line(1), drawing.grid.line(1))
+  assert_eq(drawing.source_grid().columns(0), drawing.grid.columns(0))
+  assert_eq(drawing.legend_entries(), drawing.legend)
+}
+
+///|
 test "closed contours replace edge segments and consumed tags" {
   let drawing = @cellnib.parse(
     "╭───────╮\n│ {a,b} │\n╰───────╯\n# Legend:\na = {fill: red;}\nb = {stroke: blue;}",

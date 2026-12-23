@@ -35,6 +35,30 @@ pub fn Scene::annotated_elements(
 }
 
 ///|
+/// Return the intrinsic canvas width and height in default pixels.
+pub fn Scene::canvas_size(self : Scene) -> (Int32, Int32) {
+  (self.width, self.height)
+}
+
+///|
+/// Return visible elements in their SVG paint order.
+pub fn Scene::visible_elements(self : Scene) -> ReadOnlyArray[Element] {
+  self.elements
+}
+
+///|
+/// Return the original source grid used for recognition and provenance.
+pub fn Scene::source_grid(self : Scene) -> CellGrid {
+  self.grid
+}
+
+///|
+/// Return legend entries in declaration order.
+pub fn Scene::legend_entries(self : Scene) -> ReadOnlyArray[(String, String)] {
+  self.legend
+}
+
+///|
 /// Recognize the drawing once, retaining the original grid and the resulting
 /// elements in paint order. Enable svgbob_text to use Svgbob 0.7.6 layout.
 ///

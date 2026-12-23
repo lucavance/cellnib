@@ -638,11 +638,23 @@ async fn main {
   @fs.mkdir(Work, recursive=true, allow_exist=true)
   let args = @env.args()[1:]
   for arg in args {
-    guard arg is ("--master" | "--svgbob-text" | "--circles" | "--strokes") else {
+    guard arg is ("--master" | "--check-latest" | "--svgbob-text" | "--circles" | "--strokes") else {
       fail(
-        "Usage: moon run tools/check-upstream.mbtx [-- --master] [--svgbob-text|--circles|--strokes]",
+        "Usage: moon run tools/check-upstream.mbtx [-- --master|--check-latest] [--svgbob-text|--circles|--strokes]",
       )
     }
+  }
+  if args.any(a => a == "--check-latest") {
+    let source = @env.get_env_var("SVGBOB_SOURCE").unwrap_or(
+      "https://github.com/ivanceras/svgbob.git",
+    )
+    let latest = output("git", ["ls-remote", source, "refs/heads/master"]).trim()
+    let latest = latest.split("\t").collect()[0].to_owned()
+    guard latest == MasterPin else {
+      fail("Svgbob master moved from " + MasterPin + " to " + latest)
+    }
+    println("Svgbob master remains pinned at " + MasterPin)
+    return
   }
   guard !(args.any(a => a == "--circles") && args.any(a => a == "--strokes")) else {
     fail("Choose only one of --circles and --strokes")

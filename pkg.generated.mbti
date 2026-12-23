@@ -111,8 +111,12 @@ pub struct Scene {
   // private fields
 }
 pub fn Scene::annotated_elements(Self) -> ReadOnlyArray[AnnotatedElement]
+pub fn Scene::canvas_size(Self) -> (Int32, Int32)
+pub fn Scene::legend_entries(Self) -> ReadOnlyArray[(String, String)]
+pub fn Scene::source_grid(Self) -> CellGrid
 pub fn Scene::to_json(Self) -> String
 pub fn Scene::to_svg(Self, settings? : Settings, width? : Double, height? : Double) -> String
+pub fn Scene::visible_elements(Self) -> ReadOnlyArray[Element]
 
 pub(all) struct Settings {
   font_size : Int32
