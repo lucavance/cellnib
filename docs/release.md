@@ -2,14 +2,15 @@
 
 CellNib 当前没有公开 Git 仓库或远端发布目标。发布检查只生成本地候选包和本地 Git 标签，不推送代码，也不执行正式发布。
 
-当前候选版本为 `0.12.1`。版本历史见[开发路线](development.md#已完成里程碑)。
+当前候选版本为 `0.13.0`。版本历史见[开发路线](development.md#已完成里程碑)。
 
 ## 发布前检查
 
-在源码根目录运行以下命令。`moon check` 会确认开发构建规则生成的测试 fixture 已存在于工作树中。
+在源码根目录执行。首次构建需要准备 MoonBit、Cargo、CairoSVG 和 PyPNG 的依赖。已有固定版本缓存时可设置 `UV_OFFLINE=1`。浏览器验收需要支持内置 WebSocket 的 Node.js 和系统 Chrome 或 Chromium。
 
 ```sh
-moon check --no-mbti
+moon fmt --check
+moon check --target all --deny-warn
 moon test --target all --deny-warn
 moon test scene.mbt.md --target all --deny-warn
 moon run tools/check-cli.mbtx
@@ -23,39 +24,29 @@ moon run tools/check-provenance.mbtx -- --upstream
 moon run tools/check-upstream.mbtx -- --circles
 moon run tools/check-upstream.mbtx -- --strokes
 moon run tools/check-upstream.mbtx -- --master
-moon run tools/check-upstream.mbtx -- --check-latest
-(cd playground && moon check --target js --no-mbti --deny-warn app)
+moon run tools/check-upstream.mbtx -- --master --svgbob-text
+moon run tools/check-upstream.mbtx -- --master --svgbob-text --strict-elements
+moon run tools/check-upstream.mbtx -- --refresh-report
 moon run tools/build-demo.mbtx
+moon -C playground check --target js --no-mbti --deny-warn app
+moon -C playground test --target js --deny-warn app
 test -s demo/playground.js
 test -s demo/playground.css
 moon build --target js --release browser
-moonx tools/benchmark.mbtx
 node tools/check-sdk.mjs
 node tools/check-performance.mjs
-node tools/check-browser.mjs
-node --input-type=module - <<'NODE'
-import {
-  toSvg,
-  parseJson,
-  parseJsonWithSvgbobText,
-  parseMarkdownJson,
-} from "./_build/js/release/build/browser/browser.js";
-
-if (!toSvg("-->").includes("<svg")) throw new Error("toSvg smoke failed");
-for (const value of [
-  parseJson("+--+"),
-  parseJsonWithSvgbobText("+--+"),
-  parseMarkdownJson("```bob\\n+--+\\n```"),
-]) JSON.parse(value);
-NODE
-moon publish --dry-run
-moon run tools/check-release.mbtx
+node tools/check-browser.mjs --required
+moon run tools/check-release.mbtx -- --pre-tag
 ```
 
-`0.7.6` 是固定兼容门禁。`--master` 使用固定的 Svgbob master 提交并写入独立报告，不能覆盖固定基线报告。
+`0.7.6` 与固定 master 各保留三份报告。[上游核对流程](upstream.md#核对与更新)中的 `moon run tools/check-upstream.mbtx -- --check-latest` 需要访问指定 Git 来源。查询失败时记录原因，并将结果限定在固定提交范围内。
 
-`moon publish --dry-run` 允许在没有 `repository` 字段时显示 warning。它必须完成发布包解压后的检查，不能出现 fixture 未绑定错误。
+日常可运行 `node tools/check-browser.mjs`。没有浏览器时该命令会明确跳过，保留构建与 SDK 检查。`--required` 用于确认已执行[真实下载](../verification/README.md#浏览器实际下载)。
+
+## 本地候选包
+
+`--pre-tag` 校验版本、两条兼容轨的报告、来源覆盖及 Git 远端设置，拒绝已有的同名标签。脚本通过 `moon package --frozen` 生成 ZIP，使用 `unzip` 解压到临时目录，复用已安装的依赖，重新执行四后端检查、接口比对与 Native 测试，随后清理临时目录。根模块没有 `repository` 字段，打包时允许出现相应警告。当前工具链的 `moon publish --dry-run` 会访问注册表，已从本地检查中移除。
 
 ## 本地标签
 
-所有门禁通过后创建本地版本标签，例如 `git tag -a v0.12.1 -m 'CellNib 0.12.1'`。没有远端时不要执行 `git push` 或正式 `moon publish`。
+先检查并提交候选改动，再创建本地附注标签，例如 `git tag -a v0.13.0 -m 'CellNib 0.13.0'`。随后运行 `moon run tools/check-release.mbtx`。此时还要求工作树干净、标签指向当前 HEAD，并重新验证候选包。验证流程没有推送或正式发布步骤。

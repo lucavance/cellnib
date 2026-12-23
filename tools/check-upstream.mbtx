@@ -42,6 +42,104 @@ async fn output(cmd : String, args : Array[String]) -> String {
 }
 
 ///|
+/// Compare the two committed trees in the cached master clone. Do not fetch,
+/// modify a checkout, or move the baseline when generating the report.
+async fn refresh_report() -> Unit {
+  let dir = Work + "/svgbob-master"
+  guard @fs.exists(dir + "/.git") else {
+    fail("Run --master once to populate the reference checkout")
+  }
+  let commits = output("git", [
+    "-C",
+    dir,
+    "rev-list",
+    "--count",
+    LegacyPin + ".." + MasterPin,
+  ]).trim()
+  let diff = output("git", [
+    "-C",
+    dir,
+    "diff",
+    "--no-renames",
+    "--numstat",
+    LegacyPin,
+    MasterPin,
+    "--",
+  ])
+  let report = StringBuilder()
+  report.write_string("# Svgbob 固定版本差异\n\n")
+  report.write_string(
+    "0.7.6 为 \{LegacyPin}，升级兼容轨为 \{MasterPin}。后者新增 \{commits} 个提交。[上游比较](https://github.com/ivanceras/svgbob/compare/\{LegacyPin}...\{MasterPin})\n\n",
+  )
+  let rows = StringBuilder()
+  let mut code = 0
+  let mut fixtures = 0
+  let mut other = 0
+  for line in diff.split("\n") {
+    if line.is_empty() {
+      continue
+    }
+    guard line.split("\t").collect() is [added, removed, path] else {
+      fail("Malformed git diff row")
+    }
+    if path.has_prefix("crates/svgbob/src/") {
+      code += 1
+    } else if path.has_prefix("crates/svgbob/test_data/") {
+      fixtures += 1
+    } else {
+      other += 1
+    }
+    let filename = path.to_owned().replace_all(old="|", new="\\|")
+    rows.write_string("| \{filename} | \{added} | \{removed} |\n")
+  }
+  report.write_string(
+    "渲染库源码变动 \{code} 个文件，测试数据变动 \{fixtures} 个文件，其他变动 \{other} 个文件。\n\n",
+  )
+  report.write_string(
+    "| 文件 | 新增行 | 删除行 |\n| --- | ---: | ---: |\n",
+  )
+  report.write_string(rows.to_string())
+  report.write_string(
+    "\n[固定版本严格对照](svgbob-strict-elements-report.md) · [升级兼容轨严格对照](upstream-master-strict-elements-report.md) · [复核流程](../docs/upstream.md)\n",
+  )
+  @fs.write_file("verification/upstream-refresh-report.md", report.to_string())
+  println(report.to_string())
+}
+
+///|
+async fn check_latest() -> Unit {
+  let source = @env.get_env_var("SVGBOB_SOURCE").unwrap_or(
+    "https://github.com/ivanceras/svgbob.git",
+  )
+  let refs = output("git", [
+    "ls-remote", "--exit-code", source, "refs/heads/master", "refs/tags/0.7.6", "refs/tags/0.7.6^{}",
+  ])
+  let pins : Map[String, String] = Map([])
+  for line in refs.split("\n") {
+    if line.split("\t").collect() is [hash, name] {
+      pins[name.to_owned()] = hash.to_owned()
+    }
+  }
+  let latest = pins.get("refs/heads/master").unwrap_or("missing")
+  let tag = pins
+    .get("refs/tags/0.7.6^{}")
+    .unwrap_or(pins.get("refs/tags/0.7.6").unwrap_or("missing"))
+  guard tag == LegacyPin else {
+    fail("Expected 0.7.6 at " + LegacyPin + ", found " + tag)
+  }
+  guard latest == MasterPin else {
+    fail(
+      "Svgbob master moved from " +
+      MasterPin +
+      " to " +
+      latest +
+      ". Review docs/upstream.md before updating pins.",
+    )
+  }
+  println("Verified Svgbob 0.7.6 at " + tag + " and master at " + latest)
+}
+
+///|
 async fn build_reference(reference : UpstreamRef) -> String {
   let dir = Work + "/svgbob-" + reference.label
   if !@fs.exists(dir) {
@@ -670,13 +768,14 @@ async fn main {
     guard arg
       is ("--master"
       | "--check-latest"
+      | "--refresh-report"
       | "--svgbob-text"
       | "--strict-elements"
       | "--internal-tests"
       | "--circles"
       | "--strokes") else {
       fail(
-        "Usage: moon run tools/check-upstream.mbtx [-- --master|--check-latest] [--svgbob-text|--strict-elements|--internal-tests|--circles|--strokes]",
+        "Usage: moon run tools/check-upstream.mbtx [-- --master|--check-latest|--refresh-report] [--svgbob-text|--strict-elements|--internal-tests|--circles|--strokes]",
       )
     }
   }
@@ -688,6 +787,7 @@ async fn main {
   guard args.count_if(a => {
       a
       is ("--check-latest"
+      | "--refresh-report"
       | "--circles"
       | "--strokes"
       | "--internal-tests"
@@ -696,17 +796,12 @@ async fn main {
     1 else {
     fail("Choose only one upstream check per invocation")
   }
-  if args.any(a => a == "--check-latest") {
-    let source = @env.get_env_var("SVGBOB_SOURCE").unwrap_or(
-      "https://github.com/ivanceras/svgbob.git",
-    )
-    let latest = output("git", ["ls-remote", source, "refs/heads/master"]).trim()
-    let latest = latest.split("\t").collect()[0].to_owned()
-    guard latest == MasterPin else {
-      fail("Svgbob master moved from " + MasterPin + " to " + latest)
+  if args.any(a => a is ("--refresh-report" | "--check-latest")) {
+    guard args.length() == 1 else { fail("Reference checks compare both pins") }
+    if args[0] == "--refresh-report" {
+      return refresh_report()
     }
-    println("Svgbob master remains pinned at " + MasterPin)
-    return
+    return check_latest()
   }
   let reference = upstream_ref(args.any(a => a == "--master"))
   let src = build_reference(reference)

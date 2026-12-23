@@ -4,7 +4,7 @@
 
 在源码根目录运行 `moon run tools/check-http.mbtx`。[脚本](../tools/check-http.mbtx)安装临时可执行文件，通过 `serve --port 0` 启动本机服务，读取系统实际分配的地址，完成验收后停止服务并清理临时目录。
 
-- 比较 28 份课程原稿和 4 份本地样例在默认及兼容模式下的 HTTP 响应和 CLI 输出。预期 64/64 组逐字节一致。
+- 比较 28 份课程原稿和 4 份本地样例在默认、兼容及严格模式下的 HTTP 响应和 CLI 输出。另测严格模式下的单次请求切换与恢复。预期 96/96 组逐字节一致。
 - 检查版本、响应类型、空输入、非法 UTF-8、路由和查询参数错误。16 个并发请求交替使用两种渲染设置，逐个核对输出。
 - 验证声明长度超限时提前返回 413、合法的 `100 Continue` 握手，以及分块传输正好 128 KiB 和超过 1 字节的边界。
 
@@ -21,7 +21,7 @@ moon run tools/check-cli.mbtx
 
 第一条检查两种排版方式和样式参数。第二条将 [cellnib](../cmd/cellnib/main.mbt) 和 [verification](main.mbt) 编译安装到临时目录。后者直接调用库函数，脚本会去掉它用 `println` 追加的一个换行，保留 SVG 的全部正文，再与正式命令的标准输出和批量文件比较。
 
-[验收脚本](../tools/check-cli.mbtx) 使用 28 份课程原稿和 4 份本地样例。默认和兼容模式合计 64 组，每组都检查单图和目录输出。另测管道、空输入、内联换行、中文路径、参数错误、非法 UTF-8 和原稿保护。成功时显示 `64 sample/mode pairs` 和 `CLI streams, flags, errors and output protection passed`。临时目录会自动清理。[日常用法](../docs/cli.md)
+[验收脚本](../tools/check-cli.mbtx) 使用 28 份课程原稿和 4 份本地样例。默认、兼容及严格模式合计 96 组，每组都检查单图和目录输出。另测管道、空输入、内联换行、中文路径、参数错误、非法 UTF-8 和原稿保护。成功时显示 `96 sample/mode pairs` 和 `CLI streams, flags, errors and output protection passed`。临时目录会自动清理。[日常用法](../docs/cli.md)
 
 ## 底层公开接口
 
@@ -46,7 +46,7 @@ moon test --target all --deny-warn
 
 在仓库根目录执行 `moon run tools/check-upstream.mbtx`。需要 Moon、Node.js、Rust/Cargo、Git、uvx 和 Cairo。首次运行会将 Svgbob 0.7.6 克隆到 `_build/upstream-check/`，核对提交号后在副本中构建参考程序。如果已有该标签的本地 Git 仓库，可在首次运行时设置 `SVGBOB_SOURCE=../svgbob`。[上游报告](upstream-report.md) · [验收脚本](../tools/check-upstream.mbtx)
 
-升级兼容轨使用 `moon run tools/check-upstream.mbtx -- --master`，固定 master 提交为 `6d00ad9b1b091eb08f0a149cc58d1abf24a30859`，报告写入 [upstream-master-report.md](upstream-master-report.md)，不会覆盖 `0.7.6` 报告。
+升级兼容轨使用 `moon run tools/check-upstream.mbtx -- --master`，固定 master 提交为 `6d00ad9b1b091eb08f0a149cc58d1abf24a30859`，报告写入 [upstream-master-report.md](upstream-master-report.md)，不会覆盖 `0.7.6` 报告。添加 `--svgbob-text` 可生成[升级轨兼容报告](upstream-master-svgbob-text-report.md)，再加 `--strict-elements` 可生成[严格报告](upstream-master-strict-elements-report.md)。固定提交之间的[文件差异](upstream-refresh-report.md)可用 `--refresh-report` 离线复核。[更新流程](../docs/upstream.md#核对与更新)
 
 14 个输入直接读取固定源码，包含全部八个 `.bob` 综合样例、五个基础图形和一个样式测试。每个输入先核对四后端输出的 SVG 字节，再比较 Rust 与 Native 的画布和 RGB 像素。高图按 2048 像素分条，用同一坐标下的 RGB 三个通道比较，每个有差异的像素只计一次，同时记录首个差异坐标。所有 14 份原稿都要求画布尺寸与 Rust 相同，五个基础样例、styling、`circles.bob`、`circles_generated.bob`、`simple.bob` 和 `circuits.bob` 还要求整图像素一致。脚本也会逐项对照 `circuits.bob` 的全部可见图元和 `merge.bob` 的所有非文字图元，保留重复项。`merge.bob` 的整图对照仍包含文字。后端分歧、门槛退化或执行失败均返回非零状态。缓存齐全时可设置 `UV_OFFLINE=1` 离线使用固定版本的栅格工具。
 
@@ -115,6 +115,19 @@ for backend in js native wasm wasm-gc; do
 done
 ```
 
+## 浏览器实际下载
+
+```sh
+moon run tools/build-demo.mbtx
+moon build --target js --release browser
+node tools/check-sdk.mjs
+node tools/check-browser.mjs --required
+```
+
+使用支持内置 WebSocket 的 Node.js 和系统 Chrome 或 Chromium。可用 `CHROME_BIN` 指定可执行文件。省略 `--required` 且系统未安装浏览器时脚本会显示跳过。脚本使用临时用户目录和回环 HTTP 服务，通过 DevTools Protocol 模拟桌面点击和移动端触摸，不依赖 npm 包。
+
+每个视口实际下载 16 份文件，包括 9 个字符图示例、2 份编辑结果及其重置结果、2 个 Markdown 图块和 1 个含 `a_b` 的兼容图块。三个视口共 48 份。每次使用单独的空目录，校验文件名、预览内容及落盘字节。普通图使用 JavaScript `toSvg` 对照，`svgbob` 围栏使用 Native 兼容入口对照。另检查只读来源选择、排版切换和未闭合围栏的报错与恢复。
+
 ## 跨线与连接点
 
 在源码根目录运行 `moon run tools/build-demo.mbtx` 后打开 `demo/index.html`，选择「跨线与连接点」。[字符原稿](fixtures/signal-crossing.bob)同时用于编辑器和连线专项。默认画布为 264 × 160，输入线在 (84, 56) 处分支，时钟线在 (124, 56) 附近以半径 12 的圆弧跨过输入线。将 `)` 改为 `(`，确认弧线反向、两条线路去向不变。重置后，原稿和 SVG 应恢复。
@@ -125,7 +138,7 @@ done
 2. 核对画布为 328 × 128。三条路径从正上方顺时针转过 90°、180° 和 270°。最右侧整圆的圆心为 (284, 40)，四个图形的半径都是 32 像素。只有整圆带有 Legend 的 `a` 类。[坐标与样式测试](../arc_progress_test.mbt)
 3. 下载原图，把「完成」改成「达标」，把 `#ccfbf1` 改成 `#fef3c7` 并下载。重置示例后再下载一次。首尾文件应完全一致。中间一份应保留三条弧线及所有坐标，只改变文字和填色。
 
-使用断网 Chromium 在 1366 × 768、390 × 844 和 320 × 720 三种视口下分别下载九个示例。对「跨线与连接点」和「圆弧进度图」分别在编辑后、重置后各下载一次。每种视口 13 份，共 39 份下载，正文均与相同输入的 `toSvg` 及四后端验证程序输出一致。原始进度图在 CairoSVG 2.9.1 下也与 Svgbob 0.7.6 的栅格图逐字节一致。
+早期手工复核使用断网 Chromium 在 1366 × 768、390 × 844 和 320 × 720 三种视口下分别下载九个示例。对「跨线与连接点」和「圆弧进度图」分别在编辑后、重置后各下载一次。每种视口 13 份，共 39 份下载，正文均与相同输入的 `toSvg` 及四后端验证程序输出一致。原始进度图在 CairoSVG 2.9.1 下也与 Svgbob 0.7.6 的栅格图逐字节一致。
 
 ## 中文排版与框线
 

@@ -34,13 +34,14 @@ fn toolbar(
   example : Example,
   url : String?,
   mode : Mode,
+  svgbob_text : Bool,
 ) -> @rabbita.Html {
   let layout = if mode is DiagramMode {
     @html.button(
       type_="button",
       on_click=emit(ToggleLayout),
       attrs=@css.attrs(@styles.reset),
-      text("默认排版"),
+      text(if svgbob_text { "Svgbob 排版" } else { "默认排版" }),
     )
   } else {
     @html.nothing
@@ -436,7 +437,7 @@ fn view(emit : @rabbita.Emit[Msg], model : Model) -> @rabbita.Html {
             },
           ),
         ]),
-        toolbar(emit, model.example, url, model.mode),
+        toolbar(emit, model.example, url, model.mode, model.svgbob_text),
         content,
         @html.footer(attrs=@css.attrs(@styles.footer), [
           @html.a(

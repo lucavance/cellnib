@@ -59,7 +59,12 @@ async fn reference(
 async fn compare_samples(cli : String, lib : String, tmp : String) -> Unit {
   let mut count = 0
   for dir in ["verification/fixtures", "verification/course"] {
-    for flags in [[], ["--svgbob"]] {
+    for
+      (flags, oracle_flags) in [
+        ([], []),
+        (["--svgbob"], ["--svgbob"]),
+        (["--svgbob-strict-elements"], ["--svgbob", "--strict-elements"]),
+      ] {
       let dest = "\{tmp}/out-\{count}"
       assert_eq(
         run(cli, ["build", "-i", "\{dir}/*.bob", "-o", dest] + flags),
@@ -69,7 +74,7 @@ async fn compare_samples(cli : String, lib : String, tmp : String) -> Unit {
       for name in @fs.readdir(dir) {
         guard name.strip_suffix(".bob") is Some(stem) else { continue }
         let path = "\{dir}/\{name}"
-        let expected = reference(lib, flags, @fs.read_text(path))
+        let expected = reference(lib, oracle_flags, @fs.read_text(path))
         guard run(cli, flags + [path]) == expected &&
           @fs.read_binary("\{dest}/\{stem}.svg") == @utf8.encode(expected) else {
           fail("SVG mismatch for \{path} \{flags.join(" ")}")
@@ -80,7 +85,7 @@ async fn compare_samples(cli : String, lib : String, tmp : String) -> Unit {
       assert_eq(@fs.readdir(dest).length(), files)
     }
   }
-  assert_eq(count, 64)
+  assert_eq(count, 96)
   println(
     "\{count} sample/mode pairs match the library in both single and batch conversion",
   )
@@ -141,10 +146,31 @@ async fn main {
     reference(lib, ["--svgbob"], "A--->B\n"),
   )
   assert_eq(@fs.read_text(markdown_path), markdown)
+  let strict_path = "\{tmp}/strict.md"
+  @fs.write_text(strict_path, "```bob\n" + shared + "\n```\n")
+  assert_eq(
+    run(cli, [
+      "markdown",
+      "--svgbob-strict-elements",
+      strict_path,
+      "-o",
+      "\{tmp}/strict",
+    ]),
+    "",
+  )
+  assert_eq(@fs.read_text("\{tmp}/strict/strict-1.svg"), strict)
   @fs.write_text("\{tmp}/plain.md", "```rust\nhello\n```\n")
-  ignore(run(cli, ["markdown", "\{tmp}/plain.md", "-o", "\{tmp}/plain-out"], code=1))
+  ignore(
+    run(cli, ["markdown", "\{tmp}/plain.md", "-o", "\{tmp}/plain-out"], code=1),
+  )
   @fs.write_text("\{tmp}/broken.md", "```bob\nA-->B\n")
-  ignore(run(cli, ["markdown", "\{tmp}/broken.md", "-o", "\{tmp}/broken-out"], code=1))
+  ignore(
+    run(
+      cli,
+      ["markdown", "\{tmp}/broken.md", "-o", "\{tmp}/broken-out"],
+      code=1,
+    ),
+  )
   assert_true(!@fs.exists("\{tmp}/broken-out"))
   for
     args in [

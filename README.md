@@ -4,7 +4,7 @@ A MoonBit port of Svgbob for rendering ASCII and Unicode diagrams as SVG.
 
 CellNib 将字符图渲染为 SVG。**MoonBit 可以把同一份渲染核心编译为 JavaScript、原生代码（Native）、Wasm 和 Wasm GC。** 浏览器中的离线编辑器、Node.js 文档脚本和原生构建工具可以共用这套渲染规则。[各后端的调用方式](#渲染后端)
 
-当前候选版为 `lampclaw/cellnib@0.12.1`。`to_svg(input : String) -> String` 接收多行字符图。支持跨线弧、多向节点、单线、双线和混合框线、圆角框、整圆、圆弧、分支、直向与斜向箭头、虚线、圆形与方形端点和双引号文字。中文标签可与 ASCII 连线混排。闭合方框会合并为 SVG 矩形，共用框边和带分支的连接点则保留独立线段。
+当前候选版为 `lampclaw/cellnib@0.13.0`。`to_svg(input : String) -> String` 接收多行字符图。支持跨线弧、多向节点、单线、双线和混合框线、圆角框、整圆、圆弧、分支、直向与斜向箭头、虚线、圆形与方形端点和双引号文字。中文标签可与 ASCII 连线混排。闭合方框会合并为 SVG 矩形，共用框边和带分支的连接点则保留独立线段。
 
 ```moonbit
 fn diagram() -> String {
@@ -83,7 +83,7 @@ let quoted = @cellnib.to_svg_with_svgbob_text("\"a_b\"")
 | [`to_svg_with_svgbob_text`](verification/svgbob-text-report.md) | **14/14** | 复用已有的 Svgbob 字符图 |
 | [兼容入口加 `strict_elements=true`](verification/svgbob-strict-elements-report.md) | **14/14** | 按含重复项的可见图元集合对照旧图 |
 
-默认模式下，`merge.bob` 的非文字图元全部一致，两行表情符号旁的文字排版仍有差异。`demo.bob`、`example.bob` 和 `long.bob` 也存在差异。兼容模式下，`long.bob` 少输出 35 条与其他笔画重叠的实线。使用 `@cellnib.parse(input, svgbob_text=true, strict_elements=true)` 或 `cellnib --svgbob-strict-elements` 可保留这 35 条线。严格模式下，14 份原稿的图元和样式类均与 Rust 一致，比较时忽略 XML 顺序和分组。结果限于本次固定样本和栅格环境。[复核两种模式](verification/README.md#上游样例与四后端)
+默认模式下，`merge.bob` 的非文字图元全部一致，两行表情符号旁的文字排版仍有差异。`demo.bob`、`example.bob` 和 `long.bob` 也存在差异。兼容模式下，`long.bob` 少输出 35 条与其他笔画重叠的实线。使用 `@cellnib.parse(input, svgbob_text=true, strict_elements=true)` 或 `cellnib --svgbob-strict-elements` 可保留这 35 条线。严格模式下，14 份原稿的图元和样式类均与 Rust 一致，比较时忽略 XML 顺序和分组。结果限于本次固定样本和栅格环境。[复核三种模式](verification/README.md#上游样例与四后端)
 
 ### 渲染后端
 
@@ -190,6 +190,8 @@ Rabbita 0.17.2 负责页面、输入事件与状态更新。字符图模式调�
 脚本在本机生成 `demo/playground.js` 和 `demo/playground.css`。用浏览器直接打开 `demo/index.html`，即可断网切换示例、编辑和重置。字符图模式可下载 SVG，Markdown 模式按图块提供稳定命名的 SVG 旁路文件。选择「课程 FFI · Unicode 框线」，把 `~` 改成 `-`，可观察双向箭头从虚线变为实线。
 
 ### 核对浏览器导出与本地构建
+
+[自动化下载检查](verification/README.md#浏览器实际下载)覆盖桌面和两种手机宽度的 48 份 SVG。也可以手工核对单个示例。
 
 1. 在 CellNib 源码仓库根目录运行 `moon check`，生成 `_build/` 目录。
 2. 打开离线演示，选择方框与箭头示例，把框内的 `Cell` 改成 `Moon`，保持连线原样。点击“下载 SVG”，将下载的 `cellnib.svg` 保存到 `_build/`。

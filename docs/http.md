@@ -11,7 +11,7 @@ moon install ./cmd/cellnib --bin _build/bin
 _build/bin/cellnib serve --port 3000
 ```
 
-在同一目录打开第二个终端。第一条请求返回 `cellnib 0.12.1`。第二条把中文流程图渲染为 416 × 128 像素的 SVG。第三条用兼容模式渲染旧图。
+在同一目录打开第二个终端。第一条请求返回 `cellnib 0.13.0`。第二条把中文流程图渲染为 416 × 128 像素的 SVG。第三条用兼容模式渲染旧图。
 
 ```sh
 curl -fsS http://127.0.0.1:3000/
@@ -28,6 +28,8 @@ curl -fsS --data-binary 'a_b --> c' 'http://127.0.0.1:3000/?svgbob=true' -o _bui
 | `GET /` | 200，纯文本程序名和版本 |
 | `HEAD /` | 200，版本信息的响应头，无正文 |
 | `POST /` | 200，`image/svg+xml; charset=utf-8`，正文与本机 CLI 输出逐字节一致 |
+
+用 `--svgbob-strict-elements` 启动服务时会开启严格兼容模式。单次请求使用 `?svgbob=false` 可切换到默认排版，后续请求仍按启动设置渲染。
 
 启动时可以使用 [CLI 的渲染选项](cli.md#共用渲染选项)，例如 `cellnib serve --scale 2 --font-size 18 --svgbob`。每个 POST 请求可以单独覆盖以下两项，其他请求仍使用启动时的设置。
 

@@ -18,14 +18,19 @@ async fn cli(exe : String, args : Array[String]) -> Bytes {
 }
 
 ///|
-async fn compare_samples(exe : String, url : String) -> Unit {
+async fn compare_samples(exe : String, url : String, strict : Bool) -> Int32 {
   let mut count = 0
   for dir in ["verification/course", "verification/fixtures"] {
     for name in @fs.readdir(dir) {
       guard name.has_suffix(".bob") else { continue }
       let path = "\{dir}/\{name}"
       let input = @fs.read_binary(path)
-      for (query, args) in [("", [path]), ("?svgbob=true", ["--svgbob", path])] {
+      let cases = if strict {
+        [("", ["--svgbob-strict-elements", path])]
+      } else {
+        [("", [path]), ("?svgbob=true", ["--svgbob", path])]
+      }
+      for (query, args) in cases {
         let (response, svg) = @http.post_binary(url + query, input)
         assert_eq(response.code, 200)
         assert_eq(
@@ -40,8 +45,7 @@ async fn compare_samples(exe : String, url : String) -> Unit {
       }
     }
   }
-  assert_eq(count, 64)
-  println("\{count} sample/mode pairs match the CLI over HTTP")
+  count
 }
 
 ///|
@@ -149,7 +153,6 @@ async fn verify(exe : String, url : String) -> Unit {
       }
     }
   }
-  compare_samples(exe, url)
   println("HTTP methods, limits, errors and per-request settings passed")
 }
 
@@ -171,21 +174,48 @@ async fn main {
   )
   assert_eq(invalid.exit_code, 2)
   assert_eq(invalid.stdout_binary(), b"")
-  @async.with_timeout(30000) <| () => {
-    @async.with_task_group() <| group => {
-      let server = @process.spawn(
-        group,
-        exe,
-        ["serve", "--port", "0"],
-        stdout=Collect,
-        no_wait=true,
-      )
-      guard server.stdout.read_until(b"\n") is Some(line) else {
-        fail("server did not start")
+  let mut count = 0
+  for strict in [false, true] {
+    let args = ["serve", "--port", "0"]
+    if strict {
+      args.push("--svgbob-strict-elements")
+    }
+    @async.with_timeout(30000) <| () => {
+      @async.with_task_group() <| group => {
+        let server = @process.spawn(
+          group,
+          exe,
+          args,
+          stdout=Collect,
+          no_wait=true,
+        )
+        guard server.stdout.read_until(b"\n") is Some(line) else {
+          fail("server did not start")
+        }
+        let url = @utf8.decode(line).trim().to_owned()
+        assert_true(url.has_prefix("http://127.0.0.1:"))
+        if strict {
+          let shared = "┌─┐\n└┬┘\n │\n o"
+          let normal = cli(exe, ["-s", shared])
+          let replay = cli(exe, ["--svgbob-strict-elements", "-s", shared])
+          assert_true(normal != replay)
+          for
+            (query, expected) in [
+              ("", replay),
+              ("?svgbob=false", normal),
+              ("", replay),
+            ] {
+            let (response, svg) = @http.post_text(url + query, shared)
+            assert_eq(response.code, 200)
+            assert_eq(svg.binary(), expected)
+          }
+        } else {
+          verify(exe, url)
+        }
+        count += compare_samples(exe, url, strict)
       }
-      let url = @utf8.decode(line).trim().to_owned()
-      assert_true(url.has_prefix("http://127.0.0.1:"))
-      verify(exe, url)
     }
   }
+  assert_eq(count, 96)
+  println("\{count} sample/mode pairs match the CLI over HTTP")
 }
