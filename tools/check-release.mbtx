@@ -1,0 +1,58 @@
+---
+import {
+  "moonbitlang/async@0.22.10/fs",
+  "moonbitlang/async@0.22.10/shell",
+}
+---
+
+///|
+async fn output(command : String, args : Array[String]) -> String {
+  let result = @shell.Cmd(command, args).output()
+  guard result.exit_code() == 0 else {
+    fail(result.stderr())
+  }
+  result.stdout()
+}
+
+///|
+async fn main {
+  let manifest = @fs.read_file("moon.mod").text()
+  let version = manifest
+    .split("version = \"")
+    .nth(1)
+    .unwrap()
+    .split("\"")
+    .nth(0)
+    .unwrap()
+    .to_owned()
+  let expected_tag = "v" + version
+  let refs = [
+    ("cmd/cellnib/options.mbt", "const Version = \"\{version}\""),
+    ("playground/moon.mod", "lampclaw/cellnib@\{version}"),
+    ("README.md", "cellnib@\{version}"),
+    ("docs/http.md", "cellnib \{version}"),
+    ("demo/NOTICE", "CellNib \{version}"),
+    ("docs/release.md", "候选版本为 `\{version}`"),
+    ("docs/release.md", "git tag -a \{expected_tag}"),
+  ]
+  for (path, needle) in refs {
+    guard @fs.read_file(path).text().contains(needle) else {
+      fail("Version reference missing: " + path + " -> " + needle)
+    }
+  }
+  guard @fs.exists("pkg.generated.mbti") else {
+    fail("pkg.generated.mbti is missing")
+  }
+  guard output("git", ["tag", "--list", expected_tag]).trim() == expected_tag else {
+    fail("Local tag is missing: " + expected_tag)
+  }
+  guard output("git", ["remote"]).trim().is_empty() else {
+    fail("Remote is configured. Local-only release expected.")
+  }
+  guard output("git", ["status", "--porcelain"]).trim().is_empty() else {
+    fail("Working tree is not clean")
+  }
+  let publish_result = @shell.Cmd("moon", ["publish", "--dry-run"]).output()
+  guard publish_result.exit_code() == 0 else { fail(publish_result.stderr()) }
+  println("Local release checks passed for " + version)
+}

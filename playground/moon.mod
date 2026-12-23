@@ -1,9 +1,9 @@
 name = "lampclaw/cellnib-playground"
 
-version = "0.11.0"
+version = "0.11.1"
 
 import {
-  "lampclaw/cellnib@0.11.0",
+  "lampclaw/cellnib@0.11.1",
   "lampclaw/moonstyle@0.4.0",
   "moonbit-community/rabbita@0.17.2",
 }

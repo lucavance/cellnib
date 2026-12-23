@@ -308,7 +308,7 @@ fn markdown_cards(document : @cellnib.MarkdownDocument) -> @rabbita.Html {
     let legacy = block.language is @cellnib.MarkdownLanguage::Svgbob
     let scene = @cellnib.parse(block.input(), svgbob_text=legacy)
     let svg = scene.to_svg()
-    let url = "data:image/svg+xml;base64=" + @base64.encode(@utf8.encode(svg))
+    let url = "data:image/svg+xml;base64," + @base64.encode(@utf8.encode(svg))
     let language = if legacy { "svgbob" } else { "bob" }
     cards.push(
       @html.section(attrs=@css.attrs(@styles.panel), [
@@ -382,7 +382,7 @@ fn view(emit : @rabbita.Emit[Msg], model : Model) -> @rabbita.Html {
     DiagramMode => {
       let scene = @cellnib.parse(model.source, svgbob_text=model.svgbob_text)
       let svg = scene.to_svg()
-      let url = "data:image/svg+xml;base64=" + @base64.encode(@utf8.encode(svg))
+      let url = "data:image/svg+xml;base64," + @base64.encode(@utf8.encode(svg))
       (
         Some(url),
         @html.div(attrs=@css.attrs(@styles.workbench), [
