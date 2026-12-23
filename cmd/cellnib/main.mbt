@@ -7,6 +7,7 @@
 priv struct Renderer {
   settings : @diagram.Settings
   svgbob_text : Bool
+  strict_elements : Bool
 }
 
 ///|
@@ -20,7 +21,9 @@ fn Renderer::svg_mode(
   input : String,
   svgbob_text : Bool,
 ) -> String {
-  @diagram.parse(input, svgbob_text~).to_svg(settings=self.settings)
+  @diagram.parse(input, svgbob_text~, strict_elements=self.strict_elements).to_svg(
+    settings=self.settings,
+  )
 }
 
 ///|

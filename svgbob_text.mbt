@@ -9,18 +9,26 @@
 /// identifiers may become strokes. Non-ASCII words can split because this
 /// mode follows byte-based adjacency. Put literal labels in double quotes.
 /// This mode also follows the reference's stroke joining and paint order.
+/// Set strict_elements=true to replay box strokes shared with open contacts.
 ///
 /// ```mbt check
 /// test {
 ///   assert_true(@cellnib.to_svg_with_svgbob_text("a_b").contains("<line"))
 ///   assert_true(@cellnib.to_svg("a_b").contains(">a_b</text>"))
+///   let box = "┌─┐\n└┬┘\n │\n o"
+///   let strict = @cellnib.to_svg_with_svgbob_text(box, strict_elements=true)
+///   assert_eq(
+///     strict,
+///     @cellnib.parse(box, svgbob_text=true, strict_elements=true).to_svg(),
+///   )
 /// }
 /// ```
 pub fn to_svg_with_svgbob_text(
   input : String,
   settings~ : Settings = Settings::default(),
+  strict_elements~ : Bool = false,
 ) -> String {
-  parse(input, svgbob_text=true).to_svg(settings~)
+  parse(input, svgbob_text=true, strict_elements~).to_svg(settings~)
 }
 
 ///|

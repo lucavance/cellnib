@@ -49,7 +49,12 @@ async fn build_reference(reference : UpstreamRef) -> String {
       "https://github.com/ivanceras/svgbob.git",
     )
     @shell.Cmd("git", [
-      "clone", "--quiet", "--branch", reference.branch, source, dir,
+      "clone",
+      "--quiet",
+      "--branch",
+      reference.branch,
+      source,
+      dir,
     ]).run()
   }
   guard output("git", ["-C", dir, "rev-parse", "HEAD"]).trim() == reference.pin else {
@@ -70,6 +75,26 @@ async fn build_reference(reference : UpstreamRef) -> String {
     Work + "/rust-" + reference.label,
   ]).run()
   dir + "/crates/svgbob"
+}
+
+///|
+/// Run the pinned Rust unit oracle and the observable MoonBit port together.
+async fn check_internal_tests(src : String) -> Unit {
+  @shell.Cmd("cargo", [
+    "test",
+    "--quiet",
+    "--manifest-path",
+    src + "/../../Cargo.toml",
+    "-p",
+    "svgbob",
+    "--lib",
+  ]).run()
+  @shell.Cmd("moon", [
+    "test", "upstream_internal_wbtest.mbt", "--target", "all", "--deny-warn",
+  ]).run()
+  println(
+    "Svgbob Rust span/circle-map tests and MoonBit observable port passed",
+  )
 }
 
 ///|
@@ -174,6 +199,7 @@ async fn render_pair(
   input : String,
   rust_bin : String,
   svgbob_text~ : Bool = false,
+  strict_elements~ : Bool = false,
 ) -> (String, String, Array[String]) {
   @fs.write_file(Work + "/input.bob", input)
   let rust = output(rust_bin, [Work + "/input.bob"])
@@ -181,6 +207,9 @@ async fn render_pair(
     let args = ["run", "--target", target, "verification", "--"]
     if svgbob_text {
       args.push("--svgbob")
+    }
+    if strict_elements {
+      args.push("--strict-elements")
     }
     args.push(input)
     output("moon", args)
@@ -638,11 +667,34 @@ async fn main {
   @fs.mkdir(Work, recursive=true, allow_exist=true)
   let args = @env.args()[1:]
   for arg in args {
-    guard arg is ("--master" | "--check-latest" | "--svgbob-text" | "--circles" | "--strokes") else {
+    guard arg
+      is ("--master"
+      | "--check-latest"
+      | "--svgbob-text"
+      | "--strict-elements"
+      | "--internal-tests"
+      | "--circles"
+      | "--strokes") else {
       fail(
-        "Usage: moon run tools/check-upstream.mbtx [-- --master|--check-latest] [--svgbob-text|--circles|--strokes]",
+        "Usage: moon run tools/check-upstream.mbtx [-- --master|--check-latest] [--svgbob-text|--strict-elements|--internal-tests|--circles|--strokes]",
       )
     }
+  }
+  let svgbob_text = args.any(a => a == "--svgbob-text")
+  let strict_elements = args.any(a => a == "--strict-elements")
+  guard !strict_elements || svgbob_text else {
+    fail("--strict-elements requires --svgbob-text")
+  }
+  guard args.count_if(a => {
+      a
+      is ("--check-latest"
+      | "--circles"
+      | "--strokes"
+      | "--internal-tests"
+      | "--svgbob-text")
+    }) <=
+    1 else {
+    fail("Choose only one upstream check per invocation")
   }
   if args.any(a => a == "--check-latest") {
     let source = @env.get_env_var("SVGBOB_SOURCE").unwrap_or(
@@ -656,13 +708,12 @@ async fn main {
     println("Svgbob master remains pinned at " + MasterPin)
     return
   }
-  guard !(args.any(a => a == "--circles") && args.any(a => a == "--strokes")) else {
-    fail("Choose only one of --circles and --strokes")
-  }
   let reference = upstream_ref(args.any(a => a == "--master"))
   let src = build_reference(reference)
+  if args.any(a => a == "--internal-tests") {
+    return check_internal_tests(src)
+  }
   let rust_bin = Work + "/rust-" + reference.label + "/debug/svgbob_cli"
-  let svgbob_text = args.any(a => a == "--svgbob-text")
   let report_prefix = if reference.label == "master" {
     "verification/upstream-master"
   } else {
@@ -679,10 +730,22 @@ async fn main {
     "verification/strokes-report.md"
   }
   if args.any(a => a == "--circles") {
-    return check_curves(src, rust_bin, circles_report, reference.pin, reference.label)
+    return check_curves(
+      src,
+      rust_bin,
+      circles_report,
+      reference.pin,
+      reference.label,
+    )
   }
   if args.any(a => a == "--strokes") {
-    return check_strokes(src, rust_bin, strokes_report, reference.pin, reference.label)
+    return check_strokes(
+      src,
+      rust_bin,
+      strokes_report,
+      reference.pin,
+      reference.label,
+    )
   }
   let cases : Array[(String, String, Bool)] = []
   let basic = @fs.read_file(src + "/tests/simple_shapes.rs").text()
@@ -719,7 +782,12 @@ async fn main {
   let failures = []
   for case in cases {
     let (name, input, require_pixels) = case
-    let (rust, moon, different) = render_pair(input, rust_bin, svgbob_text~)
+    let (rust, moon, different) = render_pair(
+      input,
+      rust_bin,
+      svgbob_text~,
+      strict_elements~,
+    )
     if different.is_empty() {
       backends += 1
     } else {
@@ -739,7 +807,7 @@ async fn main {
     } else if require_pixels || svgbob_text {
       failures.push(name + " pixels")
     }
-    let edges = if svgbob_text && name == "long.bob" {
+    let edges = if svgbob_text && !strict_elements && name == "long.bob" {
       Some(EdgeIndex::new())
     } else {
       None
@@ -779,7 +847,16 @@ async fn main {
   }
   let total = cases.length()
   let summary = "四后端 SVG 字节一致 \{backends}/\{total}，与 Rust 画布尺寸一致 \{sizes}/\{total}，整张图像素一致 \{matching}/\{total}。"
-  let (path, mode) = if svgbob_text {
+  let (path, mode) = if strict_elements {
+    (
+      if reference.label == "master" {
+        "verification/upstream-master-strict-elements-report.md"
+      } else {
+        "verification/svgbob-strict-elements-report.md"
+      },
+      "严格兼容元素模式 `to_svg_with_svgbob_text(..., strict_elements=true)`",
+    )
+  } else if svgbob_text {
     (
       if reference.label == "master" {
         "verification/upstream-master-svgbob-text-report.md"

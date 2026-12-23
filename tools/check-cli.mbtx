@@ -102,6 +102,10 @@ async fn main {
   assert_true(run(cli, ["-h"]).contains("--svgbob"))
   assert_true(run(cli, ["build", "--help"]).contains("--outdir"))
   compare_samples(cli, lib, tmp)
+  let shared = "┌─┐\n└┬┘\n │\n o"
+  let strict = reference(lib, ["--svgbob", "--strict-elements"], shared)
+  assert_true(strict != reference(lib, ["--svgbob"], shared))
+  assert_eq(run(cli, ["--svgbob-strict-elements", "-s", shared]), strict)
   let path = "\{tmp}/图 1.bob"
   let out = "\{tmp}/图 1.svg"
   let input = "-->\n中文 a_b\n<--"

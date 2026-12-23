@@ -124,6 +124,7 @@ fn collect_elements(
   groups~ : Array[Array[Int32]],
   templates~ : Array[Fragment],
   ordered~ : Bool,
+  strict_source~ : Grid?,
 ) -> ReadOnlyArray[Element] {
   let endpoints : Map[(Int32, Int32), Array[Int32]] = Map([])
   for i, edge in fragments {
@@ -232,6 +233,11 @@ fn collect_elements(
   }
   for arc in templates {
     out.push(arc.element())
+  }
+  if strict_source is Some(grid) {
+    for edge in grid.replayed_strokes(fragments, consumed) {
+      out.push(edge.element())
+    }
   }
   if ordered {
     for i, edge in fragments {

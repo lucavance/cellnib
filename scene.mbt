@@ -61,6 +61,8 @@ pub fn Scene::legend_entries(self : Scene) -> ReadOnlyArray[(String, String)] {
 ///|
 /// Recognize the drawing once, retaining the original grid and the resulting
 /// elements in paint order. Enable svgbob_text to use Svgbob 0.7.6 layout.
+/// In that layout strict_elements also retains repeated strokes from box cells
+/// shared between rectangles and unmerged lines. It has no effect otherwise.
 ///
 /// ```mbt check
 /// test {
@@ -72,7 +74,11 @@ pub fn Scene::legend_entries(self : Scene) -> ReadOnlyArray[(String, String)] {
 ///   assert_eq(legacy.to_svg(), @cellnib.to_svg_with_svgbob_text("a_b"))
 /// }
 /// ```
-pub fn parse(input : String, svgbob_text~ : Bool = false) -> Scene {
+pub fn parse(
+  input : String,
+  svgbob_text~ : Bool = false,
+  strict_elements~ : Bool = false,
+) -> Scene {
   let grid = Grid::from_text(input, svgbob_text~)
   let extra_markers = grid.rows.any(row => {
     row.cells.any(ch => {
@@ -204,6 +210,11 @@ pub fn parse(input : String, svgbob_text~ : Bool = false) -> Scene {
     groups~,
     templates=if grid.svgbob_text { templates } else { [] },
     ordered=grid.svgbob_text,
+    strict_source=if strict_elements && grid.svgbob_text {
+      Some(grid)
+    } else {
+      None
+    },
   )
   {
     grid: grid.source_grid(),

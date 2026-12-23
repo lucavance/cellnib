@@ -4,7 +4,7 @@
 // Changes: Luca, 2026. Parse options with MoonBit and expose both text modes.
 
 ///|
-const Version = "0.11.1"
+const Version = "0.12.0"
 
 ///|
 fn command() -> @argparse.Command {
@@ -27,6 +27,12 @@ fn command() -> @argparse.Command {
         long="svgbob",
         global=true,
         about="Use Svgbob text layout",
+      ),
+      @argparse.FlagArg(
+        "svgbob-strict-elements",
+        long="svgbob-strict-elements",
+        global=true,
+        about="Enable --svgbob and retain repeated box strokes",
       ),
     ],
     options=[
@@ -171,8 +177,12 @@ fn renderer(args : @argparse.Matches) -> Renderer raise {
     ) {
     raise Failure("single-file inputs and -o cannot precede \{name}")
   }
+  let strict_elements = args.flags
+    .get("svgbob-strict-elements")
+    .unwrap_or(false)
   {
     settings: settings(args),
-    svgbob_text: args.flags.get("svgbob").unwrap_or(false),
+    svgbob_text: strict_elements || args.flags.get("svgbob").unwrap_or(false),
+    strict_elements,
   }
 }

@@ -33,6 +33,7 @@ _build/bin/cellnib build --svgbob --input 'verification/fixtures/*.bob' --outdir
 | 选项 | 行为 |
 | --- | --- |
 | `--svgbob` | 复用上游旧图的文字排版和绘制顺序。新图默认按显示列排版，适合中文和代码标识符。[两种模式的差异](../README.md#选择文字排版方式) |
+| `--svgbob-strict-elements` | 同时开启 `--svgbob`。当一个框线字符同时参与矩形和独立连线时，按 Svgbob 的规则保留重复笔画。适用于单图、批量、Markdown 和服务的默认设置。 |
 | `--scale` | 正数倍数，默认 1。传 2 时每列宽 16 像素、每行高 32 像素。库中对应的 `Settings.scale` 是每列像素宽度。 |
 | `--font-size`、`--font-family` | 默认 14 像素和 `Iosevka Fixed, monospace`。字号取正整数。 |
 | `--stroke-width` | 线宽取正数，默认 2 像素。字号、线宽独立于缩放倍数。 |

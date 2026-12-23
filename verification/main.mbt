@@ -17,8 +17,18 @@ fn main {
     println(@cellnib.to_svg_with_svgbob_text(args[FirstArg + 1]))
     return
   }
+  if args.length() == FirstArg + 3 &&
+    args[FirstArg] == "--svgbob" &&
+    args[FirstArg + 1] == "--strict-elements" {
+    println(
+      @cellnib.to_svg_with_svgbob_text(args[FirstArg + 2], strict_elements=true),
+    )
+    return
+  }
   guard args.length() == FirstArg + 1 else {
-    println("Usage: moon run verification -- [--svgbob] '<diagram text>'")
+    println(
+      "Usage: moon run verification -- [--svgbob [--strict-elements]] '<diagram text>'",
+    )
     @env.exit(2)
   }
   println(@cellnib.to_svg(args[FirstArg]))

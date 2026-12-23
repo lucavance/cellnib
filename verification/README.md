@@ -48,6 +48,10 @@ moon test --target all --deny-warn
 
 兼容模式要求 14 份画布与整图像素全部相同。另有 13 份要求可见图元逐项相同。`long.bob` 中，Rust 会在矩形和框线已有的笔画上重复输出实线。该图允许 Rust 一侧多出最多 35 条普通实线。每条线必须完整落在 CellNib 已输出的直角矩形的一条边上，其他差异均会使检查失败。完整 SVG 字节一致是同一模式下四个 MoonBit 后端之间的要求。
 
+`moon run tools/check-upstream.mbtx -- --svgbob-text --strict-elements` 使用[严格模式](svgbob-strict-elements-report.md)单独检查全部 14 份输入。所有图元、文字、样式类和重复项必须匹配，`long.bob` 也没有豁免。重放逻辑按共享框线字符的笔画归属判断，普通兼容模式保持原有输出。
+
+`moon run tools/check-upstream.mbtx -- --internal-tests` 运行固定版 Rust 库单元测试，以及[25 个 MoonBit 对应用例](../upstream_internal_wbtest.mbt)的四后端测试。`test_span.rs` 涵盖连通分组、坐标和形状，`test_circle_map.rs` 涵盖半径和方向。Rust `test_circle1` 的 11 个中间分组由 Rust 原断言验证，CellNib 在分组前已提取整圆，检查最终圆心、半径及图元个数。两条命令均可加 `--master` 切换到固定主线。
+
 单独检查字符图时，在源码根目录运行以下命令。第一条显示完整标识符，第二条按上游规则将下划线画成基线。
 
 ```sh

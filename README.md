@@ -4,7 +4,7 @@ A MoonBit port of Svgbob for rendering ASCII and Unicode diagrams as SVG.
 
 CellNib 将字符图渲染为 SVG。**MoonBit 可以把同一份渲染核心编译为 JavaScript、原生代码（Native）、Wasm 和 Wasm GC。** 浏览器中的离线编辑器、Node.js 文档脚本和原生构建工具可以共用这套渲染规则。[各后端的调用方式](#渲染后端)
 
-当前候选版为 `lampclaw/cellnib@0.11.1`。`to_svg(input : String) -> String` 接收多行字符图。支持跨线弧、多向节点、单线、双线和混合框线、圆角框、整圆、圆弧、分支、直向与斜向箭头、虚线、圆形与方形端点和双引号文字。中文标签可与 ASCII 连线混排。闭合方框会合并为 SVG 矩形，共用框边和带分支的连接点则保留独立线段。
+当前候选版为 `lampclaw/cellnib@0.12.0`。`to_svg(input : String) -> String` 接收多行字符图。支持跨线弧、多向节点、单线、双线和混合框线、圆角框、整圆、圆弧、分支、直向与斜向箭头、虚线、圆形与方形端点和双引号文字。中文标签可与 ASCII 连线混排。闭合方框会合并为 SVG 矩形，共用框边和带分支的连接点则保留独立线段。
 
 ```moonbit
 fn diagram() -> String {
@@ -16,7 +16,7 @@ fn diagram() -> String {
 
 从源码运行 `moon run tools/build-demo.mbtx`，用浏览器打开 `demo/index.html`。九个示例中，默认展示 Google《Comprehensive Rust》的移动前栈堆图。选择「跨线与连接点」，可以比较相交的导线和实际连接的分支。选择「圆弧进度图」，可以看到 25%、50%、75% 和 100% 四个阶段。将圆内的「完成」改为「达标」，把 `#ccfbf1` 换成 `#fef3c7`，预览和下载的 SVG 会同步更新。[进度图原稿](verification/fixtures/arc-progress.bob) · [中文流程图](verification/fixtures/chinese-flow.bob) · [构建环境与步骤](#打开或构建浏览器演示)
 
-本地候选版 `0.11.1` 通过 Wasm 170/170、Wasm GC 170/170、JavaScript 171/171 和 Native 175/175 项测试，含 Markdown、源区间、命令行、服务、JSON、浏览器、压缩 SVG 和调试设置测试。固定课程的 **28/28** 个图块与 Svgbob 0.7.6 在同一环境下逐像素一致，按原稿去重为 **24/24**。其中 Box 链表图的画布为 696 × 176 像素。[Box 字符原稿](verification/course/smart-pointers--box-2.bob) · [逐图对照报告](verification/course-report.md)
+四个后端均运行渲染、Markdown、源区间和 JSON 回归测试，Native 另测命令行和 HTTP 服务。固定课程的 **28/28** 个图块与 Svgbob 0.7.6 在同一环境下逐像素一致，按原稿去重为 **24/24**。其中 Box 链表图的画布为 696 × 176 像素。[Box 字符原稿](verification/course/smart-pointers--box-2.bob) · [逐图对照报告](verification/course-report.md)
 
 圆与圆弧专项通过 **250/250** 条上游记录，包括 22 个整圆和各 76 个四分之一圆弧、半圆弧、四分之三圆弧。相同原稿只测一次，去重后 **226/226** 份的画布、几何和像素与 Rust 一致。[圆弧专项报告](verification/circles-report.md)
 
@@ -78,8 +78,9 @@ let quoted = @cellnib.to_svg_with_svgbob_text("\"a_b\"")
 | --- | ---: | --- |
 | [`to_svg`](verification/upstream-report.md) | **10/14** | 中文、表情、代码标识符和浏览器编辑器 |
 | [`to_svg_with_svgbob_text`](verification/svgbob-text-report.md) | **14/14** | 复用已有的 Svgbob 字符图 |
+| [兼容入口加 `strict_elements=true`](verification/svgbob-strict-elements-report.md) | **14/14** | 按含重复项的可见图元集合对照旧图 |
 
-默认模式下，`merge.bob` 的非文字图元全部一致，两行表情符号旁的文字排版仍有差异。`demo.bob`、`example.bob` 和 `long.bob` 也存在差异。兼容模式下，`long.bob` 少输出 35 条与其他笔画重叠的实线。结果限于本次固定样本和栅格环境。[复核两种模式](verification/README.md#上游样例与四后端)
+默认模式下，`merge.bob` 的非文字图元全部一致，两行表情符号旁的文字排版仍有差异。`demo.bob`、`example.bob` 和 `long.bob` 也存在差异。兼容模式下，`long.bob` 少输出 35 条与其他笔画重叠的实线。使用 `@cellnib.parse(input, svgbob_text=true, strict_elements=true)` 或 `cellnib --svgbob-strict-elements` 可保留这 35 条线。严格模式下，14 份原稿的图元和样式类均与 Rust 一致，比较时忽略 XML 顺序和分组。结果限于本次固定样本和栅格环境。[复核两种模式](verification/README.md#上游样例与四后端)
 
 ### 渲染后端
 

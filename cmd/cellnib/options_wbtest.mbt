@@ -52,3 +52,25 @@ test "build uses the same rendering settings before and after the subcommand" {
     )
   }
 }
+
+///|
+test "strict CLI activates legacy layout and follows HTTP compatibility overrides" {
+  let input = "╔╧╗\n║ ║\n╚╤╝\n\na_b"
+  let legacy = @diagram.to_svg_with_svgbob_text(input)
+  let strict = @diagram.to_svg_with_svgbob_text(input, strict_elements=true)
+  assert_true(legacy != strict)
+  for
+    flags in [
+      ["--svgbob-strict-elements"],
+      ["build", "--svgbob", "--svgbob-strict-elements"],
+      ["--svgbob-strict-elements", "markdown", "test.md"],
+    ] {
+    let renderer = from_args(flags)
+    assert_eq(renderer.svg(input), strict)
+    assert_eq(
+      renderer.with_query("svgbob=false").svg(input),
+      @diagram.to_svg(input),
+    )
+    assert_eq(renderer.with_query("svgbob=true").svg(input), strict)
+  }
+}

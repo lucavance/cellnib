@@ -39,6 +39,7 @@ fn Renderer::with_query(self : Renderer, query : StringView) -> Renderer raise {
   {
     settings: { ..self.settings, scale: scale.unwrap_or(self.settings.scale), },
     svgbob_text: compatibility.unwrap_or(self.svgbob_text),
+    strict_elements: self.strict_elements,
   }
 }
 
