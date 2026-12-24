@@ -46,7 +46,7 @@ moon test --target all --deny-warn
 
 在仓库根目录执行 `moon run tools/check-upstream.mbtx`。需要 Moon、Node.js、Rust/Cargo、Git、uvx 和 Cairo。首次运行会将 Svgbob 0.7.6 克隆到 `_build/upstream-check/`，核对提交号后在副本中构建参考程序。如果已有该标签的本地 Git 仓库，可在首次运行时设置 `SVGBOB_SOURCE=../svgbob`。[上游报告](upstream-report.md) · [验收脚本](../tools/check-upstream.mbtx)
 
-默认模式还可以单独运行 `moon run tools/check-upstream.mbtx -- --default-geometry`。该门禁忽略文字图元，审计线段、圆弧、矩形和端点等非文字几何，结果写入[默认几何报告](default-geometry-report.md)。`demo.bob`、`example.bob` 和 `long.bob` 的差异来自默认文字列规则，报告会保留其计数，纯几何样例仍按失败处理。
+默认模式还可以单独运行 `moon run tools/check-upstream.mbtx -- --default-geometry`。该门禁忽略文字图元，审计线段、圆弧、矩形和端点等非文字几何，结果写入[默认几何报告](default-geometry-report.md)。`demo.bob`、`example.bob` 和 `long.bob` 的差异来自默认文字列规则，报告会保留其计数，纯几何样例仍按失败处理。升级兼容轨使用 `--master --default-geometry`，结果写入 `upstream-master-default-geometry-report.md`。
 
 升级兼容轨使用 `moon run tools/check-upstream.mbtx -- --master`，固定 master 提交为 `6d00ad9b1b091eb08f0a149cc58d1abf24a30859`，报告写入 [upstream-master-report.md](upstream-master-report.md)，不会覆盖 `0.7.6` 报告。添加 `--svgbob-text` 可生成[升级轨兼容报告](upstream-master-svgbob-text-report.md)，再加 `--strict-elements` 可生成[严格报告](upstream-master-strict-elements-report.md)。固定提交之间的[文件差异](upstream-refresh-report.md)可用 `--refresh-report` 离线复核。[更新流程](../docs/upstream.md#核对与更新)
 
