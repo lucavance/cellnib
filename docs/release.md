@@ -41,6 +41,8 @@ node tools/check-browser.mjs --required
 moon run tools/check-release.mbtx -- --pre-tag
 ```
 
+公开仓库的 `CI` workflow 在 `main` 和 pull request 上运行快速门禁。`Svgbob compatibility` workflow 每周运行一次，也可以手动触发固定版本和 master 兼容性对照。两个 workflow 都只报告结果，不执行 push 或注册表发布。
+
 `0.7.6` 与固定 master 各保留三份报告。[上游核对流程](upstream.md#核对与更新)中的 `moon run tools/check-upstream.mbtx -- --check-latest` 需要访问指定 Git 来源。查询失败时记录原因，并将结果限定在固定提交范围内。
 
 日常可运行 `node tools/check-browser.mjs`。没有浏览器时该命令会明确跳过，保留构建与 SDK 检查。`--required` 用于确认已执行[真实下载](../verification/README.md#浏览器实际下载)。
