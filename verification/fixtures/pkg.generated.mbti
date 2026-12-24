@@ -1,0 +1,35 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "lampclaw/cellnib/verification/fixtures"
+
+// Values
+pub fn arc_progress_text() -> String
+
+pub fn box_input_text() -> String
+
+pub fn box_list_input_text() -> String
+
+pub fn box_list_reference_svg() -> String
+
+pub fn box_reference_svg() -> String
+
+pub fn chinese_flow_text() -> String
+
+pub fn ffi_input_text() -> String
+
+pub fn ffi_reference_svg() -> String
+
+pub fn move_after_text() -> String
+
+pub fn move_before_text() -> String
+
+pub fn rust_after_svg() -> String
+
+pub fn rust_before_svg() -> String
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

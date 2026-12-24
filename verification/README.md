@@ -95,6 +95,9 @@ moon run tools/check-course.mbtx
 
 从仓库根目录运行黑盒测试。构建工具将仓库里的输入和 Rust 参考 SVG 编入测试包，在 JavaScript、Native、Wasm 和 Wasm GC 上运行同一组测试，用 XML 解析器读取输出并核对几何元素。渲染核心使用纯 MoonBit 字宽库 `moonbit-community/unicodewidth@0.2.1`，回归测试用 `marianoguerra/xml@0.2.2` 读取 SVG。首次运行需要联网获取依赖。
 
+课程原稿和参考 SVG 的嵌入规则位于 [`fixtures/moon.pkg`](fixtures/moon.pkg)。生成的
+`*_generated.mbt` 文件与原始验证资源同目录，根包测试通过测试目标别名读取这些常量。
+
 ```sh
 moon check --target all --deny-warn --no-mbti
 moon test --target all --deny-warn

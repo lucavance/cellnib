@@ -31,6 +31,12 @@
 浏览器构建均由 `docs/release.md` 中的门禁覆盖。默认排版继续保留中文、表情
 和标识符的显示列规则，兼容模式用于旧图排版对照。
 
+根目录保留渲染包实现和需要访问私有类型的单元测试。课程输入和 Rust 参考 SVG
+通过 `moon tool embed` 生成的字符串常量集中在
+[`verification/fixtures`](../verification/fixtures) 包，根测试只在测试目标中通过
+[`test_fixtures_test.mbt`](../test_fixtures_test.mbt) 引入别名。这样不会改变
+`lampclaw/cellnib` 的公开包路径，也让生成夹具的规则和验证资源放在同一处。
+
 `Scene::elements_at_source(line, column)` 返回命中来源区间的图元索引，保持绘制顺序。
 `MarkdownDocument::blocks_at_source` 查询图块范围，`MarkdownBlock::scene` 和
 `MarkdownBlock::to_svg` 复用图块语言选择排版。浏览器包保留原有字符串导出，同时提供

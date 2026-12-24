@@ -1,0 +1,137 @@
+// Generated test inputs and Rust reference SVGs used by the root package tests.
+// Keep the source artifacts in this package so generated constants do not crowd
+// the renderer package directory.
+
+warnings = "-unused_value"
+
+rule(
+  name: "box-input",
+  command: ":embed -i $input -o $output --name box_input --text",
+)
+
+dev_build(
+  rule: "box-input",
+  input: "box-arrow.bob",
+  output: "box_input_generated.mbt",
+)
+
+rule(
+  name: "box-reference",
+  command: ":embed -i $input -o $output --name box_reference --text",
+)
+
+dev_build(
+  rule: "box-reference",
+  input: "box-arrow.svg",
+  output: "box_reference_generated.mbt",
+)
+
+rule(
+  name: "move-before",
+  command: ":embed -i $input -o $output --name move_before --text",
+)
+
+dev_build(
+  rule: "move-before",
+  input: "../course/memory-management--move-1.bob",
+  output: "before_input_generated.mbt",
+)
+
+rule(
+  name: "rust-before",
+  command: ":embed -i $input -o $output --name rust_before --text",
+)
+
+dev_build(
+  rule: "rust-before",
+  input: "../course/memory-management--move-1.svg",
+  output: "before_reference_generated.mbt",
+)
+
+rule(
+  name: "move-after",
+  command: ":embed -i $input -o $output --name move_after --text",
+)
+
+dev_build(
+  rule: "move-after",
+  input: "../course/memory-management--move-2.bob",
+  output: "after_input_generated.mbt",
+)
+
+rule(
+  name: "rust-after",
+  command: ":embed -i $input -o $output --name rust_after --text",
+)
+
+dev_build(
+  rule: "rust-after",
+  input: "../course/memory-management--move-2.svg",
+  output: "after_reference_generated.mbt",
+)
+
+rule(
+  name: "ffi-input",
+  command: ":embed -i $input -o $output --name ffi_input --text",
+)
+
+dev_build(
+  rule: "ffi-input",
+  input: "../course/unsafe-deep-dive--ffi--strategies-2.bob",
+  output: "ffi_input_generated.mbt",
+)
+
+rule(
+  name: "ffi-reference",
+  command: ":embed -i $input -o $output --name ffi_reference --text",
+)
+
+dev_build(
+  rule: "ffi-reference",
+  input: "../course/unsafe-deep-dive--ffi--strategies-2.svg",
+  output: "ffi_reference_generated.mbt",
+)
+
+rule(
+  name: "box-list-input",
+  command: ":embed -i $input -o $output --name box_list_input --text",
+)
+
+dev_build(
+  rule: "box-list-input",
+  input: "../course/smart-pointers--box-2.bob",
+  output: "box_list_input_generated.mbt",
+)
+
+rule(
+  name: "box-list-reference",
+  command: ":embed -i $input -o $output --name box_list_reference --text",
+)
+
+dev_build(
+  rule: "box-list-reference",
+  input: "../course/smart-pointers--box-2.svg",
+  output: "box_list_reference_generated.mbt",
+)
+
+rule(
+  name: "chinese-flow",
+  command: ":embed -i $input -o $output --name chinese_flow --text",
+)
+
+dev_build(
+  rule: "chinese-flow",
+  input: "chinese-flow.bob",
+  output: "chinese_flow_input_generated.mbt",
+)
+
+rule(
+  name: "arc-progress",
+  command: ":embed -i $input -o $output --name arc_progress --text",
+)
+
+dev_build(
+  rule: "arc-progress",
+  input: "arc-progress.bob",
+  output: "arc_progress_input_generated.mbt",
+)
