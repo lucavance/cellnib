@@ -33,6 +33,9 @@ jobs:
           moonrun --version
           node --version
 
+      - name: Resolve dependencies
+        run: moon update
+
       - name: Check all targets
         run: moon check --target all --deny-warn
 

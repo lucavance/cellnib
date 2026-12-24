@@ -34,6 +34,9 @@ jobs:
           cargo --version
           uv --version
 
+      - name: Resolve dependencies
+        run: moon update
+
       - name: Check fixed Svgbob 0.7.6 compatibility
         run: |
           moon run tools/check-upstream.mbtx
