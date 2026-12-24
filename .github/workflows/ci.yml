@@ -51,6 +51,16 @@ jobs:
       - name: Check JavaScript SDK
         run: node tools/check-sdk.mjs
 
+      - name: Generate Playground artifacts
+        run: |
+          moon -C playground run stylegen --target native -- \
+            --tooling-protocol 1 \
+            --css-output _build/playground.css \
+            --mappings-output generated/styles.generated.mbt \
+            --mappings-manifest-output generated/moon.pkg \
+            --mappings-package lampclaw/cellnib-playground/generated \
+            --bundle-output _build/playground.bundle.json
+
       - name: Check Playground
         run: |
           moon -C playground check --target js --no-mbti --deny-warn app
