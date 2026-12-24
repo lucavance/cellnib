@@ -114,3 +114,25 @@ test "markdown JSON retains lossless parts and source ranges" {
   let decoded = @json.parse(encoded)
   assert_true(decoded is @json.Json::Object(_))
 }
+
+///|
+test "markdown blocks expose source lookup and scene convenience methods" {
+  let fence = String::from_array(['\u{60}', '\u{60}', '\u{60}'])
+  let source = "head\n" +
+    fence +
+    "bob\nA-->\n" +
+    fence +
+    "\nmid\n" +
+    fence +
+    "svgbob\nx_y\n" +
+    fence +
+    "\n"
+  let document = @cellnib.parse_markdown(source)
+  assert_eq(document.blocks_at_source(2, 0), [0])
+  assert_eq(document.blocks_at_source(6, 0), [1])
+  assert_true(document.blocks_at_source(1, 0).is_empty())
+  let first = document.blocks[0]
+  let second = document.blocks[1]
+  assert_eq(first.scene().to_svg(), @cellnib.to_svg(first.input()))
+  assert_eq(second.to_svg(), @cellnib.to_svg_with_svgbob_text(second.input()))
+}

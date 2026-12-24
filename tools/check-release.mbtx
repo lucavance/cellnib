@@ -54,6 +54,12 @@ async fn check_reports() -> Unit {
     ] {
     let hash = quoted_value(script, "const " + key + " = ")
     require_text("verification/upstream-refresh-report.md", hash)
+    if key == "LegacyPin" {
+      require_text("verification/default-geometry-report.md", hash)
+      require_text(
+        "verification/default-geometry-report.md", "默认模式非文字几何一致",
+      )
+    }
     for stem in [prefix, compat, strict] {
       let path = "verification/" + stem + "-report.md"
       require_text(path, hash)

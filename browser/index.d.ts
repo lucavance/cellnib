@@ -1,8 +1,22 @@
 /** Render an ASCII or Unicode diagram to SVG. */
 export function toSvg(input: string): string;
 
+/** Render with explicit legacy-layout and strict-element switches. */
+export function toSvgWithModes(
+  input: string,
+  svgbobText?: boolean,
+  strictElements?: boolean,
+): string;
+
 /** Parse a diagram and return stable cellnib.scene.v1 JSON. */
 export function parseJson(input: string, svgbobText?: boolean): string;
+
+/** Parse a diagram with explicit layout and strict-element switches. */
+export function parseJsonWithModes(
+  input: string,
+  svgbobText?: boolean,
+  strictElements?: boolean,
+): string;
 
 /** Parse a diagram using the legacy Svgbob text layout. */
 export function parseJsonWithSvgbobText(input: string): string;
@@ -140,7 +154,10 @@ export interface MarkdownErrorJsonV1 {
 
 export type MarkdownJsonV1 = MarkdownDocumentJsonV1 | MarkdownErrorJsonV1;
 
-export type CellNibJsonErrorCode = "invalid-json" | "schema-mismatch";
+export type CellNibJsonErrorCode =
+  | "invalid-json"
+  | "schema-mismatch"
+  | "invalid-value";
 
 export class CellNibJsonError extends Error {
   readonly code: CellNibJsonErrorCode;
@@ -152,3 +169,33 @@ export function decodeSceneJson(raw: string): SceneJsonV1;
 
 /** Decode and validate a cellnib.markdown.v1 string returned by parseMarkdownJson. */
 export function decodeMarkdownJson(raw: string): MarkdownJsonV1;
+
+export interface RenderOptions {
+  svgbobText?: boolean;
+  strictElements?: boolean;
+}
+
+export interface CellNibRawApi {
+  toSvg(input: string): string;
+  toSvgWithModes(
+    input: string,
+    svgbobText?: boolean,
+    strictElements?: boolean,
+  ): string;
+  parseJson(input: string, svgbobText?: boolean): string;
+  parseJsonWithModes(
+    input: string,
+    svgbobText?: boolean,
+    strictElements?: boolean,
+  ): string;
+  parseMarkdownJson(markdown: string): string;
+}
+
+export interface CellNibClient {
+  renderSvg(input: string, options?: RenderOptions): string;
+  parseScene(input: string, options?: RenderOptions): SceneJsonV1;
+  parseMarkdown(markdown: string): MarkdownJsonV1;
+}
+
+/** Create typed object wrappers around the generated browser exports. */
+export function createCellNibClient(api: CellNibRawApi): CellNibClient;

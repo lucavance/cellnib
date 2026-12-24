@@ -39,6 +39,21 @@ pub struct MarkdownDocument {
 }
 
 ///|
+/// Return a parsed Scene using the block language to select text layout.
+pub fn MarkdownBlock::scene(self : MarkdownBlock) -> Scene {
+  parse(self.input(), svgbob_text=self.language is Svgbob)
+}
+
+///|
+/// Render this block without changing the source Markdown document.
+pub fn MarkdownBlock::to_svg(
+  self : MarkdownBlock,
+  settings~ : Settings = Settings::default(),
+) -> String {
+  self.scene().to_svg(settings~)
+}
+
+///|
 /// Return the diagram body with line endings normalized for the renderer.
 pub fn MarkdownBlock::input(self : MarkdownBlock) -> String {
   normalize_newlines(self.body)
@@ -200,6 +215,22 @@ fn normalize_newlines(input : String) -> String {
     i += 1
   }
   out.to_string()
+}
+
+///|
+/// Return block indices whose source ranges contain the given position.
+pub fn MarkdownDocument::blocks_at_source(
+  self : MarkdownDocument,
+  line : Int32,
+  column : Int32,
+) -> ReadOnlyArray[Int32] {
+  let indices = []
+  for block in self.blocks {
+    if block.span.contains(line, column) {
+      indices.push(block.index)
+    }
+  }
+  ReadOnlyArray::from_array(indices)
 }
 
 ///|

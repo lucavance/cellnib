@@ -248,6 +248,7 @@ fn element_kind(element : @cellnib.Element) -> String {
 
 ///|
 fn source_lines(
+  emit : @rabbita.Emit[Msg],
   source : String,
   spans : ReadOnlyArray[@cellnib.SourceSpan],
 ) -> @rabbita.Html {
@@ -259,9 +260,12 @@ fn source_lines(
     })
     let prefix = if highlighted { "▶ " } else { "  " }
     lines.push(
-      @html.div(attrs=@css.attrs(@styles.editor), [
+      @html.button(
+        type_="button",
+        on_click=emit(InspectSource(line_number + 1, 0)),
+        attrs=@css.attrs(@styles.editor),
         text(prefix + "\{line_number + 1}: " + line.to_owned()),
-      ]),
+      ),
     )
   }
   @html.div(attrs=@css.attrs(@styles.editor), lines)
@@ -298,7 +302,7 @@ fn inspector(
       text("\{annotated.length()} 个图元"),
     ]),
     @html.div(attrs=@css.attrs(@styles.examples), entries),
-    source_lines(source, spans),
+    source_lines(emit, source, spans),
   ])
 }
 
@@ -347,12 +351,13 @@ fn markdown_content(
   @html.div(attrs=@css.attrs(@styles.workbench), [
     editor(emit, source),
     markdown_cards(document),
-    markdown_inspector(source, document),
+    markdown_inspector(emit, source, document),
   ])
 }
 
 ///|
 fn markdown_inspector(
+  emit : @rabbita.Emit[Msg],
   source : String,
   document : @cellnib.MarkdownDocument,
 ) -> @rabbita.Html {
@@ -364,7 +369,7 @@ fn markdown_inspector(
         text(
           "图块 \{block.index + 1} · \{if block.language is @cellnib.MarkdownLanguage::Bob { "bob" } else { "svgbob" }} · \{block.span.start_line}–\{block.span.end_line}",
         ),
-        source_lines(source, spans),
+        source_lines(emit, source, spans),
       ]),
     )
   }

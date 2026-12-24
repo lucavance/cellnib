@@ -46,6 +46,8 @@ moon test --target all --deny-warn
 
 在仓库根目录执行 `moon run tools/check-upstream.mbtx`。需要 Moon、Node.js、Rust/Cargo、Git、uvx 和 Cairo。首次运行会将 Svgbob 0.7.6 克隆到 `_build/upstream-check/`，核对提交号后在副本中构建参考程序。如果已有该标签的本地 Git 仓库，可在首次运行时设置 `SVGBOB_SOURCE=../svgbob`。[上游报告](upstream-report.md) · [验收脚本](../tools/check-upstream.mbtx)
 
+默认模式还可以单独运行 `moon run tools/check-upstream.mbtx -- --default-geometry`。该门禁忽略文字图元，审计线段、圆弧、矩形和端点等非文字几何，结果写入[默认几何报告](default-geometry-report.md)。`demo.bob`、`example.bob` 和 `long.bob` 的差异来自默认文字列规则，报告会保留其计数，纯几何样例仍按失败处理。
+
 升级兼容轨使用 `moon run tools/check-upstream.mbtx -- --master`，固定 master 提交为 `6d00ad9b1b091eb08f0a149cc58d1abf24a30859`，报告写入 [upstream-master-report.md](upstream-master-report.md)，不会覆盖 `0.7.6` 报告。添加 `--svgbob-text` 可生成[升级轨兼容报告](upstream-master-svgbob-text-report.md)，再加 `--strict-elements` 可生成[严格报告](upstream-master-strict-elements-report.md)。固定提交之间的[文件差异](upstream-refresh-report.md)可用 `--refresh-report` 离线复核。[更新流程](../docs/upstream.md#核对与更新)
 
 14 个输入直接读取固定源码，包含全部八个 `.bob` 综合样例、五个基础图形和一个样式测试。每个输入先核对四后端输出的 SVG 字节，再比较 Rust 与 Native 的画布和 RGB 像素。高图按 2048 像素分条，用同一坐标下的 RGB 三个通道比较，每个有差异的像素只计一次，同时记录首个差异坐标。所有 14 份原稿都要求画布尺寸与 Rust 相同，五个基础样例、styling、`circles.bob`、`circles_generated.bob`、`simple.bob` 和 `circuits.bob` 还要求整图像素一致。脚本也会逐项对照 `circuits.bob` 的全部可见图元和 `merge.bob` 的所有非文字图元，保留重复项。`merge.bob` 的整图对照仍包含文字。后端分歧、门槛退化或执行失败均返回非零状态。缓存齐全时可设置 `UV_OFFLINE=1` 离线使用固定版本的栅格工具。

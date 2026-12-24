@@ -76,6 +76,7 @@ priv enum Msg {
   Reset
   SetMode(Mode)
   Inspect(Int32?)
+  InspectSource(Int32, Int32)
   ToggleLayout
 }
 
@@ -112,6 +113,18 @@ fn update(model : Model, message : Msg) -> Model {
     Reset => Model::from_example(model.example)
     SetMode(mode) => { ..model, mode, selected_element: None, }
     Inspect(index) => { ..model, selected_element: index, }
+    InspectSource(line, column) => {
+      let scene = @cellnib.parse(model.source, svgbob_text=model.svgbob_text)
+      let indices = scene.elements_at_source(line, column)
+      {
+        ..model,
+        selected_element: if indices.length() > 0 {
+          Some(indices[0])
+        } else {
+          None
+        },
+      }
+    }
     ToggleLayout =>
       { ..model, svgbob_text: !model.svgbob_text, selected_element: None, }
   }

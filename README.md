@@ -4,7 +4,7 @@ A MoonBit port of Svgbob for rendering ASCII and Unicode diagrams as SVG.
 
 CellNib 将字符图渲染为 SVG。**MoonBit 可以把同一份渲染核心编译为 JavaScript、原生代码（Native）、Wasm 和 Wasm GC。** 浏览器中的离线编辑器、Node.js 文档脚本和原生构建工具可以共用这套渲染规则。[各后端的调用方式](#渲染后端)
 
-当前候选版为 `lampclaw/cellnib@0.13.0`。`to_svg(input : String) -> String` 接收多行字符图。支持跨线弧、多向节点、单线、双线和混合框线、圆角框、整圆、圆弧、分支、直向与斜向箭头、虚线、圆形与方形端点和双引号文字。中文标签可与 ASCII 连线混排。闭合方框会合并为 SVG 矩形，共用框边和带分支的连接点则保留独立线段。
+当前候选版为 `lampclaw/cellnib@0.14.0`。`to_svg(input : String) -> String` 接收多行字符图。支持跨线弧、多向节点、单线、双线和混合框线、圆角框、整圆、圆弧、分支、直向与斜向箭头、虚线、圆形与方形端点和双引号文字。中文标签可与 ASCII 连线混排。闭合方框会合并为 SVG 矩形，共用框边和带分支的连接点则保留独立线段。
 
 ```moonbit
 fn diagram() -> String {
@@ -64,6 +64,11 @@ let full = drawing.to_svg()
 `grid` 按原稿的显示列和行查询，从零开始。`elements` 按绘制顺序提供线段、圆弧、矩形、圆、多边形和文字。默认一格宽 8、高 16。可选参数 `svgbob_text=true` 可用于迁移旧图。[可运行的接口示例](scene.mbt.md) · [公开签名](pkg.generated.mbti)
 
 `annotated_elements()` 按相同顺序返回图元和来源区间。行从 1 开始，列从 0 开始，按 UTF-16 码元计，结束列不包含在内。合并图元可以对应多个区间，引号文字包含定界符。接口只读。[来源检查报告](verification/provenance-report.md)
+
+`elements_at_source(line, column)` 可直接返回命中位置的图元索引，结果仍按绘制顺序排列。
+Markdown 文档可用 `blocks_at_source` 查询图块，`MarkdownBlock::scene` 和 `to_svg` 可在
+同一份提取结果上继续解析和导出。浏览器模块还提供 `toSvgWithModes`、`parseJsonWithModes`
+和 `createCellNibClient`，其 TypeScript 声明与 JSON 解码错误类型保持同步。
 
 ### 选择文字排版方式
 

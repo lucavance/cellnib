@@ -771,18 +771,23 @@ async fn main {
       | "--refresh-report"
       | "--svgbob-text"
       | "--strict-elements"
+      | "--default-geometry"
       | "--internal-tests"
       | "--circles"
       | "--strokes") else {
       fail(
-        "Usage: moon run tools/check-upstream.mbtx [-- --master|--check-latest|--refresh-report] [--svgbob-text|--strict-elements|--internal-tests|--circles|--strokes]",
+        "Usage: moon run tools/check-upstream.mbtx [-- --master|--check-latest|--refresh-report] [--svgbob-text|--strict-elements|--default-geometry|--internal-tests|--circles|--strokes]",
       )
     }
   }
   let svgbob_text = args.any(a => a == "--svgbob-text")
   let strict_elements = args.any(a => a == "--strict-elements")
+  let default_geometry = args.any(a => a == "--default-geometry")
   guard !strict_elements || svgbob_text else {
     fail("--strict-elements requires --svgbob-text")
+  }
+  guard !default_geometry || (!svgbob_text && !strict_elements) else {
+    fail("--default-geometry cannot be combined with compatibility text modes")
   }
   guard args.count_if(a => {
       a
@@ -791,7 +796,8 @@ async fn main {
       | "--circles"
       | "--strokes"
       | "--internal-tests"
-      | "--svgbob-text")
+      | "--svgbob-text"
+      | "--default-geometry")
     }) <=
     1 else {
     fail("Choose only one upstream check per invocation")
@@ -874,6 +880,7 @@ async fn main {
   let mut matching = 0
   let mut sizes = 0
   let mut backends = 0
+  let mut geometry_matching = 0
   let failures = []
   for case in cases {
     let (name, input, require_pixels) = case
@@ -911,6 +918,17 @@ async fn main {
     let candidate = stroke_geometry(moon, candidate=edges)
     let (unmatched, extra) = geometry_difference(reference, candidate)
     let missing = unmatched.length()
+    let drawing = (item : String) => !item.has_prefix("text ")
+    let non_text_equal = reference.filter(drawing) == candidate.filter(drawing)
+    if default_geometry {
+      if non_text_equal {
+        geometry_matching += 1
+      } else if !(
+        name is ("demo.bob" | "example.bob" | "long.bob")
+      ) {
+        failures.push(name + " non-text geometry")
+      }
+    }
     if edges is Some(index) {
       // The reference repeats some outlines as individual strokes.
       if extra > 0 || missing > 35 || !unmatched.all(key => index.covers(key)) {
@@ -920,8 +938,7 @@ async fn main {
       failures.push(name + " geometry")
     }
     if name == "merge.bob" {
-      let drawing = (item : String) => !item.has_prefix("text ")
-      if reference.filter(drawing) != candidate.filter(drawing) {
+      if !non_text_equal {
         failures.push(name + " non-text geometry")
       }
     }
@@ -941,7 +958,12 @@ async fn main {
     println("\{name}  \{rw}×\{rh} / \{mw}×\{mh}  \{changed} px  \{pixels}")
   }
   let total = cases.length()
-  let summary = "四后端 SVG 字节一致 \{backends}/\{total}，与 Rust 画布尺寸一致 \{sizes}/\{total}，整张图像素一致 \{matching}/\{total}。"
+  let summary = "四后端 SVG 字节一致 \{backends}/\{total}，与 Rust 画布尺寸一致 \{sizes}/\{total}，整张图像素一致 \{matching}/\{total}" +
+    (if default_geometry {
+      "，默认模式非文字几何一致 \{geometry_matching}/\{total}。"
+    } else {
+      "。"
+    })
   let (path, mode) = if strict_elements {
     (
       if reference.label == "master" {
@@ -959,6 +981,15 @@ async fn main {
         "verification/svgbob-text-report.md"
       },
       "兼容模式 `to_svg_with_svgbob_text`",
+    )
+  } else if default_geometry {
+    (
+      if reference.label == "master" {
+        "verification/upstream-master-default-geometry-report.md"
+      } else {
+        "verification/default-geometry-report.md"
+      },
+      "默认模式 `to_svg` 的非文字几何审计",
     )
   } else {
     (report_prefix + "-report.md", "默认模式 `to_svg`")

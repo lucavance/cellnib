@@ -71,11 +71,14 @@ pub struct MarkdownBlock {
   body_span : SourceSpan
 }
 pub fn MarkdownBlock::input(Self) -> String
+pub fn MarkdownBlock::scene(Self) -> Scene
+pub fn MarkdownBlock::to_svg(Self, settings? : Settings) -> String
 
 pub struct MarkdownDocument {
   parts : ReadOnlyArray[MarkdownPart]
   blocks : ReadOnlyArray[MarkdownBlock]
 }
+pub fn MarkdownDocument::blocks_at_source(Self, Int32, Int32) -> ReadOnlyArray[Int32]
 pub fn MarkdownDocument::to_json(Self) -> String
 
 #derive(Eq, @debug.Debug)
@@ -112,6 +115,7 @@ pub struct Scene {
 }
 pub fn Scene::annotated_elements(Self) -> ReadOnlyArray[AnnotatedElement]
 pub fn Scene::canvas_size(Self) -> (Int32, Int32)
+pub fn Scene::elements_at_source(Self, Int32, Int32) -> ReadOnlyArray[Int32]
 pub fn Scene::legend_entries(Self) -> ReadOnlyArray[(String, String)]
 pub fn Scene::source_grid(Self) -> CellGrid
 pub fn Scene::to_json(Self) -> String
@@ -140,6 +144,7 @@ pub struct SourceSpan {
   end_line : Int32
   end_column : Int32
 }
+pub fn SourceSpan::contains(Self, Int32, Int32) -> Bool
 
 // Type aliases
 

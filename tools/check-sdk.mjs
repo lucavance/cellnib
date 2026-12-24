@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 import {
   parseJson,
+  parseJsonWithModes,
   parseJsonWithSvgbobText,
   parseMarkdownJson,
   toSvg,
+  toSvgWithModes,
 } from "../_build/js/release/build/browser/browser.js";
 import {
   CellNibJsonError,
+  createCellNibClient,
   decodeMarkdownJson,
   decodeSceneJson,
 } from "../browser/sdk.mjs";
@@ -16,6 +19,10 @@ assert.equal(scene.schema, "cellnib.scene.v1");
 assert.equal(scene.elements.some((element) => element.kind === "line"), true);
 assert.equal(scene.annotations.length, scene.elements.length);
 assert.match(toSvg("A-->B"), /^<svg/);
+assert.match(toSvgWithModes("a_b", true, true), /^<svg/);
+const strict = decodeSceneJson(parseJsonWithModes("┌─┐\n└┬┘\n │\n o", true, true));
+assert.equal(strict.schema, "cellnib.scene.v1");
+assert.ok(strict.elements.length > 2);
 
 const legacy = decodeSceneJson(parseJsonWithSvgbobText("é-Z"));
 assert.equal(legacy.elements[0].text, "éZ");
@@ -34,5 +41,21 @@ assert.throws(() => decodeSceneJson("{}"), (value) => {
 assert.throws(() => decodeSceneJson("{"), (value) => {
   return value instanceof CellNibJsonError && value.code === "invalid-json";
 });
+assert.throws(() => decodeSceneJson(JSON.stringify({
+  schema: "cellnib.scene.v1",
+  width: 1,
+  height: 1,
+  elements: [{ kind: "unknown" }],
+  legend: [],
+  annotations: [],
+})), (value) => {
+  return value instanceof CellNibJsonError && value.code === "invalid-value";
+});
+
+const client = createCellNibClient(await import("../_build/js/release/build/browser/browser.js"));
+assert.match(client.renderSvg("A-->B"), /^<svg/);
+assert.equal(client.parseScene("A-->B").schema, "cellnib.scene.v1");
+const fence = String.fromCharCode(96).repeat(3);
+assert.equal(client.parseMarkdown(fence + "bob\nA-->B\n" + fence).blocks.length, 1);
 
 console.log("JavaScript SDK helper checks passed");

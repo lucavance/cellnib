@@ -25,6 +25,31 @@ pub struct AnnotatedElement {
 }
 
 ///|
+/// Test whether a source position is inside this half-open range.
+/// Lines are one-based and columns are zero-based UTF-16 units.
+pub fn SourceSpan::contains(
+  self : SourceSpan,
+  line : Int32,
+  column : Int32,
+) -> Bool {
+  if line < self.start_line || line > self.end_line {
+    return false
+  }
+  if self.start_line == self.end_line {
+    return line == self.start_line &&
+      column >= self.start_column &&
+      column < self.end_column
+  }
+  if line == self.start_line {
+    return column >= self.start_column
+  }
+  if line == self.end_line {
+    return column < self.end_column
+  }
+  true
+}
+
+///|
 /// Geometry in recognition units, independent of later class assignment.
 #derive(Eq, Hash)
 priv enum CurveKey {

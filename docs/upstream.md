@@ -11,6 +11,8 @@ Svgbob 基线为标签 `0.7.6`，提交为 `04a9d85c4b1879051f205e9e434e058864c3
 3. 发现主线变化后先审查库源码、测试及依赖的变动。在独立副本中验证新提交，再同步脚本中的 `MasterPin`、本文档和升级轨报告。保留原有 `LegacyPin` 和对应报告。检查脚本会拒绝提交号不同的缓存。
 4. 对升级轨分别运行 `--master`、`--master --svgbob-text`、`--master --svgbob-text --strict-elements`，对照[默认](../verification/upstream-master-report.md)、[兼容](../verification/upstream-master-svgbob-text-report.md)、[严格](../verification/upstream-master-strict-elements-report.md)三份独立结果。若变动涉及识别规则，另跑 `--master --internal-tests`、`--master --circles` 和 `--master --strokes`。
 
+默认入口的几何回归单独运行 `moon run tools/check-upstream.mbtx -- --default-geometry`。它把文字排版差异从线段、圆弧、矩形和端点的几何比较中分离，便于升级兼容轨持续追踪。
+
 ### 移植对应关系
 
 | 查找内容 | 固定版本的入口 |

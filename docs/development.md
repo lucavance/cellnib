@@ -1,6 +1,6 @@
 # CellNib 开发路线
 
-本文记录已经交付的版本里程碑和验收结果。`0.4.0` 至 `0.13.0` 均已完成，
+本文记录已经交付的版本里程碑和验收结果。`0.4.0` 至 `0.14.0` 均已完成，
 后续改动应以版本对应的发布检查和测试门禁为准。
 
 ## 已完成里程碑
@@ -24,10 +24,16 @@
 | `0.12.0` | 严格兼容模式重放共享框线，新增 25 项上游 span、circle-map 对照测试。 |
 | `0.12.1` | 修复边框、曲线、Unicode 文字和相邻图元的来源区间，增加覆盖率检查与大图基准。 |
 | `0.13.0` | 浏览器实际下载与来源交互验收、上游差异报告和本地候选包验证。 |
+| `0.14.0` | 来源点只读查询、Markdown 图块便捷渲染、带模式开关的 JSON/JavaScript API、Playground 来源选择和默认几何审计。 |
 
 当前四个后端的基础测试、课程图、命令行、HTTP、Markdown、JSON、源区间和
 浏览器构建均由 `docs/release.md` 中的门禁覆盖。默认排版继续保留中文、表情
 和标识符的显示列规则，兼容模式用于旧图排版对照。
+
+`Scene::elements_at_source(line, column)` 返回命中来源区间的图元索引，保持绘制顺序。
+`MarkdownDocument::blocks_at_source` 查询图块范围，`MarkdownBlock::scene` 和
+`MarkdownBlock::to_svg` 复用图块语言选择排版。浏览器包保留原有字符串导出，同时提供
+`toSvgWithModes`、`parseJsonWithModes` 以及带校验的 `createCellNibClient`。
 
 ## 0.4.0 Markdown 图块接入
 

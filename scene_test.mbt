@@ -270,3 +270,13 @@ test "scene JSON is versioned deterministic and escaped" {
   let decoded = @json.parse(first)
   assert_true(decoded is @json.Json::Object(_))
 }
+
+///|
+test "scene source lookup preserves element paint order" {
+  let scene = @cellnib.parse("+--->")
+  let indices = scene.elements_at_source(1, 2)
+  assert_true(indices.length() > 0)
+  for i in 1..<indices.length() {
+    assert_true(indices[i - 1] < indices[i])
+  }
+}

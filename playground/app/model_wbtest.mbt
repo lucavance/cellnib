@@ -10,6 +10,8 @@ test "playground mode switching and markdown state" {
 
   let selected = update(markdown, Inspect(Some(1)))
   assert_eq(selected.selected_element, Some(1))
+  let source_selected = update(Model::from_example(Box), InspectSource(1, 0))
+  assert_true(source_selected.selected_element is Some(_))
   let edited = update(selected, Edit(markdown.source + "\n"))
   assert_eq(edited.selected_element, None)
 

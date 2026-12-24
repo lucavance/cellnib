@@ -312,3 +312,14 @@ test "long merged run produces one half-open range" {
   assert_eq(items.length(), 1)
   assert_eq(span_ranges(items[0]), [(1, 0, 8192)])
 }
+
+///|
+test "source span point queries use half-open UTF16 ranges" {
+  let scene = @cellnib.parse("中-->B")
+  assert_true(scene.elements_at_source(1, 0).length() > 0)
+  assert_true(scene.elements_at_source(1, 5).is_empty())
+  let span = scene.annotated_elements()[0].spans[0]
+  assert_true(span.contains(span.start_line, span.start_column))
+  assert_false(span.contains(span.end_line, span.end_column))
+  assert_false(span.contains(0, 0))
+}

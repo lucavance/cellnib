@@ -49,6 +49,23 @@ pub fn Scene::annotated_elements(
 }
 
 ///|
+/// Return element indices whose source ranges contain the given position.
+/// Results preserve SVG paint order. Multiple elements can share a source cell.
+pub fn Scene::elements_at_source(
+  self : Scene,
+  line : Int32,
+  column : Int32,
+) -> ReadOnlyArray[Int32] {
+  let indices = []
+  for index, item in self.annotated_elements() {
+    if item.spans.any(span => span.contains(line, column)) {
+      indices.push(index)
+    }
+  }
+  ReadOnlyArray::from_array(indices)
+}
+
+///|
 /// Return the intrinsic canvas width and height in default pixels.
 pub fn Scene::canvas_size(self : Scene) -> (Int32, Int32) {
   (self.width, self.height)
