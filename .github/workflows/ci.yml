@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install MoonBit
+        shell: bash
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s 0.1.20261207
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+
+      - name: Show toolchain
+        run: |
+          moon version --all
+          moonrun --version
+          node --version
+
+      - name: Check all targets
+        run: moon check --target all --deny-warn
+
+      - name: Test all targets
+        run: moon test --target all --deny-warn
+
+      - name: Test documentation examples
+        run: moon test scene.mbt.md --target all --deny-warn
+
+      - name: Build browser package
+        run: moon build --target js --release browser
+
+      - name: Check JavaScript SDK
+        run: node tools/check-sdk.mjs
+
+      - name: Check Playground
+        run: |
+          moon -C playground check --target js --no-mbti --deny-warn app
+          moon -C playground test --target js --deny-warn app
+
+      - name: Check CLI and HTTP integrations
+        run: |
+          moon run tools/check-cli.mbtx
+          moon run tools/check-http.mbtx

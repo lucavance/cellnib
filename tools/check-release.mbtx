@@ -148,8 +148,10 @@ async fn main {
   guard pre_tag || args.is_empty() else { fail("Expected only --pre-tag") }
   let version = quoted_value(@fs.read_text("moon.mod"), "version = ")
   let expected_tag = "v" + version
-  guard output("git", ["remote"]).trim().is_empty() else {
-    fail("Remote is configured. Local-only release expected.")
+  let origin = output("git", ["remote", "get-url", "origin"]).trim()
+  guard origin == "git@github.com:lucavance/cellnib.git" ||
+    origin == "https://github.com/lucavance/cellnib.git" else {
+    fail("Expected origin to point to github.com/lucavance/cellnib")
   }
   for
     (path, needle) in [

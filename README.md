@@ -2,6 +2,8 @@
 
 A MoonBit port of Svgbob for rendering ASCII and Unicode diagrams as SVG.
 
+Source repository [github.com/lucavance/cellnib](https://github.com/lucavance/cellnib).
+
 CellNib 将字符图渲染为 SVG。**MoonBit 可以把同一份渲染核心编译为 JavaScript、原生代码（Native）、Wasm 和 Wasm GC。** 浏览器中的离线编辑器、Node.js 文档脚本和原生构建工具可以共用这套渲染规则。[各后端的调用方式](#渲染后端)
 
 当前候选版为 `lampclaw/cellnib@0.14.1`。`to_svg(input : String) -> String` 接收多行字符图。支持跨线弧、多向节点、单线、双线和混合框线、圆角框、整圆、圆弧、分支、直向与斜向箭头、虚线、圆形与方形端点和双引号文字。中文标签可与 ASCII 连线混排。闭合方框会合并为 SVG 矩形，共用框边和带分支的连接点则保留独立线段。

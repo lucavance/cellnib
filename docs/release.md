@@ -1,6 +1,6 @@
 # CellNib 本地发布检查
 
-CellNib 当前没有公开 Git 仓库或远端发布目标。发布检查只生成本地候选包和本地 Git 标签，不推送代码，也不执行正式发布。
+CellNib 的公开源码仓库为 [github.com/lucavance/cellnib](https://github.com/lucavance/cellnib)。发布检查生成本地候选包和本地 Git 标签，推送仍由维护者显式执行，不执行正式注册表发布。
 
 当前候选版本为 `0.14.1`。版本历史见[开发路线](development.md#已完成里程碑)。
 
@@ -47,8 +47,15 @@ moon run tools/check-release.mbtx -- --pre-tag
 
 ## 本地候选包
 
-`--pre-tag` 校验版本、两条兼容轨的报告、来源覆盖及 Git 远端设置，拒绝已有的同名标签。脚本通过 `moon package --frozen` 生成 ZIP，使用 `unzip` 解压到临时目录，复用已安装的依赖，重新执行四后端检查、接口比对与 Native 测试，随后清理临时目录。根模块没有 `repository` 字段，打包时允许出现相应警告。当前工具链的 `moon publish --dry-run` 会访问注册表，已从本地检查中移除。
+`--pre-tag` 校验版本、两条兼容轨的报告、来源覆盖及 Git 远端设置，拒绝已有的同名标签。脚本通过 `moon package --frozen` 生成 ZIP，使用 `unzip` 解压到临时目录，复用已安装的依赖，重新执行四后端检查、接口比对与 Native 测试，随后清理临时目录。当前工具链的 `moon publish --dry-run` 会访问注册表，已从本地检查中移除。
 
 ## 本地标签
 
-先检查并提交候选改动，再创建本地附注标签，例如 `git tag -a v0.14.1 -m 'CellNib 0.14.1'`。随后运行 `moon run tools/check-release.mbtx`。此时还要求工作树干净、标签指向当前 HEAD，并重新验证候选包。验证流程没有推送或正式发布步骤。
+先检查并提交候选改动，再创建本地附注标签，例如 `git tag -a v0.14.1 -m 'CellNib 0.14.1'`。随后运行 `moon run tools/check-release.mbtx`。此时还要求工作树干净、标签指向当前 HEAD，并重新验证候选包。
+
+首次公开推送使用以下命令。标签已经在本地验证，不使用 force push。
+
+```sh
+git push -u origin main
+git push origin v0.14.0 v0.14.1
+```

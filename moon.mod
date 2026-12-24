@@ -6,6 +6,8 @@ readme = "README.md"
 
 license = "Apache-2.0"
 
+repository = "https://github.com/lucavance/cellnib"
+
 description = "Render ASCII and Unicode box diagrams as SVG in MoonBit, ported from Svgbob."
 
 import {
