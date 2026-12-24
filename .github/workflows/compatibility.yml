@@ -1,0 +1,52 @@
+name: Svgbob compatibility
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  upstream:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install MoonBit
+        shell: bash
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s 0.1.20261207
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+
+      - name: Install uv
+        shell: bash
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Show toolchains
+        run: |
+          moon version --all
+          cargo --version
+          uv --version
+
+      - name: Check fixed Svgbob 0.7.6 compatibility
+        run: |
+          moon run tools/check-upstream.mbtx
+          moon run tools/check-upstream.mbtx -- --default-geometry
+          moon run tools/check-upstream.mbtx -- --svgbob-text
+          moon run tools/check-upstream.mbtx -- --svgbob-text --strict-elements
+          moon run tools/check-upstream.mbtx -- --circles
+          moon run tools/check-upstream.mbtx -- --strokes
+          moon run tools/check-provenance.mbtx -- --upstream
+
+      - name: Check pinned Svgbob master compatibility
+        run: |
+          moon run tools/check-upstream.mbtx -- --master
+          moon run tools/check-upstream.mbtx -- --master --default-geometry
+          moon run tools/check-upstream.mbtx -- --master --svgbob-text
+          moon run tools/check-upstream.mbtx -- --master --svgbob-text --strict-elements
