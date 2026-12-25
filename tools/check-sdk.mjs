@@ -57,5 +57,29 @@ assert.match(client.renderSvg("A-->B"), /^<svg/);
 assert.equal(client.parseScene("A-->B").schema, "cellnib.scene.v1");
 const fence = String.fromCharCode(96).repeat(3);
 assert.equal(client.parseMarkdown(fence + "bob\nA-->B\n" + fence).blocks.length, 1);
+assert.throws(() => client.renderSvg("A-->B", { strictElements: "true" }), (value) => {
+  return value instanceof CellNibJsonError && value.code === "invalid-value";
+});
+assert.throws(() => client.parseScene("A-->B", null), (value) => {
+  return value instanceof CellNibJsonError && value.code === "invalid-value";
+});
+
+assert.throws(() => decodeSceneJson(JSON.stringify({
+  schema: "cellnib.scene.v1",
+  width: 1,
+  height: 1,
+  elements: [],
+  legend: [],
+  annotations: [{ element_index: 0, spans: [{ start_line: 0, start_column: 0, end_line: 1, end_column: 1 }] }],
+})), (value) => {
+  return value instanceof CellNibJsonError && value.code === "invalid-value";
+});
+assert.throws(() => decodeMarkdownJson(JSON.stringify({
+  schema: "cellnib.markdown.v1",
+  blocks: [{ index: 0, language: "bob" }],
+  parts: [],
+})), (value) => {
+  return value instanceof CellNibJsonError && value.code === "invalid-value";
+});
 
 console.log("JavaScript SDK helper checks passed");

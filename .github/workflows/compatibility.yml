@@ -34,6 +34,12 @@ jobs:
           cargo --version
           uv --version
 
+      - name: Verify pinned MoonBit revision
+        shell: bash
+        run: |
+          moon version --all | grep -F 'moon 0.1.20261218 (6ec65ea 2026-12-18)'
+          moon version --all | grep -F 'moonc v1.0.0-rc3+59b6157b9'
+
       - name: Resolve dependencies
         run: moon update
 
@@ -43,6 +49,7 @@ jobs:
           moon run tools/check-upstream.mbtx -- --default-geometry
           moon run tools/check-upstream.mbtx -- --svgbob-text
           moon run tools/check-upstream.mbtx -- --svgbob-text --strict-elements
+          moon run tools/check-upstream.mbtx -- --internal-tests
           moon run tools/check-upstream.mbtx -- --circles
           moon run tools/check-upstream.mbtx -- --strokes
           moon run tools/check-provenance.mbtx -- --upstream
@@ -53,3 +60,6 @@ jobs:
           moon run tools/check-upstream.mbtx -- --master --default-geometry
           moon run tools/check-upstream.mbtx -- --master --svgbob-text
           moon run tools/check-upstream.mbtx -- --master --svgbob-text --strict-elements
+          moon run tools/check-upstream.mbtx -- --master --internal-tests
+          moon run tools/check-upstream.mbtx -- --master --circles
+          moon run tools/check-upstream.mbtx -- --master --strokes

@@ -2,14 +2,14 @@
 
 Svgbob 基线为标签 `0.7.6`，提交为 `04a9d85c4b1879051f205e9e434e058864c3d36f`。单独克隆 CellNib 后也可以获取此版本并复核输出。[固定版本的源码](https://github.com/ivanceras/svgbob/tree/04a9d85c4b1879051f205e9e434e058864c3d36f) · [复现命令](../verification/README.md)
 
-升级兼容轨固定 Svgbob master 提交 `6d00ad9b1b091eb08f0a149cc58d1abf24a30859`。该提交与 `0.7.6` 的渲染源文件相同，仅增加了 `example.bob` 中的 Unicode 垂直线样例。运行 `moon run tools/check-upstream.mbtx -- --master`，结果写入独立的 `verification/upstream-master-report.md`。固定基线报告仍以 `0.7.6` 为准。
+升级兼容轨固定 Svgbob master 提交 `6d00ad9b1b091eb08f0a149cc58d1abf24a30859`。该提交与 `0.7.6` 的渲染源文件相同，仅增加了 `example.bob` 中的 Unicode 垂直线样例。运行 `moon run tools/check-upstream.mbtx -- --master`，结果写入独立的 `verification/upstream-master-report.md`。圆弧和字符线段专项分别写入 `verification/upstream-master-circles-report.md` 与 `verification/upstream-master-strokes-report.md`。固定基线报告仍以 `0.7.6` 为准。
 
 ### 核对与更新
 
 1. `moon run tools/check-upstream.mbtx -- --check-latest` 通过 `git ls-remote` 查询上游 `0.7.6` 标签及 master 分支。任一引用缺失或提交号不一致都会失败。指定 `SVGBOB_SOURCE` 时只查询该来源，可用本地镜像检查脚本。
 2. `moon run tools/check-upstream.mbtx -- --refresh-report` 从已缓存的 master 完整仓库比较两个固定提交，生成[文件差异报告](../verification/upstream-refresh-report.md)。该命令离线运行，不更新源码或提交号。
 3. 发现主线变化后先审查库源码、测试及依赖的变动。在独立副本中验证新提交，再同步脚本中的 `MasterPin`、本文档和升级轨报告。保留原有 `LegacyPin` 和对应报告。检查脚本会拒绝提交号不同的缓存。
-4. 对升级轨分别运行 `--master`、`--master --svgbob-text`、`--master --svgbob-text --strict-elements`，对照[默认](../verification/upstream-master-report.md)、[兼容](../verification/upstream-master-svgbob-text-report.md)、[严格](../verification/upstream-master-strict-elements-report.md)三份独立结果。若变动涉及识别规则，另跑 `--master --internal-tests`、`--master --circles` 和 `--master --strokes`。
+4. 对升级轨分别运行 `--master`、`--master --svgbob-text`、`--master --svgbob-text --strict-elements`，对照[默认](../verification/upstream-master-report.md)、[兼容](../verification/upstream-master-svgbob-text-report.md)、[严格](../verification/upstream-master-strict-elements-report.md)三份独立结果。运行 `--master --circles` 和 `--master --strokes` 时，分别核对[圆弧](../verification/upstream-master-circles-report.md)与[字符线段](../verification/upstream-master-strokes-report.md)报告。若变动涉及识别规则，另跑 `--master --internal-tests`。
 
 默认入口的几何回归单独运行 `moon run tools/check-upstream.mbtx -- --default-geometry`。它把文字排版差异从线段、圆弧、矩形和端点的几何比较中分离，便于升级兼容轨持续追踪。
 

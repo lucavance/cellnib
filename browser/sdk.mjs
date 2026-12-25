@@ -16,6 +16,20 @@ function invalid(message) {
   throw new CellNibJsonError("invalid-value", message)
 }
 
+function renderOptions(options) {
+  if (options === undefined) return { svgbobText: false, strictElements: false }
+  if (!isObject(options)) invalid("Render options must be an object")
+  for (const key of ["svgbobText", "strictElements"]) {
+    if (options[key] !== undefined && typeof options[key] !== "boolean") {
+      invalid("Invalid render option " + key)
+    }
+  }
+  return {
+    svgbobText: options.svgbobText ?? false,
+    strictElements: options.strictElements ?? false,
+  }
+}
+
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value)
 }
@@ -197,17 +211,19 @@ export function createCellNibClient(api) {
   }
   return {
     renderSvg(input, options = {}) {
+      const modes = renderOptions(options)
       return api.toSvgWithModes(
         input,
-        Boolean(options.svgbobText),
-        Boolean(options.strictElements),
+        modes.svgbobText,
+        modes.strictElements,
       )
     },
     parseScene(input, options = {}) {
+      const modes = renderOptions(options)
       return decodeSceneJson(api.parseJsonWithModes(
         input,
-        Boolean(options.svgbobText),
-        Boolean(options.strictElements),
+        modes.svgbobText,
+        modes.strictElements,
       ))
     },
     parseMarkdown(markdown) {

@@ -33,6 +33,12 @@ jobs:
           moonrun --version
           node --version
 
+      - name: Verify pinned MoonBit revision
+        shell: bash
+        run: |
+          moon version --all | grep -F 'moon 0.1.20261218 (6ec65ea 2026-12-18)'
+          moon version --all | grep -F 'moonc v1.0.0-rc3+59b6157b9'
+
       - name: Resolve dependencies
         run: moon update
 
@@ -50,6 +56,9 @@ jobs:
 
       - name: Check JavaScript SDK
         run: node tools/check-sdk.mjs
+
+      - name: Check performance baselines
+        run: node tools/check-performance.mjs
 
       - name: Generate Playground artifacts
         run: |

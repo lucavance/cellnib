@@ -2,7 +2,7 @@
 
 CellNib 的公开源码仓库为 [github.com/lucavance/cellnib](https://github.com/lucavance/cellnib)。发布检查生成本地候选包和本地 Git 标签，推送仍由维护者显式执行，不执行正式注册表发布。
 
-当前候选版本为 `0.14.1`。版本历史见[开发路线](development.md#已完成里程碑)。
+当前候选版本为 `0.14.2`。版本历史见[开发路线](development.md#已完成里程碑)。
 
 ## 发布前检查
 
@@ -28,6 +28,9 @@ moon run tools/check-upstream.mbtx -- --master
 moon run tools/check-upstream.mbtx -- --master --default-geometry
 moon run tools/check-upstream.mbtx -- --master --svgbob-text
 moon run tools/check-upstream.mbtx -- --master --svgbob-text --strict-elements
+moon run tools/check-upstream.mbtx -- --master --internal-tests
+moon run tools/check-upstream.mbtx -- --master --circles
+moon run tools/check-upstream.mbtx -- --master --strokes
 moon run tools/check-upstream.mbtx -- --refresh-report
 moon run tools/build-demo.mbtx
 moon -C playground check --target js --no-mbti --deny-warn app
@@ -53,11 +56,11 @@ moon run tools/check-release.mbtx -- --pre-tag
 
 ## 本地标签
 
-先检查并提交候选改动，再创建本地附注标签，例如 `git tag -a v0.14.1 -m 'CellNib 0.14.1'`。随后运行 `moon run tools/check-release.mbtx`。此时还要求工作树干净、标签指向当前 HEAD，并重新验证候选包。
+先检查并提交候选改动，再创建本地附注标签，例如 `git tag -a v0.14.2 -m 'CellNib 0.14.2'`。随后运行 `moon run tools/check-release.mbtx`。此时还要求工作树干净、标签指向当前 HEAD，并重新验证候选包。
 
 首次公开推送使用以下命令。标签已经在本地验证，不使用 force push。
 
 ```sh
 git push -u origin main
-git push origin v0.14.0 v0.14.1
+git push origin v0.14.2
 ```
