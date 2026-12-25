@@ -2,7 +2,7 @@
 
 CellNib 的公开源码仓库为 [github.com/lucavance/cellnib](https://github.com/lucavance/cellnib)。发布检查生成候选包和本地 Git 标签，推送与注册表发布均由维护者显式执行。
 
-当前发布版本为 `0.14.2`。版本历史见[开发路线](development.md#已完成里程碑)。
+当前发布版本为 `0.15.0`。版本历史见[开发路线](development.md#已完成里程碑)。
 
 ## 发布前检查
 
@@ -56,7 +56,7 @@ moon run tools/check-release.mbtx -- --pre-tag
 
 ## 本地标签
 
-先检查并提交候选改动，再创建本地附注标签，例如 `git tag -a v0.14.2 -m 'CellNib 0.14.2'`。随后运行 `moon run tools/check-release.mbtx`。此时还要求工作树干净、标签指向当前 HEAD，并重新验证候选包。
+先检查并提交候选改动，再创建本地附注标签，例如 `git tag -a v0.15.0 -m 'CellNib 0.15.0'`。随后运行 `moon run tools/check-release.mbtx`。此时还要求工作树干净、标签指向当前 HEAD，并重新验证候选包。
 
 确认远程分支和标签后运行 `moon publish` 发布模块。该命令会重新校验源码和解包后的候选包，再上传到 MoonBit 注册表。发布成功后不要复用同一版本号重复发布。
 
@@ -64,5 +64,5 @@ moon run tools/check-release.mbtx -- --pre-tag
 
 ```sh
 git push -u origin main
-git push origin v0.14.2
+git push origin v0.15.0
 ```

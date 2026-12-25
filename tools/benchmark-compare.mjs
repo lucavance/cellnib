@@ -44,6 +44,30 @@ function runWithStatus(command, args, options = {}) {
   return result;
 }
 
+function runCargo(args) {
+  const offline = process.env.CARGO_NET_OFFLINE === "true";
+  const first = spawnSync("cargo", offline ? [...args, "--offline"] : args, {
+    cwd: root,
+    encoding: "utf8",
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  if (first.error) throw first.error;
+  if (first.status === 0) return first.stdout;
+  if (offline) {
+    throw new Error(`cargo ${args.join(" ")}\n${first.stdout}\n${first.stderr}`);
+  }
+  const retry = spawnSync("cargo", [...args, "--offline"], {
+    cwd: root,
+    encoding: "utf8",
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  if (retry.error) throw retry.error;
+  if (retry.status !== 0) {
+    throw new Error(`cargo ${args.join(" ")}\n${retry.stdout}\n${retry.stderr}`);
+  }
+  return retry.stdout;
+}
+
 function writeGeneratedFixtures() {
   const dir = join(root, "_build/benchmark-compare");
   mkdirSync(dir, { recursive: true });
@@ -80,8 +104,8 @@ function buildRust(temp, upstream) {
     `[package]\nname = "cellnib_rust_benchmark"\nversion = "0.0.0"\nedition = "2021"\n\n[dependencies]\nsvgbob = { path = ${JSON.stringify(join(upstream, "crates/svgbob"))} }\n`,
   );
   writeFileSync(source, readFileSync(join(root, "tools/rust_benchmark.rs")));
-  run("cargo", ["build", "--release", "--manifest-path", manifest, "--bin", "cellnib_rust_benchmark"]);
-  run("cargo", ["build", "--release", "--manifest-path", join(upstream, "Cargo.toml"), "-p", "svgbob_cli", "--target-dir", join(temp, "rust-target")]);
+  runCargo(["build", "--release", "--manifest-path", manifest, "--bin", "cellnib_rust_benchmark"]);
+  runCargo(["build", "--release", "--manifest-path", join(upstream, "Cargo.toml"), "-p", "svgbob_cli", "--target-dir", join(temp, "rust-target")]);
   return {
     core: join(temp, "target/release/cellnib_rust_benchmark"),
     cli: join(temp, "rust-target/release/svgbob_cli"),
@@ -104,6 +128,7 @@ function parseRustCore(output) {
     samples_ms: match[1].split(",").map((value) => Number(value) / 1000),
     p50_ms: Number(match[2]) / 1000,
     p95_ms: Number(match[3]) / 1000,
+    throughput_per_second: 1000000 / Number(match[2]),
   };
 }
 
@@ -122,7 +147,13 @@ function parseCellNibCore(output) {
     }
   }
   if (!values.svg) throw new Error(`Invalid CellNib benchmark output: ${output}`);
-  return values;
+  return {
+    operation: "svg",
+    samples_ms: values.svg.samples_ms,
+    p50_ms: values.svg.p50_ms,
+    p95_ms: values.svg.p95_ms,
+    throughput_per_second: 1000 / values.svg.p50_ms,
+  };
 }
 
 function coreBenchmark(binary, fixture, kind) {
@@ -150,6 +181,7 @@ function cliBenchmark(binary, fixture, temp, kind) {
     samples_ms: samples,
     p50_ms: sorted[Math.floor((sorted.length - 1) * 0.5)],
     p95_ms: sorted[Math.floor((sorted.length - 1) * 0.95)],
+    throughput_per_second: 1000 / sorted[Math.floor((sorted.length - 1) * 0.5)],
     peak_rss_kib: rss,
   };
 }
