@@ -27,16 +27,28 @@
 | `0.14.0` | 来源点只读查询、Markdown 图块便捷渲染、带模式开关的 JSON/JavaScript API、Playground 来源选择和默认几何审计。 |
 | `0.14.1` | 补齐升级兼容轨默认几何报告与发布门禁。 |
 | `0.14.2` | 固定已验证 MoonBit revision，增加性能 CI 门禁，整理生成验证夹具并完成维护版发布检查。 |
+| `0.15.0` | 增加 Rust 核心库与 CLI 对照基准、分阶段性能门禁、QuickCheck 属性测试、ElementView/SceneView 只读视图和内部 core/markdown/json 适配包，并加入 Svgbob 主线周检。 |
 
 当前四个后端的基础测试、课程图、命令行、HTTP、Markdown、JSON、源区间和
 浏览器构建均由 `docs/release.md` 中的门禁覆盖。默认排版继续保留中文、表情
 和标识符的显示列规则，兼容模式用于旧图排版对照。
 
-根目录保留渲染包实现和需要访问私有类型的单元测试。课程输入和 Rust 参考 SVG
-通过 `moon tool embed` 生成的字符串常量集中在
-[`verification/fixtures`](../verification/fixtures) 包，根测试只在测试目标中通过
-[`test_fixtures_test.mbt`](../test_fixtures_test.mbt) 引入别名。这样不会改变
-`lampclaw/cellnib` 的公开包路径，也让生成夹具的规则和验证资源放在同一处。
+根包继续保留公开数据类型和方法，避免 `pub using` 把内部包名暴露给现有外部调用方。
+`internal/core` 提供语义视图所需的保守边界计算，`internal/markdown` 负责围栏信息
+字符串判定，`internal/json` 提供 JSON 引号和 schema 辅助。这样拆出了可独立测试的
+适配层，同时保持 `lampclaw/cellnib` 的字段、方法和构造器兼容。
+
+`Scene::view()` 返回包含图元种类、保守渲染边界和来源区间的 `SceneView`，`Point` 与
+`Diagram` 提供语义化只读 getter。课程输入和 Rust 参考 SVG 通过 `moon tool embed`
+生成的字符串常量集中在 [`verification/fixtures`](../verification/fixtures) 包，根测试
+只在测试目标中通过 [`test_fixtures_test.mbt`](../test_fixtures_test.mbt) 引入别名。
+
+`tools/benchmark-compare.mjs` 使用固定夹具构建 Svgbob Rust master、CellNib 核心和
+两个 CLI，输出核心 P50/P95、CLI P50/P95 及峰值 RSS。`tools/check-performance.mjs`
+在 observe 阶段只报告警告，切换到 enforce 后要求连续三次中位数越过 20% 阈值才阻断。
+`tools/check-property.mjs` 对确定性 Unicode 样本运行 Native、JavaScript、Wasm 和
+Wasm GC 四后端差分。`.github/workflows/upstream-monitor.yml` 每周查询主线并上传差异摘要，
+不会自动修改 pin、代码或报告。
 
 `Scene::elements_at_source(line, column)` 返回命中来源区间的图元索引，保持绘制顺序。
 `MarkdownDocument::blocks_at_source` 查询图块范围，`MarkdownBlock::scene` 和

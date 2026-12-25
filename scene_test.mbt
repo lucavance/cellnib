@@ -269,6 +269,7 @@ test "scene JSON is versioned deterministic and escaped" {
   assert_true(first.contains("\"legend\":"))
   let decoded = @json.parse(first)
   assert_true(decoded is @json.Json::Object(_))
+  assert_eq(@cellnib.schema_name(first), Some("cellnib.scene.v1"))
 }
 
 ///|

@@ -3,7 +3,13 @@
 
 ///|
 fn json_quote(value : String) -> String {
-  @json.Json::string(value).stringify()
+  @jsonview.quote(value)
+}
+
+///|
+/// Read the stable schema identifier from a CellNib JSON view.
+pub fn schema_name(value : String) -> String? {
+  @jsonview.schema_name(value)
 }
 
 ///|

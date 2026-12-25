@@ -1,4 +1,7 @@
 import {
+  "lampclaw/cellnib/internal/core" @core,
+  "lampclaw/cellnib/internal/json" @jsonview,
+  "lampclaw/cellnib/internal/markdown" @markdown_helpers,
   "moonbit-community/unicodewidth",
 }
 
@@ -6,10 +9,7 @@ import {
   "lampclaw/cellnib/verification/fixtures",
   "marianoguerra/xml",
   "moonbitlang/core/debug",
+  "moonbitlang/core/json" @json,
   "moonbitlang/core/quickcheck",
   "moonbitlang/core/string",
 } for "test"
-
-import {
-  "moonbitlang/core/json",
-}

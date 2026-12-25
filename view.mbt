@@ -159,11 +159,12 @@ fn element_kind(element : Element) -> ElementKind {
 
 ///|
 fn point_bounds(a : Point, b : Point) -> Bounds {
+  let (min_x, min_y, max_x, max_y) = @core.point_bounds(a.x, a.y, b.x, b.y)
   {
-    min_x: a.x.min(b.x),
-    min_y: a.y.min(b.y),
-    max_x: a.x.max(b.x),
-    max_y: a.y.max(b.y),
+    min_x,
+    min_y,
+    max_x,
+    max_y,
   }
 }
 
@@ -196,12 +197,18 @@ fn element_bounds(element : Element) -> Bounds {
   match element {
     Line(a, b, ..) => point_bounds(a, b)
     Arc(a, b, radius~, ..) => {
-      let r = radius.to_double()
+      let (min_x, min_y, max_x, max_y) = @core.expanded_bounds(
+        a.x,
+        a.y,
+        b.x,
+        b.y,
+        radius.to_double(),
+      )
       {
-        min_x: a.x.min(b.x) - r,
-        min_y: a.y.min(b.y) - r,
-        max_x: a.x.max(b.x) + r,
-        max_y: a.y.max(b.y) + r,
+        min_x,
+        min_y,
+        max_x,
+        max_y,
       }
     }
     Rectangle(origin, width~, height~, ..) => {
@@ -225,12 +232,16 @@ fn element_bounds(element : Element) -> Bounds {
     Text(anchor, label, ..) => {
       // Text is drawn on a 16px cell baseline. The width is deliberately an
       // envelope based on display columns, so combining marks remain inside.
-      let width = label.length().to_double() * 8.0
+      let (min_x, min_y, max_x, max_y) = @core.text_bounds(
+        anchor.x,
+        anchor.y,
+        label.length(),
+      )
       {
-        min_x: anchor.x,
-        min_y: anchor.y - 12.0,
-        max_x: anchor.x + width,
-        max_y: anchor.y + 4.0,
+        min_x,
+        min_y,
+        max_x,
+        max_y,
       }
     }
   }

@@ -12,6 +12,8 @@ pub fn parse_markdown(String) -> MarkdownDocument raise
 
 pub fn render(String) -> Diagram
 
+pub fn schema_name(String) -> String?
+
 pub fn to_svg(String) -> String
 
 pub fn to_svg_compressed(String) -> String

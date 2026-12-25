@@ -72,6 +72,13 @@ Markdown 文档可用 `blocks_at_source` 查询图块，`MarkdownBlock::scene` �
 同一份提取结果上继续解析和导出。浏览器模块还提供 `toSvgWithModes`、`parseJsonWithModes`
 和 `createCellNibClient`，其 TypeScript 声明与 JSON 解码错误类型保持同步。
 
+需要统一处理图元和来源区间时，可以使用 `Scene::view()`。它返回 `SceneView`，其中的
+`ElementView` 提供 `index()`、`element()`、`kind()`、`bounds()` 和 `source_spans()`。
+`Bounds` 是覆盖 SVG 几何的保守坐标包络，适合命中测试和只读检查。`Point::x()`、
+`Point::y()` 以及 `Diagram::svg()`、`width()`、`height()` 可避免依赖记录字段布局。
+实现层还提供 `internal/core`、`internal/markdown`、`internal/json` 三个适配包，根包
+继续保留原有公开字段、方法和构造器。
+
 ### 选择文字排版方式
 
 编写新图时，建议使用默认入口 `to_svg`。它按显示列处理中文和表情，把 `a_b`、`fn()` 这类标识符保留为文字。迁移 Svgbob 0.7.6 旧图时，可以调用 `to_svg_with_svgbob_text`。它按上游的 UTF-8 字节跨度合并文字，也沿用上游的连线分段和绘制顺序。需要原样保留的文字可在图中用双引号包围。

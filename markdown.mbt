@@ -109,26 +109,6 @@ fn raw_line(line : MarkdownLine) -> String {
 }
 
 ///|
-fn normalized_info(text : String) -> (String, String, String) {
-  let chars = text.iter().collect()
-  let start = 0
-  let mut end = start
-  while end < chars.length() && !horizontal_space(chars[end]) {
-    end += 1
-  }
-  let language = String::from_array(chars[start:end].to_owned())
-  let mut attr = end
-  while attr < chars.length() && horizontal_space(chars[attr]) {
-    attr += 1
-  }
-  let attributes = String::from_array(chars[attr:].to_owned())
-    .trim_end()
-    .to_owned()
-  let info = String::from_array(chars[start:].to_owned()).trim().to_owned()
-  (language, attributes, info)
-}
-
-///|
 fn any_fence_open(line : String) -> (Int32, String)? {
   let chars = line.iter().collect()
   let mut i = 0
@@ -161,8 +141,9 @@ fn fence_start_column(line : String) -> Int32 {
 fn fence_open(line : String) -> (Int32, String, String, String)? {
   guard any_fence_open(line) is Some((fence, raw_info)) else { return None }
   guard !raw_info.is_empty() else { return None }
-  let (language, attributes, info) = normalized_info(raw_info)
-  guard language is ("bob" | "svgbob") else { return None }
+  guard @markdown_helpers.fence_info(raw_info) is Some((language, attributes, info)) else {
+    return None
+  }
   Some((fence, language, attributes, info))
 }
 
