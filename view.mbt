@@ -100,7 +100,9 @@ pub fn ElementView::bounds(self : ElementView) -> Bounds {
 
 ///|
 /// Return the source ranges that contributed to this element.
-pub fn ElementView::source_spans(self : ElementView) -> ReadOnlyArray[SourceSpan] {
+pub fn ElementView::source_spans(
+  self : ElementView,
+) -> ReadOnlyArray[SourceSpan] {
   self.source_spans
 }
 
@@ -140,7 +142,9 @@ pub fn SceneView::visible_elements(self : SceneView) -> ReadOnlyArray[Element] {
 
 ///|
 /// Return legend entries in declaration order.
-pub fn SceneView::legend_entries(self : SceneView) -> ReadOnlyArray[(String, String)] {
+pub fn SceneView::legend_entries(
+  self : SceneView,
+) -> ReadOnlyArray[(String, String)] {
   self.legend
 }
 
@@ -160,18 +164,13 @@ fn element_kind(element : Element) -> ElementKind {
 ///|
 fn point_bounds(a : Point, b : Point) -> Bounds {
   let (min_x, min_y, max_x, max_y) = @core.point_bounds(a.x, a.y, b.x, b.y)
-  {
-    min_x,
-    min_y,
-    max_x,
-    max_y,
-  }
+  { min_x, min_y, max_x, max_y, }
 }
 
 ///|
 fn polygon_bounds(points : ReadOnlyArray[Point]) -> Bounds {
   guard points.length() > 0 else {
-    return { min_x: 0.0, min_y: 0.0, max_x: 0.0, max_y: 0.0 }
+    return { min_x: 0.0, min_y: 0.0, max_x: 0.0, max_y: 0.0, }
   }
   let first = points[0]
   let mut bounds = {
@@ -204,21 +203,15 @@ fn element_bounds(element : Element) -> Bounds {
         b.y,
         radius.to_double(),
       )
-      {
-        min_x,
-        min_y,
-        max_x,
-        max_y,
-      }
+      { min_x, min_y, max_x, max_y, }
     }
-    Rectangle(origin, width~, height~, ..) => {
+    Rectangle(origin, width~, height~, ..) =>
       {
         min_x: origin.x,
         min_y: origin.y,
         max_x: origin.x + width.to_double(),
         max_y: origin.y + height.to_double(),
       }
-    }
     Circle(center, radius~, ..) => {
       let r = radius.to_double()
       {
@@ -237,12 +230,7 @@ fn element_bounds(element : Element) -> Bounds {
         anchor.y,
         label.length(),
       )
-      {
-        min_x,
-        min_y,
-        max_x,
-        max_y,
-      }
+      { min_x, min_y, max_x, max_y, }
     }
   }
 }

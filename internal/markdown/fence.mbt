@@ -16,6 +16,8 @@ pub fn fence_info(text : String) -> (String, String, String)? {
   while attr < chars.length() && (chars[attr] == ' ' || chars[attr] == '\t') {
     attr += 1
   }
-  let attributes = String::from_array(chars[attr:].to_owned()).trim_end().to_owned()
+  let attributes = String::from_array(chars[attr:].to_owned())
+    .trim_end()
+    .to_owned()
   Some((language, attributes, text.trim().to_owned()))
 }

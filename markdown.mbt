@@ -141,7 +141,8 @@ fn fence_start_column(line : String) -> Int32 {
 fn fence_open(line : String) -> (Int32, String, String, String)? {
   guard any_fence_open(line) is Some((fence, raw_info)) else { return None }
   guard !raw_info.is_empty() else { return None }
-  guard @markdown_helpers.fence_info(raw_info) is Some((language, attributes, info)) else {
+  guard @markdown_helpers.fence_info(raw_info)
+    is Some((language, attributes, info)) else {
     return None
   }
   Some((fence, language, attributes, info))

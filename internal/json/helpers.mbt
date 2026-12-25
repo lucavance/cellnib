@@ -8,9 +8,11 @@ pub fn quote(value : String) -> String {
 
 ///|
 pub fn schema_name(value : String) -> String? {
-  guard value.strip_prefix("{\"schema\":\"") is Some(rest) else {
-    return None
-  }
+  guard value.strip_prefix("{\"schema\":\"") is Some(rest) else { return None }
   let pieces = rest.split("\"").collect()
-  if pieces.length() > 0 { Some(pieces[0].to_owned()) } else { None }
+  if pieces.length() > 0 {
+    Some(pieces[0].to_owned())
+  } else {
+    None
+  }
 }

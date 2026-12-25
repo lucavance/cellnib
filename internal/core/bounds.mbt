@@ -19,7 +19,12 @@ pub fn expanded_bounds(
   by : Double,
   radius : Double,
 ) -> (Double, Double, Double, Double) {
-  (ax.min(bx) - radius, ay.min(by) - radius, ax.max(bx) + radius, ay.max(by) + radius)
+  (
+    ax.min(bx) - radius,
+    ay.min(by) - radius,
+    ax.max(bx) + radius,
+    ay.max(by) + radius,
+  )
 }
 
 ///|

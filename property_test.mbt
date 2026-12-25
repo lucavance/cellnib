@@ -31,15 +31,19 @@ fn valid_annotation_ranges(source : String, scene : @cellnib.Scene) -> Bool {
         span.end_line > line_count ||
         span.start_column < 0 ||
         span.end_column < 0 ||
-        (span.start_line == span.end_line &&
-          span.end_column <= span.start_column) {
+        (
+          span.start_line == span.end_line &&
+          span.end_column <= span.start_column
+        ) {
         return false
       }
       if i > 0 {
         let previous = item.spans[i - 1]
         if previous.start_line > span.start_line ||
-          (previous.start_line == span.start_line &&
-            previous.start_column > span.start_column) {
+          (
+            previous.start_line == span.start_line &&
+            previous.start_column > span.start_column
+          ) {
           return false
         }
       }
@@ -54,9 +58,9 @@ fn render_property(source : String) -> Bool {
   let first = scene.to_svg()
   let second = @cellnib.parse(source).to_svg()
   first == second &&
-    valid_svg_document(first) &&
-    valid_scene_json(scene.to_json()) &&
-    valid_annotation_ranges(source, scene)
+  valid_svg_document(first) &&
+  valid_scene_json(scene.to_json()) &&
+  valid_annotation_ranges(source, scene)
 }
 
 ///|
