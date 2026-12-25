@@ -37,8 +37,14 @@ Scene 仍然保存识别后的图元。源区间映射改为 annotated_elements 
 
 连续字符在读入时合并。遇到乱序区间才排序、去重并合并。斜线只检查每行与线段相交的列，圆和弧通过几何键查找已消费的字符。大图的结果反映这些特定形状，不能直接推算任意图的提速。
 
-`node tools/check-performance.mjs` 会执行上述基准。三份课程图沿用原有五项基线，新增纯映射基线和三份大图的六项基线。每一项须有五个有效样本，缺项、重复或数值异常会中止检查。中位数超过基线 20% 时输出警告，耗时本身不阻断发布。
+`node tools/check-performance.mjs` 会执行上述基准。三份课程图沿用原有五项基线，新增纯映射基线和三份大图的六项基线。每一项须有五个有效样本，缺项、重复或数值异常会中止检查。基线和策略分别记录在 `verification/performance-baseline.json` 与 `verification/performance-policy.json`。
 
-公开 CI 会运行同一脚本并保留警告输出。工具链 revision 由 CI 单独校验，避免编译器变化被误判为渲染器性能回归。
+性能门禁分为两个阶段。`observe` 阶段只报告超过基线 20% 的中位数，连续两个稳定周期后可把策略文件的 `phase` 改为 `enforce`。`enforce` 阶段连续执行三次，同一输入和操作只有在三次中位数都超过 20% 时才阻断。基线更新需要人工确认并随代码提交，避免一次机器抖动改变门禁。
+
+Rust 对照使用固定课程图和三份合成大图。以下命令会构建固定 Svgbob master、CellNib 核心和两个 CLI，并输出 `cellnib.performance.compare.v1` JSON。报告包含核心吞吐延迟、CLI P50/P95 和峰值 RSS。
+
+    node tools/benchmark-compare.mjs > _build/benchmark-compare.json
+
+运行 `node tools/check-performance.mjs --phase=enforce` 可在本地预演阻断阶段。工具链 revision 由 CI 单独校验，避免编译器变化被误判为渲染器性能回归。
 
 输出 SVG 仍通过逐字节对照门禁。性能结果不替代四后端测试和课程、上游样例复核。

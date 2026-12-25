@@ -1,0 +1,62 @@
+name: Svgbob upstream monitor
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 5 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  monitor:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Install MoonBit
+        shell: bash
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s latest
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+
+      - name: Resolve MoonBit dependencies
+        run: moon update
+
+      - name: Check the pinned upstream revision
+        id: upstream
+        continue-on-error: true
+        shell: bash
+        run: |
+          mkdir -p _build/upstream-latest
+          set +e
+          moon run tools/check-upstream.mbtx -- --check-latest 2>&1 | tee _build/upstream-latest/check.log
+          status=${PIPESTATUS[0]}
+          pinned=$(sed -n 's/const MasterPin = "\([0-9a-f]*\)"/\1/p' tools/check-upstream.mbtx)
+          latest=$(git ls-remote https://github.com/ivanceras/svgbob.git refs/heads/master | awk '{print $1}')
+          {
+            echo "pinned_master=$pinned"
+            echo "latest_master=$latest"
+            if [[ -n "$latest" && "$latest" != "$pinned" ]]; then
+              echo
+              echo "Svgbob master changed. The checkout and pins were left untouched."
+              git clone --quiet --filter=blob:none https://github.com/ivanceras/svgbob.git _build/upstream-latest/svgbob
+              git -C _build/upstream-latest/svgbob diff --stat "$pinned" "$latest" -- crates/svgbob/src crates/svgbob/test_data Cargo.toml Cargo.lock
+              git -C _build/upstream-latest/svgbob diff --numstat "$pinned" "$latest" -- crates/svgbob/src crates/svgbob/test_data Cargo.toml Cargo.lock
+            fi
+          } | tee _build/upstream-latest/summary.txt
+          exit "$status"
+
+      - name: Upload upstream diff summary
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: cellnib-upstream-monitor-${{ github.run_id }}
+          path: _build/upstream-latest
+          if-no-files-found: warn
+
+      - name: Preserve the monitor failure
+        if: steps.upstream.outcome == 'failure'
+        run: exit 1

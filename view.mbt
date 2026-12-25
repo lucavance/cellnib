@@ -1,0 +1,296 @@
+// SPDX-License-Identifier: Apache-2.0
+// Stable semantic read-only views over CellNib geometry and source mapping.
+
+///|
+/// The SVG geometry family represented by an element.
+#derive(Eq, Debug)
+pub enum ElementKind {
+  LineElement
+  ArcElement
+  RectangleElement
+  CircleElement
+  PolygonElement
+  TextElement
+}
+
+///|
+/// A conservative render-coordinate envelope for one visible element.
+pub struct Bounds {
+  min_x : Double
+  min_y : Double
+  max_x : Double
+  max_y : Double
+}
+
+///|
+/// The width of a bounds envelope.
+pub fn Bounds::width(self : Bounds) -> Double {
+  self.max_x - self.min_x
+}
+
+///|
+/// The height of a bounds envelope.
+pub fn Bounds::height(self : Bounds) -> Double {
+  self.max_y - self.min_y
+}
+
+///|
+/// The left edge of a bounds envelope.
+pub fn Bounds::min_x(self : Bounds) -> Double {
+  self.min_x
+}
+
+///|
+/// The top edge of a bounds envelope.
+pub fn Bounds::min_y(self : Bounds) -> Double {
+  self.min_y
+}
+
+///|
+/// The right edge of a bounds envelope.
+pub fn Bounds::max_x(self : Bounds) -> Double {
+  self.max_x
+}
+
+///|
+/// The bottom edge of a bounds envelope.
+pub fn Bounds::max_y(self : Bounds) -> Double {
+  self.max_y
+}
+
+///|
+/// Test whether a render-coordinate point lies inside the envelope.
+pub fn Bounds::contains(self : Bounds, x : Double, y : Double) -> Bool {
+  x >= self.min_x && x <= self.max_x && y >= self.min_y && y <= self.max_y
+}
+
+///|
+/// A visible element together with its semantic kind, envelope and source spans.
+pub struct ElementView {
+  index : Int32
+  element : Element
+  kind : ElementKind
+  bounds : Bounds
+  source_spans : ReadOnlyArray[SourceSpan]
+}
+
+///|
+/// Paint-order index in the owning scene.
+pub fn ElementView::index(self : ElementView) -> Int32 {
+  self.index
+}
+
+///|
+/// Return the immutable geometry value represented by this view.
+pub fn ElementView::element(self : ElementView) -> Element {
+  self.element
+}
+
+///|
+/// Return the geometry family without pattern matching on `Element`.
+pub fn ElementView::kind(self : ElementView) -> ElementKind {
+  self.kind
+}
+
+///|
+/// Return a conservative render-coordinate envelope.
+pub fn ElementView::bounds(self : ElementView) -> Bounds {
+  self.bounds
+}
+
+///|
+/// Return the source ranges that contributed to this element.
+pub fn ElementView::source_spans(self : ElementView) -> ReadOnlyArray[SourceSpan] {
+  self.source_spans
+}
+
+///|
+/// A semantic read-only scene snapshot. Element views are in SVG paint order.
+pub struct SceneView {
+  width : Int32
+  height : Int32
+  grid : CellGrid
+  elements : ReadOnlyArray[ElementView]
+  legend : ReadOnlyArray[(String, String)]
+}
+
+///|
+/// Return the intrinsic canvas size in default pixels.
+pub fn SceneView::canvas_size(self : SceneView) -> (Int32, Int32) {
+  (self.width, self.height)
+}
+
+///|
+/// Return the original recognition grid.
+pub fn SceneView::source_grid(self : SceneView) -> CellGrid {
+  self.grid
+}
+
+///|
+/// Return element views in SVG paint order.
+pub fn SceneView::elements(self : SceneView) -> ReadOnlyArray[ElementView] {
+  self.elements
+}
+
+///|
+/// Return visible geometry values in SVG paint order.
+pub fn SceneView::visible_elements(self : SceneView) -> ReadOnlyArray[Element] {
+  self.elements.map(view => view.element)
+}
+
+///|
+/// Return legend entries in declaration order.
+pub fn SceneView::legend_entries(self : SceneView) -> ReadOnlyArray[(String, String)] {
+  self.legend
+}
+
+///|
+/// Return the semantic family of an element.
+fn element_kind(element : Element) -> ElementKind {
+  match element {
+    Line(_, _, ..) => LineElement
+    Arc(_, _, ..) => ArcElement
+    Rectangle(_, ..) => RectangleElement
+    Circle(_, ..) => CircleElement
+    Polygon(_) => PolygonElement
+    Text(_, _, ..) => TextElement
+  }
+}
+
+///|
+fn point_bounds(a : Point, b : Point) -> Bounds {
+  {
+    min_x: a.x.min(b.x),
+    min_y: a.y.min(b.y),
+    max_x: a.x.max(b.x),
+    max_y: a.y.max(b.y),
+  }
+}
+
+///|
+fn polygon_bounds(points : ReadOnlyArray[Point]) -> Bounds {
+  guard points.length() > 0 else {
+    return { min_x: 0.0, min_y: 0.0, max_x: 0.0, max_y: 0.0 }
+  }
+  let first = points[0]
+  let mut bounds = {
+    min_x: first.x,
+    min_y: first.y,
+    max_x: first.x,
+    max_y: first.y,
+  }
+  for point in points[1:] {
+    bounds = {
+      min_x: bounds.min_x.min(point.x),
+      min_y: bounds.min_y.min(point.y),
+      max_x: bounds.max_x.max(point.x),
+      max_y: bounds.max_y.max(point.y),
+    }
+  }
+  bounds
+}
+
+///|
+/// Calculate a conservative envelope in the same coordinates used by SVG.
+fn element_bounds(element : Element) -> Bounds {
+  match element {
+    Line(a, b, ..) => point_bounds(a, b)
+    Arc(a, b, radius~, ..) => {
+      let r = radius.to_double()
+      {
+        min_x: a.x.min(b.x) - r,
+        min_y: a.y.min(b.y) - r,
+        max_x: a.x.max(b.x) + r,
+        max_y: a.y.max(b.y) + r,
+      }
+    }
+    Rectangle(origin, width~, height~, ..) => {
+      {
+        min_x: origin.x,
+        min_y: origin.y,
+        max_x: origin.x + width.to_double(),
+        max_y: origin.y + height.to_double(),
+      }
+    }
+    Circle(center, radius~, ..) => {
+      let r = radius.to_double()
+      {
+        min_x: center.x - r,
+        min_y: center.y - r,
+        max_x: center.x + r,
+        max_y: center.y + r,
+      }
+    }
+    Polygon(points) => polygon_bounds(points)
+    Text(anchor, label, ..) => {
+      // Text is drawn on a 16px cell baseline. The width is deliberately an
+      // envelope based on display columns, so combining marks remain inside.
+      let width = label.length().to_double() * 8.0
+      {
+        min_x: anchor.x,
+        min_y: anchor.y - 12.0,
+        max_x: anchor.x + width,
+        max_y: anchor.y + 4.0,
+      }
+    }
+  }
+}
+
+///|
+/// Return semantic views without exposing mutable recognition buffers.
+pub fn Scene::view(self : Scene) -> SceneView {
+  let annotated = self.annotated_elements()
+  let views = []
+  for index, item in annotated {
+    views.push({
+      index,
+      element: item.element,
+      kind: element_kind(item.element),
+      bounds: element_bounds(item.element),
+      source_spans: item.spans,
+    })
+  }
+  {
+    width: self.width,
+    height: self.height,
+    grid: self.grid,
+    elements: ReadOnlyArray::from_array(views),
+    legend: self.legend,
+  }
+}
+
+///|
+/// Return semantic element views in paint order.
+pub fn Scene::element_views(self : Scene) -> ReadOnlyArray[ElementView] {
+  self.view().elements()
+}
+
+///|
+/// Read the coordinates of a point without relying on record field layout.
+pub fn Point::x(self : Point) -> Double {
+  self.x
+}
+
+///|
+/// Read the coordinates of a point without relying on record field layout.
+pub fn Point::y(self : Point) -> Double {
+  self.y
+}
+
+///|
+/// Return the serialized SVG from a rendered diagram.
+pub fn Diagram::svg(self : Diagram) -> String {
+  self.svg
+}
+
+///|
+/// Return the intrinsic width of a rendered diagram.
+pub fn Diagram::width(self : Diagram) -> Int32 {
+  self.width
+}
+
+///|
+/// Return the intrinsic height of a rendered diagram.
+pub fn Diagram::height(self : Diagram) -> Int32 {
+  self.height
+}

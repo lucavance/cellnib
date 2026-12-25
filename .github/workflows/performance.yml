@@ -1,0 +1,48 @@
+name: Performance comparison
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 4 * * 3"
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Install MoonBit
+        shell: bash
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s latest
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+
+      - name: Verify toolchains
+        shell: bash
+        run: |
+          moon version --all
+          moon version --all | grep -F 'moon 0.1.20261218 (6ec65ea 2026-12-18)'
+          moon version --all | grep -F 'moonc v1.0.0-rc3+59b6157b9'
+          cargo --version
+          node --version
+
+      - name: Resolve MoonBit dependencies
+        run: moon update
+
+      - name: Generate Rust and CellNib comparison
+        run: |
+          mkdir -p _build
+          node tools/benchmark-compare.mjs > _build/benchmark-compare.json
+
+      - name: Upload comparison report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: cellnib-performance-${{ github.run_id }}
+          path: _build/benchmark-compare.json
+          if-no-files-found: warn

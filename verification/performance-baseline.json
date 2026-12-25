@@ -1,0 +1,58 @@
+{
+  "schema": "cellnib.performance.baseline.v1",
+  "version": "0.14.2",
+  "toolchain": {
+    "moon": "0.1.20261218 (6ec65ea 2026-12-18)",
+    "moonc": "v1.0.0-rc3+59b6157b9"
+  },
+  "fixtures": {
+    "trait-objects-1.bob": {
+      "parse": 1.39630735,
+      "svg": 1.4858405,
+      "annotate": 1.4770715,
+      "json": 1.78357335,
+      "mapping": 0.075309,
+      "markdown": 0.08655815
+    },
+    "complete-2.bob": {
+      "parse": 0.9937575,
+      "svg": 1.0275961,
+      "annotate": 1.0367827,
+      "json": 1.15229,
+      "mapping": 0.04404125,
+      "markdown": 0.07012865
+    },
+    "definition-1.bob": {
+      "parse": 0.2524135,
+      "svg": 0.26316425,
+      "annotate": 0.27964335,
+      "json": 0.3167604,
+      "mapping": 0.0272607,
+      "markdown": 0.03087845
+    },
+    "long-line.bob": {
+      "parse": 12.2231115,
+      "svg": 12.184966,
+      "annotate": 12.826473,
+      "mapping": 0.6045365,
+      "json": 12.7967195,
+      "markdown": 0.2284425
+    },
+    "circles.bob": {
+      "parse": 6.170712,
+      "svg": 6.297367,
+      "annotate": 6.4960855,
+      "mapping": 0.3600895,
+      "json": 7.9193845,
+      "markdown": 0.3327295
+    },
+    "diagonals.bob": {
+      "parse": 5.010145,
+      "svg": 4.994132,
+      "annotate": 5.449354,
+      "mapping": 0.453456,
+      "json": 6.9760695,
+      "markdown": 0.6890905
+    }
+  }
+}

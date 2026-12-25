@@ -57,6 +57,9 @@ jobs:
       - name: Check JavaScript SDK
         run: node tools/check-sdk.mjs
 
+      - name: Check deterministic properties across backends
+        run: node tools/check-property.mjs
+
       - name: Check performance baselines
         run: node tools/check-performance.mjs
 

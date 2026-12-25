@@ -30,6 +30,20 @@ pub struct AnnotatedElement {
   spans : ReadOnlyArray[SourceSpan]
 }
 
+pub struct Bounds {
+  min_x : Double
+  min_y : Double
+  max_x : Double
+  max_y : Double
+}
+pub fn Bounds::contains(Self, Double, Double) -> Bool
+pub fn Bounds::height(Self) -> Double
+pub fn Bounds::max_x(Self) -> Double
+pub fn Bounds::max_y(Self) -> Double
+pub fn Bounds::min_x(Self) -> Double
+pub fn Bounds::min_y(Self) -> Double
+pub fn Bounds::width(Self) -> Double
+
 #derive(Eq)
 pub enum Cell {
   Glyph(String, width~ : Int32)
@@ -49,6 +63,9 @@ pub struct Diagram {
   width : Int32
   height : Int32
 }
+pub fn Diagram::height(Self) -> Int32
+pub fn Diagram::svg(Self) -> String
+pub fn Diagram::width(Self) -> Int32
 
 #derive(Eq)
 pub enum Element {
@@ -59,6 +76,29 @@ pub enum Element {
   Polygon(ReadOnlyArray[Point])
   Text(Point, String, preserve~ : Bool)
 }
+
+#derive(Eq, @debug.Debug)
+pub enum ElementKind {
+  LineElement
+  ArcElement
+  RectangleElement
+  CircleElement
+  PolygonElement
+  TextElement
+}
+
+pub struct ElementView {
+  index : Int32
+  element : Element
+  kind : ElementKind
+  bounds : Bounds
+  source_spans : ReadOnlyArray[SourceSpan]
+}
+pub fn ElementView::bounds(Self) -> Bounds
+pub fn ElementView::element(Self) -> Element
+pub fn ElementView::index(Self) -> Int32
+pub fn ElementView::kind(Self) -> ElementKind
+pub fn ElementView::source_spans(Self) -> ReadOnlyArray[SourceSpan]
 
 pub struct MarkdownBlock {
   index : Int32
@@ -104,6 +144,8 @@ pub struct Point {
   x : Double
   y : Double
 }
+pub fn Point::x(Self) -> Double
+pub fn Point::y(Self) -> Double
 
 pub struct Scene {
   grid : CellGrid
@@ -115,12 +157,27 @@ pub struct Scene {
 }
 pub fn Scene::annotated_elements(Self) -> ReadOnlyArray[AnnotatedElement]
 pub fn Scene::canvas_size(Self) -> (Int32, Int32)
+pub fn Scene::element_views(Self) -> ReadOnlyArray[ElementView]
 pub fn Scene::elements_at_source(Self, Int32, Int32) -> ReadOnlyArray[Int32]
 pub fn Scene::legend_entries(Self) -> ReadOnlyArray[(String, String)]
 pub fn Scene::source_grid(Self) -> CellGrid
 pub fn Scene::to_json(Self) -> String
 pub fn Scene::to_svg(Self, settings? : Settings, width? : Double, height? : Double) -> String
+pub fn Scene::view(Self) -> SceneView
 pub fn Scene::visible_elements(Self) -> ReadOnlyArray[Element]
+
+pub struct SceneView {
+  width : Int32
+  height : Int32
+  grid : CellGrid
+  elements : ReadOnlyArray[ElementView]
+  legend : ReadOnlyArray[(String, String)]
+}
+pub fn SceneView::canvas_size(Self) -> (Int32, Int32)
+pub fn SceneView::elements(Self) -> ReadOnlyArray[ElementView]
+pub fn SceneView::legend_entries(Self) -> ReadOnlyArray[(String, String)]
+pub fn SceneView::source_grid(Self) -> CellGrid
+pub fn SceneView::visible_elements(Self) -> ReadOnlyArray[Element]
 
 pub(all) struct Settings {
   font_size : Int32

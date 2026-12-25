@@ -6,6 +6,7 @@ import {
   "lampclaw/cellnib/verification/fixtures",
   "marianoguerra/xml",
   "moonbitlang/core/debug",
+  "moonbitlang/core/quickcheck",
   "moonbitlang/core/string",
 } for "test"
 

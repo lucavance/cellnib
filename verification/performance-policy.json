@@ -1,0 +1,8 @@
+{
+  "schema": "cellnib.performance.policy.v1",
+  "phase": "observe",
+  "threshold": 1.2,
+  "observe_cycles_required": 2,
+  "enforce_consecutive_runs": 3,
+  "promotion": "After two stable observe cycles, set phase to enforce. Enforce blocks only when one fixture and operation exceed the baseline threshold in all three runs. Update the baseline manually after an intentional performance change."
+}

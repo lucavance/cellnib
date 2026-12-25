@@ -1,63 +1,130 @@
+import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 
-const baselines = {
-  "trait-objects-1.bob": { parse: 1.5162, svg: 1.6261, annotate: 1.7176, json: 2.0464, mapping: 0.0857, markdown: 0.0838 },
-  "complete-2.bob": { parse: 1.0778, svg: 1.1076, annotate: 1.2015, json: 1.3197, mapping: 0.0487, markdown: 0.0673 },
-  "definition-1.bob": { parse: 0.2686, svg: 0.2841, annotate: 0.3802, json: 0.4165, mapping: 0.0293, markdown: 0.0313 },
-  "long-line.bob": { parse: 12.4865, svg: 12.5207, annotate: 13.5754, mapping: 0.6595, json: 13.8798, markdown: 0.2390 },
-  "circles.bob": { parse: 6.3925, svg: 7.2850, annotate: 6.8253, mapping: 0.3701, json: 8.2332, markdown: 0.3574 },
-  "diagonals.bob": { parse: 5.1235, svg: 5.1518, annotate: 5.8862, mapping: 0.4834, json: 7.2322, markdown: 0.7832 },
-};
+const baseline = JSON.parse(
+  readFileSync("verification/performance-baseline.json", "utf8"),
+);
+const policy = JSON.parse(
+  readFileSync("verification/performance-policy.json", "utf8"),
+);
 
-const result = spawnSync("moonx", ["tools/benchmark.mbtx"], {
-  encoding: "utf8",
-  maxBuffer: 8 * 1024 * 1024,
-});
-if (result.status !== 0) throw new Error(result.stderr || result.stdout);
+function option(name) {
+  const prefix = `--${name}=`;
+  const argument = process.argv.find((value) => value.startsWith(prefix));
+  return argument ? argument.slice(prefix.length) : undefined;
+}
+
+const phase = option("phase") || process.env.PERFORMANCE_PHASE || policy.phase;
+if (phase !== "observe" && phase !== "enforce") {
+  throw new Error(`Unknown performance phase: ${phase}`);
+}
 
 function parseSamples(data, name) {
   const samples = data.split(",").map(Number);
-  if (samples.length !== 5 || samples.some((x) => !Number.isFinite(x) || x <= 0)) {
+  if (
+    samples.length !== 5 ||
+    samples.some((value) => !Number.isFinite(value) || value <= 0)
+  ) {
     throw new Error(`Invalid samples for ${name}: ${data}`);
   }
   return samples;
 }
 
-const report = {};
-let current;
-for (const line of result.stdout.split("\n")) {
-  if (!line.trim()) continue;
-  const fixture = line.match(/^(?:verification\/course\/.*--|generated\/)([^/]+\.bob) samples_ms=(.+)$/);
-  if (fixture) {
-    current = fixture[1];
-    if (!Object.hasOwn(baselines, current) || report[current]) {
-      throw new Error(`Unknown or repeated benchmark: ${current}`);
+function median(samples) {
+  return [...samples].sort((a, b) => a - b)[Math.floor(samples.length / 2)];
+}
+
+function runBenchmark() {
+  const result = spawnSync("moonx", ["tools/benchmark.mbtx"], {
+    encoding: "utf8",
+    maxBuffer: 8 * 1024 * 1024,
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new Error(result.stderr || result.stdout);
+
+  const report = {};
+  let current;
+  for (const line of result.stdout.split("\n")) {
+    if (!line.trim()) continue;
+    const fixture = line.match(
+      /^(?:verification\/course\/.*--|generated\/)([^/]+\.bob) samples_ms=(.+)$/,
+    );
+    if (fixture) {
+      current = fixture[1];
+      if (!Object.hasOwn(baseline.fixtures, current) || report[current]) {
+        throw new Error(`Unknown or repeated benchmark: ${current}`);
+      }
+      report[current] = { cold_start_ms: parseSamples(fixture[2], current), core_ms: {} };
+      continue;
     }
-    report[current] = { cold_start_ms: parseSamples(fixture[2], current), core_ms: {} };
-    continue;
+    const operation = line.match(/^core_(parse|svg|annotate|mapping|json|markdown)_ms=(.+)$/);
+    if (!operation || !current || report[current].core_ms[operation[1]]) {
+      throw new Error(`Unexpected benchmark output: ${line}`);
+    }
+    report[current].core_ms[operation[1]] = parseSamples(
+      operation[2],
+      `${current} ${operation[1]}`,
+    );
   }
-  const operation = line.match(/^core_(parse|svg|annotate|mapping|json|markdown)_ms=(.+)$/);
-  if (!operation || !current || report[current].core_ms[operation[1]]) {
-    throw new Error(`Unexpected benchmark output: ${line}`);
+
+  for (const [name, operations] of Object.entries(baseline.fixtures)) {
+    const values = report[name];
+    if (!values) throw new Error(`Missing benchmark: ${name}`);
+    values.median_ms = {};
+    for (const operation of Object.keys(operations)) {
+      const samples = values.core_ms[operation];
+      if (!samples) throw new Error(`Missing benchmark: ${name} ${operation}`);
+      values.median_ms[operation] = median(samples);
+    }
   }
-  report[current].core_ms[operation[1]] = parseSamples(operation[2], current + " " + operation[1]);
+  return report;
+}
+
+const runCount = phase === "enforce" ? policy.enforce_consecutive_runs : 1;
+const runs = [];
+for (let index = 0; index < runCount; index += 1) {
+  runs.push(runBenchmark());
 }
 
 const warnings = [];
-for (const [name, baseline] of Object.entries(baselines)) {
-  const values = report[name];
-  if (!values) throw new Error(`Missing benchmark: ${name}`);
-  values.median_ms = {};
-  for (const [operation, limit] of Object.entries(baseline)) {
-    const samples = values.core_ms[operation];
-    if (!samples) throw new Error(`Missing benchmark: ${name} ${operation}`);
-    const median = [...samples].sort((a, b) => a - b)[2];
-    values.median_ms[operation] = median;
-    if (median > limit * 1.2) {
-      warnings.push(`${name} ${operation} ${median.toFixed(4)}ms > baseline ${limit.toFixed(4)}ms`);
+const violations = [];
+for (const [name, operations] of Object.entries(baseline.fixtures)) {
+  for (const [operation, limit] of Object.entries(operations)) {
+    const medians = runs.map((report) => report[name].median_ms[operation]);
+    const breached = medians.map((value) => value > limit * policy.threshold);
+    if (breached.some(Boolean)) {
+      warnings.push(
+        `${name} ${operation} ${medians.map((value) => value.toFixed(4)).join(",")}ms > baseline ${(limit * policy.threshold).toFixed(4)}ms`,
+      );
+    }
+    if (phase === "enforce" && breached.every(Boolean)) {
+      violations.push({
+        fixture: name,
+        operation,
+        baseline_ms: limit,
+        threshold_ms: limit * policy.threshold,
+        medians_ms: medians,
+      });
     }
   }
 }
 
-console.log(JSON.stringify({ schema: "cellnib.performance.v1", warnings, report }, null, 2));
-if (warnings.length) console.error(`Performance warning: ${warnings.join("; ")}`);
+const output = {
+  schema: "cellnib.performance.v2",
+  phase,
+  threshold: policy.threshold,
+  observe_cycles_required: policy.observe_cycles_required,
+  enforce_consecutive_runs: policy.enforce_consecutive_runs,
+  warnings,
+  violations,
+  runs,
+};
+console.log(JSON.stringify(output, null, 2));
+if (warnings.length) {
+  console.error(`Performance warning: ${warnings.join("; ")}`);
+}
+if (violations.length) {
+  throw new Error(
+    `Performance gate blocked ${violations.length} fixture/operation pair(s) after ${runCount} consecutive breaches`,
+  );
+}
