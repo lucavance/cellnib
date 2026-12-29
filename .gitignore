@@ -1,5 +1,6 @@
 _build/
 .mooncakes/
+.repos/
 /demo/LICENSE-CC-BY
 /demo/playground.js
 /demo/playground.css
