@@ -94,8 +94,7 @@ test "markdown reports an unclosed supported fence" {
 
 ///|
 test "markdown JSON retains lossless parts and source ranges" {
-  let fence = String::from_array(['\u{60}', '\u{60}', '\u{60}'])
-  let source = "before\n" + fence + "svgbob legacy\nA-->\n" + fence + "\nafter"
+  let source = "before\n```svgbob legacy\nA-->\n```\nafter"
   let document = @cellnib.parse_markdown(source)
   let encoded = document.to_json()
   assert_true(
@@ -117,16 +116,7 @@ test "markdown JSON retains lossless parts and source ranges" {
 
 ///|
 test "markdown blocks expose source lookup and scene convenience methods" {
-  let fence = String::from_array(['\u{60}', '\u{60}', '\u{60}'])
-  let source = "head\n" +
-    fence +
-    "bob\nA-->\n" +
-    fence +
-    "\nmid\n" +
-    fence +
-    "svgbob\nx_y\n" +
-    fence +
-    "\n"
+  let source = "head\n```bob\nA-->\n```\nmid\n```svgbob\nx_y\n```\n"
   let document = @cellnib.parse_markdown(source)
   assert_eq(document.blocks_at_source(2, 0), [0])
   assert_eq(document.blocks_at_source(6, 0), [1])
@@ -135,4 +125,40 @@ test "markdown blocks expose source lookup and scene convenience methods" {
   let second = document.blocks[1]
   assert_eq(first.scene().to_svg(), @cellnib.to_svg(first.input()))
   assert_eq(second.to_svg(), @cellnib.to_svg_with_svgbob_text(second.input()))
+}
+
+///|
+test "markdown slices preserve mixed endings, Unicode and closing columns" {
+  let prefix = "📐前言\r"
+  let raw = "\t``` bob\t标题=图 \r\n😀-->\r``` extra\n\t```` \t\r"
+  let suffix = "末尾"
+  let doc = @cellnib.parse_markdown(prefix + raw + suffix)
+  assert_eq(doc.parts.length(), 3)
+  guard doc.parts[0] is Text(before) && doc.parts[2] is Text(after) else {
+    fail("missing surrounding text")
+  }
+  let block = doc.blocks[0]
+  assert_eq(before, prefix)
+  assert_eq(after, suffix)
+  assert_eq(block.raw, raw)
+  assert_eq(block.attributes, "标题=图")
+  assert_eq(block.body, "😀-->\r``` extra\n")
+  assert_eq(block.input(), "😀-->\n``` extra\n")
+  assert_eq((block.span.start_line, block.span.start_column), (2, 1))
+  assert_eq((block.span.end_line, block.span.end_column), (5, 7))
+  assert_eq(doc.blocks_at_source(5, 6), [0])
+  assert_eq(doc.blocks_at_source(5, 7), [])
+}
+
+///|
+test "markdown keeps an unclosed ordinary fence after adjacent empty diagrams" {
+  let tail = "````text\r```bob\rnot a diagram\r```"
+  let doc = @cellnib.parse_markdown("```bob\r```\r```svgbob\r```\r" + tail)
+  assert_eq(doc.blocks.length(), 2)
+  assert_eq(doc.parts.length(), 3)
+  let body = doc.blocks[1].body_span
+  assert_eq((body.start_line, body.start_column), (4, 0))
+  assert_eq((body.end_line, body.end_column), (4, 0))
+  guard doc.parts[2] is Text(text) else { fail("missing ordinary fence") }
+  assert_eq(text, tail)
 }

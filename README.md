@@ -29,7 +29,7 @@ CellNib 把纯文本或 Markdown 里的字符图转换成 SVG。它移植了 [Ru
 
 ### 在浏览器里修改同一张图
 
-运行 `moon run tools/build-demo.mbtx`，首次构建需要联网。打开 `demo/index.html`，选择「中文流程图」，把“输入”换成“采集”。两字等宽，框线与箭头位置保持不变。点击「图元与来源」中的文字项可以查看对应原稿行，点击「下载 SVG」保存结果。构建后可以离线使用。
+运行 `moon run tools/build-demo.mbtx`，首次构建需要联网。打开 `demo/index.html`，选择「中文流程图」，把“输入”换成“采集”。两字等宽，框线与箭头位置保持不变。点击「图元与来源」中标有 `text` 的项可以查看对应原稿行，点击「下载 SVG」保存结果。构建后可以离线使用。
 
 ## MoonBit 在这里做了什么
 
@@ -38,6 +38,7 @@ CellNib 把纯文本或 Markdown 里的字符图转换成 SVG。它移植了 [Ru
 | 同一份源码编译到多个后端 | Native 用于命令行和本地 HTTP 服务，JavaScript 用于网页和 Node.js，Wasm 和 Wasm GC 也运行同一套核心测试。 |
 | 直接导出 JavaScript 函数 | [浏览器模块](browser/export.mbt) 提供 `toSvg` 等入口，网页无需另行加载 Wasm 二进制文件。 |
 | 枚举、模式匹配与只读数组 | 解析一次得到 `Scene`，调用方可区分六类图元、读取位置和来源，再以不同尺寸导出 SVG。 |
+| 字符串按 UTF-16 码元索引 | [图元来源](source_span.mbt)的列号可直接用于 JavaScript 的行内 `slice`，中文和表情无需换算为 UTF-8 字节位置。 |
 | 标准库异步 I/O | [原生命令行工具](cmd/cellnib/main.mbt) 处理文件和管道，同一程序可启动[本地 HTTP 服务](docs/http.md)。 |
 
 在 MoonBit 项目中添加模块并在 `moon.pkg` 导入 `"lampclaw/cellnib"`，即可使用库接口。
@@ -57,6 +58,7 @@ fn diagram() -> String {
 
 | 使用场景 | Svgbob | CellNib |
 | --- | --- | --- |
+| [组合字符排版](verification/README.md#中文排版与框线) | `e` 加组合重音 U+0301 后接 `-->`，箭杆从 x=16 开始 | 默认将两者排在同一列，箭杆从 x=8 开始 |
 | 文档构建 | 可通过 mdBook 等外部集成使用 | 库和 CLI 内置 `bob`、`svgbob` 围栏提取，保留正文，按图块生成独立 SVG |
 | 编辑器与插件 | 公开 Rust 缓冲区、原始片段和 Sauron 节点 | 提供只读网格、图元、UTF-16 来源区间、版本化 JSON 和带 TypeScript 类型的 JS SDK |
 | 适用边界 | 已有 Rust 工具链或依赖底层可变缓冲区的项目可直接复用 | 适合 MoonBit 和 Web 项目，未复刻全部 Rust 底层接口，不能由图元反向改写原稿 |
@@ -79,7 +81,7 @@ fn diagram() -> String {
 | --- | --- |
 | [Google Comprehensive Rust 课程图](verification/course-report.md) | 28/28 逐像素一致，去重后 24/24 |
 | [圆与圆弧](verification/circles-report.md) · [字符与连线](verification/strokes-report.md) | 250/250 · 202/202 |
-| [四后端测试](verification/README.md#本地回归与方框样例) | Native 220/220 · JS 215/215 · Wasm 214/214 · Wasm GC 214/214 |
+| [四后端测试](verification/README.md#本地回归与方框样例) | Native 222/222 · JS 217/217 · Wasm 216/216 · Wasm GC 216/216 |
 | [CLI](verification/README.md#原生命令行工具) · [HTTP](verification/README.md#本地-http-服务) | 各 96 组样例与模式组合 |
 | [Chromium 实际下载](verification/README.md#浏览器实际下载) | 桌面和两种手机视口共 48 份 SVG |
 

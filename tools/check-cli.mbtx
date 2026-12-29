@@ -92,6 +92,30 @@ async fn compare_samples(cli : String, lib : String, tmp : String) -> Unit {
 }
 
 ///|
+/// Exercise the README command on a clean copy and compare both render paths.
+async fn check_readme(cli : String, tmp : String) -> Unit {
+  let source = @fs.read_text("README.md")
+  let fixture = "verification/fixtures/chinese-flow.bob"
+  let preview = "verification/fixtures/chinese-flow.cellnib.svg"
+  assert_true(source.contains("```bob\n" + @fs.read_text(fixture) + "```"))
+  assert_true(source.contains("](" + preview + ")"))
+  @fs.write_text("\{tmp}/README.md", source)
+  assert_eq(
+    run(cli, ["markdown", "README.md", "-o", "_build/readme"], cwd=tmp),
+    "",
+  )
+  let dir = "\{tmp}/_build/readme"
+  assert_eq(@fs.readdir(dir), ["README-1.svg"])
+  let svg = @fs.read_text("\{dir}/README-1.svg")
+  assert_eq(svg, @fs.read_text(preview))
+  assert_eq(svg, run(cli, [fixture]))
+  assert_eq(@fs.read_text("\{tmp}/README.md"), source)
+  println(
+    "README-1.svg matches the Chinese flow fixture and checked-in preview",
+  )
+}
+
+///|
 async fn main {
   let tmp = @fs.tmpdir(prefix="cellnib-cli")
   defer @fs.remove(tmp, recursive=true)
@@ -107,6 +131,7 @@ async fn main {
   assert_true(run(cli, ["-h"]).contains("--svgbob"))
   assert_true(run(cli, ["build", "--help"]).contains("--outdir"))
   compare_samples(cli, lib, tmp)
+  check_readme(cli, tmp)
   let shared = "┌─┐\n└┬┘\n │\n o"
   let strict = reference(lib, ["--svgbob", "--strict-elements"], shared)
   assert_true(strict != reference(lib, ["--svgbob"], shared))
@@ -145,6 +170,15 @@ async fn main {
     @fs.read_text("\{markdown_out}/guide-2.svg"),
     reference(lib, ["--svgbob"], "A--->B\n"),
   )
+  assert_eq(@fs.read_text(markdown_path), markdown)
+  // A later invalid target must not replace an earlier valid file.
+  let first = "\{markdown_out}/guide-1.svg"
+  let second = "\{markdown_out}/guide-2.svg"
+  @fs.write_text(first, "keep")
+  @fs.remove(second)
+  @fs.mkdir(second)
+  ignore(run(cli, ["markdown", markdown_path, "-o", markdown_out], code=1))
+  assert_eq(@fs.read_text(first), "keep")
   assert_eq(@fs.read_text(markdown_path), markdown)
   let strict_path = "\{tmp}/strict.md"
   @fs.write_text(strict_path, "```bob\n" + shared + "\n```\n")

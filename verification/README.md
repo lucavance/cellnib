@@ -26,7 +26,7 @@ moon run tools/check-cli.mbtx
 
 第一条检查两种排版方式和样式参数。第二条将 [cellnib](../cmd/cellnib/main.mbt) 和 [verification](main.mbt) 编译安装到临时目录。后者直接调用库函数，脚本会去掉它用 `println` 追加的一个换行，保留 SVG 的全部正文，再与正式命令的标准输出和批量文件比较。
 
-[验收脚本](../tools/check-cli.mbtx) 使用 28 份课程原稿和 4 份本地样例。默认、兼容及严格模式合计 96 组，每组都检查单图和目录输出。另测管道、空输入、内联换行、中文路径、参数错误、非法 UTF-8 和原稿保护。成功时显示 `96 sample/mode pairs` 和 `CLI streams, flags, errors and output protection passed`。临时目录会自动清理。[日常用法](../docs/cli.md)
+[验收脚本](../tools/check-cli.mbtx) 使用 28 份课程原稿和 4 份本地样例。默认、兼容及严格模式合计 96 组，每组都检查单图和目录输出。另测管道、空输入、内联换行、中文路径、参数错误、非法 UTF-8 和原稿保护。脚本还会在临时目录中对 README 副本执行文档里的 `markdown` 命令，确认只生成 `README-1.svg`，文件与独立原稿的渲染结果及仓库预览逐字节一致。成功时显示 `96 sample/mode pairs` 和 `CLI streams, flags, errors and output protection passed`。临时目录会自动清理。[日常用法](../docs/cli.md)
 
 ## 底层公开接口
 
@@ -139,7 +139,7 @@ node tools/check-browser.mjs --required
 
 CellNib 保留引号在原稿中各占的一列。最后一行的重音符保留在 SVG 文字中，与 `e` 共占一列。这两项是与 Rust 基线有意保留的排版差异。
 
-[README 示例](../README.md#用这份-readme-生成一张图)与浏览器的[中文流程图](fixtures/chinese-flow.bob)共用原稿。保留默认设置，下载后可用 `cmp cellnib.svg _build/readme/README-1.svg` 核对内容。
+[README 示例](../README.md#用这份-readme-生成一张图)与浏览器的[中文流程图](fixtures/chinese-flow.bob)共用原稿。在编辑前或重置后下载原图，可用 `cmp cellnib.svg _build/readme/README-1.svg` 核对内容。
 
 ## 重新生成 Rust 参考图
 
@@ -162,7 +162,7 @@ CellNib 保留引号在原稿中各占的一列。最后一行的重音符保留
 
 ## MoonBit 渲染的验收点
 
-默认设置下，画布为 104 × 64，文字为 `Cell`。四条框边围出左上角 (4, 8)、右下角 (60, 40) 的矩形。箭杆从右侧边框上的 (60, 24) 水平延伸至 (88, 24)，箭尖位于 (96, 24)。复现 Rust 基线时比对完整文件，验收 MoonBit 实现时比对可见图元和文字，允许节点分组、属性顺序及缩进不同。[首轮测试](../render_test.mbt)
+默认设置下，画布为 104 × 64，文字为 `Cell`。四条框边围出左上角 (4, 8)、右下角 (60, 40) 的矩形。箭杆从右侧边框上的 (60, 24) 水平延伸至 (88, 24)，箭尖位于 (96, 24)。复现 Rust 基线时比对完整文件，验收 MoonBit 实现时比对可见图元和文字，允许节点分组、属性顺序及缩进不同。[渲染测试](../render_test.mbt)
 
 如果比较的是用不同 SVG 路径绘制的等效图形，可以将两份 SVG 在同一环境下栅格化。这张样例在 CairoSVG 2.9.1 下生成的 PNG 已逐字节核对一致。使用已安装的同版本 `cairosvg` 可复核。
 

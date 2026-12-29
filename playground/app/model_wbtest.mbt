@@ -26,3 +26,23 @@ test "playground mode switching and markdown state" {
   assert_true(!reset.svgbob_text)
   assert_eq(reset.selected_element, None)
 }
+
+///|
+test "README example keeps its geometry when editing the input label" {
+  let model = update(Model::from_example(Box), Choose("chinese-flow"))
+  assert_eq(model.source, chinese_flow)
+  let scene = @cellnib.parse(model.source)
+  assert_eq(scene.canvas_size(), (208, 64))
+  let changed = update(
+    model,
+    Edit(model.source.replace_all(old="输入", new="采集")),
+  )
+  let svg = @cellnib.to_svg(changed.source)
+  // The two wide characters occupy separate SVG text nodes.
+  assert_true(svg.contains("采") && svg.contains("集"))
+  assert_eq(
+    svg.replace_all(old="采", new="输").replace_all(old="集", new="入"),
+    scene.to_svg(),
+  )
+  assert_eq(update(changed, Reset).source, chinese_flow)
+}
