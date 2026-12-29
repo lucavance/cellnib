@@ -1,6 +1,6 @@
 # CellNib 开发路线
 
-本文记录已经交付的版本里程碑和验收结果。`0.4.0` 至 `0.15.0` 均已完成，
+本文记录已经交付的版本里程碑和验收结果。`0.4.0` 至 `0.16.0` 均已完成，
 后续改动应以版本对应的发布检查和测试门禁为准。
 
 ## 已完成里程碑
@@ -28,6 +28,7 @@
 | `0.14.1` | 补齐升级兼容轨默认几何报告与发布门禁。 |
 | `0.14.2` | 固定已验证 MoonBit revision，增加性能 CI 门禁，整理生成验证夹具并完成维护版发布检查。 |
 | `0.15.0` | 增加 Rust 核心库与 CLI 对照基准、分阶段性能门禁、QuickCheck 属性测试、ElementView/SceneView 只读视图和内部 core/markdown/json 适配包，并加入 Svgbob 主线周检。 |
+| `0.16.0` | 升级 MoonStyle 与 Rabbita，重新生成 Playground 样式产物，完善依赖审计和发布验证。 |
 
 当前四个后端的基础测试、课程图、命令行、HTTP、Markdown、JSON、源区间和
 浏览器构建均由 `docs/release.md` 中的门禁覆盖。默认排版继续保留中文、表情
@@ -64,8 +65,8 @@ Wasm GC 四后端差分。`.github/workflows/upstream-monitor.yml` 每周查询�
 新版本只进入报告，不自动改动 `moon.mod`。撤回或弃用依赖会阻断 CI 和发布检查。
 
 根模块的 `marianoguerra/xml@0.2.2` 与 `moonbit-community/unicodewidth@0.2.1`
-保持当前精确版本。Playground 继续使用 `lampclaw/moonstyle@0.4.0` 与
-`moonbit-community/rabbita@0.17.2`，待 MoonStyle 发布兼容 Rabbita 的版本后再执行升级。
+保持当前精确版本。Playground 使用 `lampclaw/moonstyle@0.5.1` 与
+`moonbit-community/rabbita@0.20.0`，传递依赖解析到 Moonback `0.10.0` 与 MoonBit x `0.5.10`。
 
 ## 0.4.0 Markdown 图块接入
 

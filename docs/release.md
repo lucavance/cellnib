@@ -2,7 +2,7 @@
 
 CellNib 的公开源码仓库为 [github.com/lucavance/cellnib](https://github.com/lucavance/cellnib)。发布检查生成候选包和本地 Git 标签，推送与注册表发布均由维护者显式执行。
 
-当前发布版本为 `0.15.0`。当前候选版本为 `0.15.0`。版本历史见[开发路线](development.md#已完成里程碑)。
+当前发布版本为 `0.16.0`。当前候选版本为 `0.16.0`。版本历史见[开发路线](development.md#已完成里程碑)。
 
 ## 发布前检查
 
@@ -58,11 +58,11 @@ moon run tools/check-release.mbtx -- --pre-tag
 
 `--pre-tag` 校验版本、两条兼容轨的报告、来源覆盖及 Git 远端设置，拒绝已有的同名标签。脚本通过 `moon package --frozen` 生成 ZIP，使用 `unzip` 解压到临时目录，复用已安装的依赖，重新执行四后端检查、接口比对与 Native 测试，随后清理临时目录。当前工具链的 `moon publish --dry-run` 会访问注册表，已从本地检查中移除。
 
-发布检查会再次运行工具链校验和 registry 依赖审计。依赖有新版本时保留当前精确声明并在 `_build/dependency-audit.json` 中记录，撤回或弃用状态会使发布检查失败。Playground 的 Rabbita 继续使用 `0.17.2`，等待 MoonStyle 发布兼容版本后单独升级。
+发布检查会再次运行工具链校验和 registry 依赖审计。依赖有新版本时保留当前精确声明并在 `_build/dependency-audit.json` 中记录，撤回或弃用状态会使发布检查失败。Playground 已升级到 MoonStyle `0.5.1` 和 Rabbita `0.20.0`。
 
 ## 本地标签
 
-先检查并提交候选改动，再创建本地附注标签，例如 `git tag -a v0.15.0 -m 'CellNib 0.15.0'`。随后运行 `moon run tools/check-release.mbtx`。此时还要求工作树干净、标签指向当前 HEAD，并重新验证候选包。
+先检查并提交候选改动，再创建本地附注标签，例如 `git tag -a v0.16.0 -m 'CellNib 0.16.0'`。随后运行 `moon run tools/check-release.mbtx`。此时还要求工作树干净、标签指向当前 HEAD，并重新验证候选包。
 
 确认远程分支和标签后运行 `moon publish` 发布模块。该命令会重新校验源码和解包后的候选包，再上传到 MoonBit 注册表。发布成功后不要复用同一版本号重复发布。
 
@@ -70,5 +70,5 @@ moon run tools/check-release.mbtx -- --pre-tag
 
 ```sh
 git push -u origin main
-git push origin v0.15.0
+git push origin v0.16.0
 ```
