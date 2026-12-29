@@ -41,6 +41,17 @@ jobs:
       - name: Audit and resolve dependencies
         run: MOON_REGISTRY_API=1 moon run tools/check-dependencies.mbtx
 
+      - name: Capture Moon check diagnostics
+        continue-on-error: true
+        run: |
+          mkdir -p _build/ci-diagnostics
+          moon version --all > _build/ci-diagnostics/toolchain.txt 2>&1
+          set +e
+          moon check --target wasm --deny-warn --no-mbti --output-json \
+            > _build/ci-diagnostics/moon-check-wasm.json 2>&1
+          code=$?
+          printf 'exit_code=%s\n' "$code" > _build/ci-diagnostics/moon-check-exit.txt
+
       - name: Check all targets
         run: |
           moon check --target wasm --deny-warn --no-mbti -j 1
@@ -91,3 +102,11 @@ jobs:
         run: |
           moon run tools/check-cli.mbtx
           moon run tools/check-http.mbtx
+
+      - name: Upload Moon check diagnostics
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: cellnib-moon-check-diagnostics-${{ github.run_id }}
+          path: _build/ci-diagnostics
+          if-no-files-found: warn
