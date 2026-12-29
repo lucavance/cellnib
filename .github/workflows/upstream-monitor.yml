@@ -19,11 +19,16 @@ jobs:
       - name: Install MoonBit
         shell: bash
         run: |
-          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s latest
+          toolchain_version="$(sed -n 's/.*\"installer_version\": \"\([^\"]*\)\".*/\1/p' toolchain.json)"
+          test -n "$toolchain_version"
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s "$toolchain_version"
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
 
-      - name: Resolve MoonBit dependencies
-        run: moon update
+      - name: Verify pinned MoonBit revision
+        run: moon run tools/check-toolchain.mbtx
+
+      - name: Audit and resolve dependencies
+        run: MOON_REGISTRY_API=1 moon run tools/check-dependencies.mbtx
 
       - name: Check the pinned upstream revision
         id: upstream

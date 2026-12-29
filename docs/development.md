@@ -55,6 +55,18 @@ Wasm GC 四后端差分。`.github/workflows/upstream-monitor.yml` 每周查询�
 `MarkdownBlock::to_svg` 复用图块语言选择排版。浏览器包保留原有字符串导出，同时提供
 `toSvgWithModes`、`parseJsonWithModes` 以及带校验的 `createCellNibClient`。
 
+## 工具链与依赖维护
+
+当前工具链固定在 `toolchain.json` 的稳定 RC3 revision。安装器参数使用 Moonc 的 RC3
+发布版本，`tools/check-toolchain.mbtx`
+校验 Moon、Moonc 和 Moonrun 的完整版本字符串。`tools/check-dependencies.mbtx`
+在根模块和 Playground 模块运行 registry API 审计，写入 `_build/dependency-audit.json`。
+新版本只进入报告，不自动改动 `moon.mod`。撤回或弃用依赖会阻断 CI 和发布检查。
+
+根模块的 `marianoguerra/xml@0.2.2` 与 `moonbit-community/unicodewidth@0.2.1`
+保持当前精确版本。Playground 继续使用 `lampclaw/moonstyle@0.4.0` 与
+`moonbit-community/rabbita@0.17.2`，待 MoonStyle 发布兼容 Rabbita 的版本后再执行升级。
+
 ## 0.4.0 Markdown 图块接入
 
 `parse_markdown` 提取 `bob` 和 `svgbob` 围栏并保留普通正文。原始围栏、图块正文、属性和行列范围都可读取。原生命令行工具增加 `markdown` 子命令，按图块顺序输出独立 SVG，不改写 Markdown。解析器和 CLI 覆盖多图、缩进、CRLF、空图块、更长围栏和未闭合错误。

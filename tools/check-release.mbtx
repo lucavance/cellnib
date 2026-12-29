@@ -43,6 +43,35 @@ async fn require_text(path : String, needle : String) -> Unit {
 }
 
 ///|
+async fn check_toolchain() -> Unit {
+  let report = output("moon", ["run", "tools/check-toolchain.mbtx"])
+  guard report.contains("cellnib.toolchain.v1") else {
+    fail("Toolchain check did not produce the expected schema")
+  }
+  guard @fs.exists("_build/toolchain-check.json") else {
+    fail("Toolchain check report is missing")
+  }
+}
+
+///|
+async fn check_dependencies() -> Unit {
+  let report = output("moon", ["run", "tools/check-dependencies.mbtx"])
+  guard report.contains("cellnib.dependencies.v1") else {
+    fail("Dependency audit did not produce the expected schema")
+  }
+  guard @fs.exists("_build/dependency-audit.json") else {
+    fail("Dependency audit report is missing")
+  }
+  let audit = @fs.read_text("_build/dependency-audit.json")
+  guard audit.contains("\"schema\":\"cellnib.dependencies.v1\"") else {
+    fail("Dependency audit schema is invalid")
+  }
+  guard !audit.contains("deprecated") && !audit.contains("yanked") else {
+    fail("Dependency audit contains a deprecated or yanked package")
+  }
+}
+
+///|
 async fn check_reports() -> Unit {
   let script = @fs.read_text("tools/check-upstream.mbtx")
   for
@@ -184,6 +213,8 @@ async fn main {
       fail("Working tree is not clean")
     }
   }
+  check_toolchain()
+  check_dependencies()
   check_reports()
   check_archive(version)
   if !pre_tag && !output("git", ["status", "--porcelain"]).trim().is_empty() {

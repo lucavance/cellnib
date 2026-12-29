@@ -8,7 +8,11 @@ CellNib 的公开源码仓库为 [github.com/lucavance/cellnib](https://github.c
 
 在源码根目录执行。首次构建需要准备 MoonBit、Cargo、CairoSVG 和 PyPNG 的依赖。已有固定版本缓存时可设置 `UV_OFFLINE=1`。浏览器验收需要支持内置 WebSocket 的 Node.js 和系统 Chrome 或 Chromium。
 
+工具链版本集中记录在 [`toolchain.json`](../toolchain.json)。CI 和本地发布检查都要求 `moon`、`moonc`、`moonrun` 与该文件一致。registry 依赖保持 `moon.mod` 中的精确版本，依赖审计只报告可用更新，遇到撤回或弃用的包会阻断。
+
 ```sh
+moon run tools/check-toolchain.mbtx
+MOON_REGISTRY_API=1 moon run tools/check-dependencies.mbtx
 moon fmt --check
 moon check --target all --deny-warn
 moon test --target all --deny-warn
@@ -53,6 +57,8 @@ moon run tools/check-release.mbtx -- --pre-tag
 ## 本地候选包
 
 `--pre-tag` 校验版本、两条兼容轨的报告、来源覆盖及 Git 远端设置，拒绝已有的同名标签。脚本通过 `moon package --frozen` 生成 ZIP，使用 `unzip` 解压到临时目录，复用已安装的依赖，重新执行四后端检查、接口比对与 Native 测试，随后清理临时目录。当前工具链的 `moon publish --dry-run` 会访问注册表，已从本地检查中移除。
+
+发布检查会再次运行工具链校验和 registry 依赖审计。依赖有新版本时保留当前精确声明并在 `_build/dependency-audit.json` 中记录，撤回或弃用状态会使发布检查失败。Playground 的 Rabbita 继续使用 `0.17.2`，等待 MoonStyle 发布兼容版本后单独升级。
 
 ## 本地标签
 

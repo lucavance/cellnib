@@ -1,0 +1,72 @@
+----
+import {
+  "moonbitlang/core/async" @_,
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+}
+----
+
+///|
+fn quoted_value(text : String, prefix : String) -> String raise {
+  for line in text.split("\n") {
+    let trimmed = line.trim()
+    guard trimmed.strip_prefix(prefix) is Some(rest) else { continue }
+    guard rest.split("\"").collect() is [_, value, ..] else {
+      fail("Missing quoted value for " + prefix)
+    }
+    return value.to_owned()
+  }
+  fail("Missing " + prefix)
+}
+
+///|
+fn json_quote(value : String) -> String {
+  "\"" +
+  value
+  .replace_all(old="\\", new="\\\\")
+  .replace_all(old="\"", new="\\\"")
+  .replace_all(old="\n", new="\\n")
+  .replace_all(old="\r", new="\\r")
+  .replace_all(old="\t", new="\\t") +
+  "\""
+}
+
+///|
+async fn main {
+  let manifest = @fs.read_text("toolchain.json")
+  let schema = quoted_value(manifest, "\"schema\":")
+  let channel = quoted_value(manifest, "\"channel\":")
+  let installer_version = quoted_value(manifest, "\"installer_version\":")
+  let expected_moon = quoted_value(manifest, "\"moon\":")
+  let expected_moonc = quoted_value(manifest, "\"moonc\":")
+  let expected_moonrun = quoted_value(manifest, "\"moonrun\":")
+  guard schema == "cellnib.toolchain.v1" else {
+    fail("Unsupported toolchain schema: " + schema)
+  }
+  guard channel == "stable" else {
+    fail("Toolchain channel must be stable: " + channel)
+  }
+  let result = @process.run(
+    "moon",
+    ["version", "--all"],
+    stdout=Collect,
+    stderr=Collect,
+  )
+  guard result.exit_code == 0 else { fail(result.stderr_text()) }
+  let observed = result.stdout_text()
+  for expected in [expected_moon, expected_moonc, expected_moonrun] {
+    guard observed.contains(expected) else {
+      fail(
+        "Toolchain mismatch. Expected: " + expected + "\nObserved:\n" + observed,
+      )
+    }
+  }
+  if !@fs.exists("_build") {
+    @fs.mkdir("_build", recursive=true)
+  }
+  @fs.write_text(
+    "_build/toolchain-check.json",
+    "{\"schema\":\{json_quote(schema)},\"channel\":\{json_quote(channel)},\"installer_version\":\{json_quote(installer_version)},\"expected\":{\"moon\":\{json_quote(expected_moon)},\"moonc\":\{json_quote(expected_moonc)},\"moonrun\":\{json_quote(expected_moonrun)}},\"observed\":\{json_quote(observed.trim_end().to_owned())}}",
+  )
+  println("cellnib.toolchain.v1 " + installer_version + " verified")
+}

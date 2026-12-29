@@ -1,0 +1,8 @@
+{
+  "schema": "cellnib.toolchain.v1",
+  "channel": "stable",
+  "installer_version": "1.0.0-rc3+59b6157b9",
+  "moon": "moon 0.1.20261218 (6ec65ea 2026-12-18)",
+  "moonc": "moonc v1.0.0-rc3+59b6157b9 (2026-12-22)",
+  "moonrun": "moonrun 0.1.20261218 (6ec65ea 2026-12-18)"
+}

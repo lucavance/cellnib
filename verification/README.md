@@ -1,5 +1,10 @@
 # 验证 CellNib 的渲染结果
 
+本仓库使用 [`toolchain.json`](../toolchain.json) 固定 MoonBit 工具链。开始验证前可运行
+`moon run tools/check-toolchain.mbtx`，再运行
+`MOON_REGISTRY_API=1 moon run tools/check-dependencies.mbtx` 检查 registry 依赖状态。
+依赖出现新版本时只记录报告，当前 manifest 不会自动改写。
+
 ## 本地 HTTP 服务
 
 在源码根目录运行 `moon run tools/check-http.mbtx`。[脚本](../tools/check-http.mbtx)安装临时可执行文件，通过 `serve --port 0` 启动本机服务，读取系统实际分配的地址，完成验收后停止服务并清理临时目录。

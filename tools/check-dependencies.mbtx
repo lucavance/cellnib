@@ -1,0 +1,142 @@
+----
+import {
+  "moonbitlang/core/async" @_,
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+}
+----
+
+///|
+struct DependencyRow {
+  scope : String
+  package_name : String
+  current : String
+  latest : String
+  update_available : Bool
+  raw : String
+}
+
+///|
+fn json_quote(value : String) -> String {
+  "\"" +
+  value
+  .replace_all(old="\\", new="\\\\")
+  .replace_all(old="\"", new="\\\"")
+  .replace_all(old="\n", new="\\n")
+  .replace_all(old="\r", new="\\r")
+  .replace_all(old="\t", new="\\t") +
+  "\""
+}
+
+///|
+async fn direct_modules(path : String) -> Array[String] {
+  let modules = []
+  for line in @fs.read_text(path).split("\n") {
+    let item = line.trim()
+    guard item.has_prefix("\"") else { continue }
+    guard item.split("\"").collect() is [_, value, ..] else { continue }
+    guard value.split("@").collect() is [package_name, _] else { continue }
+    modules.push(package_name.to_owned())
+  }
+  modules
+}
+
+///|
+fn parse_rows(scope : String, output : String) -> Array[DependencyRow] {
+  let rows = []
+  for line in output.trim_end().split("\n") {
+    let fields = line.split(" ").collect()
+    guard fields is [module_current, "latest", latest, ..] else { continue }
+    guard module_current.strip_suffix(":") is Some(token) else { continue }
+    guard token.split("@").collect() is [package_name, current] else {
+      continue
+    }
+    rows.push({
+      scope,
+      package_name: package_name.to_owned(),
+      current: current.to_owned(),
+      latest: latest.to_owned(),
+      update_available: line.contains("update available"),
+      raw: line.to_owned(),
+    })
+  }
+  rows
+}
+
+///|
+async fn update(scope : String, cwd? : String) -> Array[DependencyRow] {
+  let result = @process.run(
+    "moon",
+    ["update"],
+    cwd?=cwd.map(value => value[:]),
+    extra_env={ "MOON_REGISTRY_API": "1" },
+    stdout=Collect,
+    stderr=Collect,
+  )
+  guard result.exit_code == 0 else {
+    fail(scope + " dependency update failed:\n" + result.stderr_text())
+  }
+  parse_rows(scope, result.stdout_text())
+}
+
+///|
+fn write_rows(rows : Array[DependencyRow]) -> String {
+  let out = StringBuilder()
+  out.write_char('[')
+  for i, row in rows {
+    if i > 0 {
+      out.write_char(',')
+    }
+    let status = if row.update_available {
+      "update_available"
+    } else {
+      "current"
+    }
+    out.write_string(
+      "{\"scope\":\{json_quote(row.scope)},\"module\":\{json_quote(row.package_name)},\"current\":\{json_quote(row.current)},\"latest\":\{json_quote(row.latest)},\"status\":\{json_quote(status)},\"update_available\":\{row.update_available},\"raw\":\{json_quote(row.raw)}}",
+    )
+  }
+  out.write_char(']')
+  out.to_string()
+}
+
+///|
+async fn main {
+  let root_direct = direct_modules("moon.mod")
+  let playground_direct = direct_modules("playground/moon.mod")
+  let rows = update("root")
+  rows.append(update("playground", cwd="playground"))
+  guard rows.length() > 0 else {
+    fail("Dependency audit returned no registry rows")
+  }
+  for row in rows {
+    guard !row.raw.contains("deprecated") && !row.raw.contains("yanked") else {
+      fail("Dependency is deprecated or yanked: " + row.raw)
+    }
+  }
+  let mut direct_updates = 0
+  for row in rows {
+    let direct = if row.scope == "root" {
+      root_direct.contains(row.package_name)
+    } else {
+      playground_direct.contains(row.package_name)
+    }
+    if direct && row.update_available {
+      direct_updates += 1
+    }
+  }
+  if !@fs.exists("_build") {
+    @fs.mkdir("_build", recursive=true)
+  }
+  @fs.write_text(
+    "_build/dependency-audit.json",
+    "{\"schema\":\"cellnib.dependencies.v1\",\"direct_updates\":\{direct_updates},\"rows\":\{write_rows(rows)}}",
+  )
+  println(
+    "cellnib.dependencies.v1 " +
+    rows.length().to_string() +
+    " rows, " +
+    direct_updates.to_string() +
+    " direct updates available",
+  )
+}
