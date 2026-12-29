@@ -2,7 +2,7 @@
 
 CellNib 的公开源码仓库为 [github.com/lucavance/cellnib](https://github.com/lucavance/cellnib)。发布检查生成候选包和本地 Git 标签，推送与注册表发布均由维护者显式执行。
 
-当前模块版本为 `0.16.1`，对应标签 `v0.16.1`。[项目结构](development.md) · [验证步骤](../verification/README.md)
+当前模块版本为 `0.16.2`，对应标签 `v0.16.2`。[项目结构](development.md) · [验证步骤](../verification/README.md)
 
 ## 发布前检查
 
