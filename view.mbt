@@ -265,6 +265,18 @@ pub fn Scene::element_views(self : Scene) -> ReadOnlyArray[ElementView] {
 }
 
 ///|
+/// Return one semantic element view by its SVG paint-order index.
+///
+/// An out-of-range index returns None. The returned view is read-only and
+/// carries the same geometry and source spans as element_views()[index].
+pub fn Scene::element_view(self : Scene, index : Int32) -> ElementView? {
+  guard index >= 0 else { return None }
+  let views = self.element_views()
+  guard index < views.length() else { return None }
+  Some(views[index])
+}
+
+///|
 /// Read the coordinates of a point without relying on record field layout.
 pub fn Point::x(self : Point) -> Double {
   self.x

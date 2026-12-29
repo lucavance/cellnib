@@ -22,6 +22,22 @@ test "semantic scene views expose immutable geometry and provenance" {
 }
 
 ///|
+test "scene element lookup returns paint-order views and handles bounds" {
+  let scene = @cellnib.parse("A-->B")
+  let views = scene.element_views()
+  assert_true(views.length() > 0)
+  for index, expected in views {
+    let actual = scene.element_view(index)
+    guard actual is Some(view) else { fail("missing element view") }
+    assert_eq(view.index(), expected.index())
+    assert_true(view.element() == expected.element())
+    assert_true(view.source_spans() == expected.source_spans())
+  }
+  assert_true(scene.element_view(-1) is None)
+  assert_true(scene.element_view(views.length()) is None)
+}
+
+///|
 test "point and diagram getters keep render values stable" {
   let scene = @cellnib.parse("-->")
   let diagram = @cellnib.render("-->")
