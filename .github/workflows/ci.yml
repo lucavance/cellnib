@@ -53,6 +53,12 @@ jobs:
       - name: Build browser package
         run: moon build --target js --release browser
 
+      - name: Build browser demo
+        run: moon run tools/build-demo.mbtx
+
+      - name: Check Chromium headless E2E
+        run: node tools/check-browser.mjs --required
+
       - name: Check JavaScript SDK
         run: node tools/check-sdk.mjs
 
