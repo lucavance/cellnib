@@ -42,17 +42,7 @@ jobs:
         run: MOON_REGISTRY_API=1 moon run tools/check-dependencies.mbtx
 
       - name: Test all targets
-        shell: bash
-        run: |
-          set +e
-          moon test --target all --deny-warn --no-parallelize > /tmp/cellnib-moon-test.log 2>&1
-          status=$?
-          cat /tmp/cellnib-moon-test.log
-          if [ "$status" -ne 0 ]; then
-            detail="$(tr '\n' ' ' < /tmp/cellnib-moon-test.log | cut -c1-3500)"
-            echo "::error file=.github/workflows/ci.yml,line=34::Moon test failed with status $status. $detail"
-            exit "$status"
-          fi
+        run: moon test --target all --deny-warn --no-parallelize
 
       - name: Test documentation examples
         run: moon test scene.mbt.md --target all --deny-warn
