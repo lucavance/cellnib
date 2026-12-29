@@ -46,3 +46,15 @@ test "README example keeps its geometry when editing the input label" {
   )
   assert_eq(update(changed, Reset).source, chinese_flow)
 }
+
+///|
+test "source selection uses exact UTF-16 columns" {
+  let model = Model::from_example(ChineseFlow)
+  let leading_space = update(model, InspectSource(2, 1))
+  assert_eq(leading_space.selected_element, None)
+  let input_text = update(model, InspectSource(2, 2))
+  assert_true(input_text.selected_element is Some(_))
+  let output_text = update(model, InspectSource(2, 15))
+  assert_true(output_text.selected_element is Some(_))
+  assert_true(input_text.selected_element != output_text.selected_element)
+}
