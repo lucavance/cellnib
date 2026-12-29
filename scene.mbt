@@ -126,6 +126,44 @@ pub fn parse(
   grid.curved_sides(outlines, joins)
   grid.arc_joins(joins)
   grid.edge_strokes(fragments)
+  grid.collect_fragments(groups, fragments)
+  // Rust paints contacting strokes above standalone text and outlines.
+  fragments.append(joins)
+  let scene = join_strokes(fragments)
+  let elements = collect_elements(
+    outlines,
+    if grid.svgbob_text {
+      grid.svgbob_scene(scene)
+    } else {
+      scene
+    },
+    groups~,
+    templates=if grid.svgbob_text { templates } else { [] },
+    ordered=grid.svgbob_text,
+    strict_source=if strict_elements && grid.svgbob_text {
+      Some(grid)
+    } else {
+      None
+    },
+  )
+  {
+    grid: grid.source_grid(),
+    width: grid.width,
+    height: grid.height,
+    elements,
+    legend: ReadOnlyArray::from_array(grid.legend),
+    extra_markers,
+    source: grid,
+  }
+}
+
+///|
+/// Visit marked cells in row order, then append quoted literals.
+fn Grid::collect_fragments(
+  grid : Grid,
+  groups : Array[Array[Int32]],
+  fragments : Array[Fragment],
+) -> Unit {
   for y, row in grid.rows {
     let words = if grid.svgbob_text { Some(LegacyWords::new()) } else { None }
     let mut x = 0
@@ -229,33 +267,5 @@ pub fn parse(
     fragments.push(
       Text(x * CellWidth + 2, y * CellHeight + 12, label, preserve=true),
     )
-  }
-  // Rust paints contacting strokes above standalone text and outlines.
-  fragments.append(joins)
-  let scene = join_strokes(fragments)
-  let elements = collect_elements(
-    outlines,
-    if grid.svgbob_text {
-      grid.svgbob_scene(scene)
-    } else {
-      scene
-    },
-    groups~,
-    templates=if grid.svgbob_text { templates } else { [] },
-    ordered=grid.svgbob_text,
-    strict_source=if strict_elements && grid.svgbob_text {
-      Some(grid)
-    } else {
-      None
-    },
-  )
-  {
-    grid: grid.source_grid(),
-    width: grid.width,
-    height: grid.height,
-    elements,
-    legend: ReadOnlyArray::from_array(grid.legend),
-    extra_markers,
-    source: grid,
   }
 }

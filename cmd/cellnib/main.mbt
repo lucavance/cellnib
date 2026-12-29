@@ -11,19 +11,16 @@ priv struct Renderer {
 }
 
 ///|
-fn Renderer::svg(self : Renderer, input : String) -> String {
-  self.svg_mode(input, self.svgbob_text)
-}
-
-///|
-fn Renderer::svg_mode(
+fn Renderer::svg(
   self : Renderer,
   input : String,
-  svgbob_text : Bool,
+  legacy_fence~ : Bool = false,
 ) -> String {
-  @diagram.parse(input, svgbob_text~, strict_elements=self.strict_elements).to_svg(
-    settings=self.settings,
-  )
+  @diagram.parse(
+    input,
+    svgbob_text=self.svgbob_text || legacy_fence,
+    strict_elements=self.strict_elements,
+  ).to_svg(settings=self.settings)
 }
 
 ///|
@@ -39,12 +36,7 @@ async fn read_input(path : String) -> String {
 }
 
 ///|
-/// Publish only a fully written SVG. A new inode also protects hard-linked inputs.
-async fn write_svg(path : String, svg : String, input : String?) -> Unit {
-  if path == "-" {
-    @stdio.stdout.write(@utf8.encode(svg))
-    return
-  }
+async fn validate_output(path : String, input : String?) -> Unit {
   let existing = Some(@fs.kind(path, follow_symlink=false)) catch {
     @os_error.OsError(NotFound, ..) => None
     err => raise err
@@ -59,6 +51,16 @@ async fn write_svg(path : String, svg : String, input : String?) -> Unit {
       raise Failure("refusing to overwrite input: \{source}")
     }
   }
+}
+
+///|
+/// Publish only a fully written SVG. A new inode also protects hard-linked inputs.
+async fn write_svg(path : String, svg : String, input : String?) -> Unit {
+  if path == "-" {
+    @stdio.stdout.write(@utf8.encode(svg))
+    return
+  }
+  validate_output(path, input)
   guard @env.rand(12) is Some(nonce) else {
     raise Failure("cannot generate a temporary file name")
   }
@@ -124,14 +126,20 @@ async fn Renderer::markdown(self : Renderer, args : @argparse.Matches) -> Unit {
   )
   let rendered = []
   for block in document.blocks {
-    let legacy = self.svgbob_text ||
-      block.language is @diagram.MarkdownLanguage::Svgbob
-    let svg = self.svg_mode(block.input(), legacy)
-    rendered.push((block.index, svg))
+    let name = @path.Path("\{stem}-\{block.index + 1}.svg")
+    let legacy_fence = block.language is @diagram.MarkdownLanguage::Svgbob
+    rendered.push((name, self.svg(block.input(), legacy_fence~)))
   }
-  // Render into a sibling staging directory first. This keeps an existing
-  // output directory untouched when file creation or rendering fails midway,
-  // and gives the commit phase a complete, deterministic set of files.
+  write_markdown_outputs(out, input, rendered)
+}
+
+///|
+/// Stage the complete set next to the output directory before replacing any file.
+async fn write_markdown_outputs(
+  out : @path.Path,
+  input : String,
+  rendered : Array[(@path.Path, String)],
+) -> Unit {
   let parent = out.dirname()
   @fs.mkdir(parent.to_string(), recursive=true, allow_existing=true)
   guard @env.rand(12) is Some(nonce) else {
@@ -141,29 +149,18 @@ async fn Renderer::markdown(self : Renderer, args : @argparse.Matches) -> Unit {
   @path.Path(".cellnib-\{out.basename()}-\{@hex.encode(nonce)}.tmp")).to_string()
   @fs.mkdir(staging, recursive=false, allow_existing=false)
   defer @fs.remove(staging, recursive=true, allow_missing=true)
-  for (index, svg) in rendered {
-    let target = @path.Path(staging) / @path.Path("\{stem}-\{index + 1}.svg")
-    write_svg(target.to_string(), svg, None)
+  let outputs = []
+  for (name, svg) in rendered {
+    let staged = (@path.Path(staging) / name).to_string()
+    write_svg(staged, svg, None)
+    outputs.push((staged, (out / name).to_string()))
   }
-  // Validate every destination before replacing any of them. The final rename
-  // is atomic per file and never exposes a partially written SVG.
+  // Validate the whole set before the first replacement. Each rename is atomic.
   @fs.mkdir(out.to_string(), recursive=true, allow_existing=true)
-  for block in document.blocks {
-    let target = (out / @path.Path("\{stem}-\{block.index + 1}.svg")).to_string()
-    let existing = Some(@fs.kind(target, follow_symlink=false)) catch {
-      @os_error.OsError(NotFound, ..) => None
-      err => raise err
-    }
-    if existing is Some(kind) {
-      guard kind == Regular else {
-        raise Failure("expected a regular output file: {target}")
-      }
-    }
+  for (_, target) in outputs {
+    validate_output(target, Some(input))
   }
-  for block in document.blocks {
-    let staged = (@path.Path(staging) /
-    @path.Path("\{stem}-\{block.index + 1}.svg")).to_string()
-    let target = (out / @path.Path("\{stem}-\{block.index + 1}.svg")).to_string()
+  for (staged, target) in outputs {
     @fs.rename(staged, target)
   }
 }

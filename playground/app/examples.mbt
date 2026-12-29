@@ -14,6 +14,20 @@ priv enum Example {
 }
 
 ///|
+let examples : Array[(Example, String, String)] = [
+  (MoveBefore, "move-before", "课程栈堆图 · 移动前"),
+  (MoveAfter, "move-after", "课程栈堆图 · 移动后"),
+  (FfiBoundary, "ffi-boundary", "课程 FFI · Unicode 框线"),
+  (ChineseFlow, "chinese-flow", "中文流程图"),
+  (Box, "box", "方框与箭头"),
+  (Pipeline, "pipeline", "处理流程"),
+  (Branch, "branch", "分支连线"),
+  (ArcProgress, "arc-progress", "圆弧进度图"),
+  (SignalCrossing, "signal-crossing", "跨线与连接点"),
+  (MarkdownGuide, "markdown-guide", "Markdown 多图块"),
+]
+
+///|
 /// The workbench can inspect a single diagram or every diagram fence.
 #derive(Eq)
 priv enum Mode {
@@ -31,16 +45,22 @@ fn Example::source(self : Example) -> String {
     ArcProgress => arc_progress
     SignalCrossing => signal_crossing
     MarkdownGuide =>
-      "# Markdown 图块\n\n" +
-      "下面是两个独立的图块。\n\n" +
-      String::from_array(['\u{60}', '\u{60}', '\u{60}']) +
-      "bob\n+---+    +---+\n| A +---> B |\n+---+    +---+\n" +
-      String::from_array(['\u{60}', '\u{60}', '\u{60}']) +
-      "\n\n" +
-      String::from_array(['\u{60}', '\u{60}', '\u{60}']) +
-      "svgbob legacy\nA--->B\n" +
-      String::from_array(['\u{60}', '\u{60}', '\u{60}']) +
-      "\n"
+      (
+        #|# Markdown 图块
+        #|
+        #|下面是两个独立的图块。
+        #|
+        #|```bob
+        #|+---+    +---+
+        #|| A +---> B |
+        #|+---+    +---+
+        #|```
+        #|
+        #|```svgbob legacy
+        #|A--->B
+        #|```
+        #|
+      )
     Box => box_input
     Pipeline =>
       (
@@ -99,17 +119,14 @@ fn Model::from_example(example : Example) -> Model {
 fn update(model : Model, message : Msg) -> Model {
   match message {
     Edit(source) => { ..model, source, selected_element: None, }
-    Choose("move-before") => Model::from_example(MoveBefore)
-    Choose("move-after") => Model::from_example(MoveAfter)
-    Choose("chinese-flow") => Model::from_example(ChineseFlow)
-    Choose("ffi-boundary") => Model::from_example(FfiBoundary)
-    Choose("box") => Model::from_example(Box)
-    Choose("pipeline") => Model::from_example(Pipeline)
-    Choose("branch") => Model::from_example(Branch)
-    Choose("arc-progress") => Model::from_example(ArcProgress)
-    Choose("signal-crossing") => Model::from_example(SignalCrossing)
-    Choose("markdown-guide") => Model::from_example(MarkdownGuide)
-    Choose(_) => model
+    Choose(id) => {
+      for (item, key, _) in examples {
+        if key == id {
+          return Model::from_example(item)
+        }
+      }
+      model
+    }
     Reset => Model::from_example(model.example)
     SetMode(mode) => { ..model, mode, selected_element: None, }
     Inspect(index) => { ..model, selected_element: index, }

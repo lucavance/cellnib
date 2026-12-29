@@ -91,58 +91,10 @@ fn toolbar(
         id="example",
         attrs=@css.attrs(@styles.picker),
         on_change=emit.map(value => Choose(value)),
-        [
-          @html.option(
-            value="move-before",
-            selected=example == MoveBefore,
-            text("课程栈堆图 · 移动前"),
-          ),
-          @html.option(
-            value="move-after",
-            selected=example == MoveAfter,
-            text("课程栈堆图 · 移动后"),
-          ),
-          @html.option(
-            value="ffi-boundary",
-            selected=example == FfiBoundary,
-            text("课程 FFI · Unicode 框线"),
-          ),
-          @html.option(
-            value="chinese-flow",
-            selected=example == ChineseFlow,
-            text("中文流程图"),
-          ),
-          @html.option(
-            value="box",
-            selected=example == Box,
-            text("方框与箭头"),
-          ),
-          @html.option(
-            value="pipeline",
-            selected=example == Pipeline,
-            text("处理流程"),
-          ),
-          @html.option(
-            value="branch",
-            selected=example == Branch,
-            text("分支连线"),
-          ),
-          @html.option(
-            value="arc-progress",
-            selected=example == ArcProgress,
-            text("圆弧进度图"),
-          ),
-          @html.option(
-            value="signal-crossing",
-            selected=example == SignalCrossing,
-            text("跨线与连接点"),
-          ),
-          @html.option(
-            value="markdown-guide",
-            selected=example == MarkdownGuide,
-            text("Markdown 多图块"),
-          ),
-        ],
+        examples.map(entry => {
+          let (item, id, title) = entry
+          @html.option(value=id, selected=example == item, text(title))
+        }),
       ),
     ]),
     layout,
@@ -307,21 +259,31 @@ fn inspector(
 }
 
 ///|
+fn scene_url(scene : @cellnib.Scene) -> String {
+  "data:image/svg+xml;base64," + @base64.encode(@utf8.encode(scene.to_svg()))
+}
+
+///|
+fn block_label(block : @cellnib.MarkdownBlock) -> String {
+  let language = if block.language is @cellnib.MarkdownLanguage::Bob {
+    "bob"
+  } else {
+    "svgbob"
+  }
+  "图块 \{block.index + 1} · \{language}"
+}
+
+///|
 fn markdown_cards(document : @cellnib.MarkdownDocument) -> @rabbita.Html {
   let cards = []
   for block in document.blocks {
-    let legacy = block.language is @cellnib.MarkdownLanguage::Svgbob
-    let scene = @cellnib.parse(block.input(), svgbob_text=legacy)
-    let svg = scene.to_svg()
-    let url = "data:image/svg+xml;base64," + @base64.encode(@utf8.encode(svg))
-    let language = if legacy { "svgbob" } else { "bob" }
+    let scene = block.scene()
+    let url = scene_url(scene)
     cards.push(
       @html.section(attrs=@css.attrs(@styles.panel), [
         @html.h3(
           attrs=@css.attrs(@styles.panelTitle),
-          text(
-            "图块 \{block.index + 1} · \{language} · \{scene.width} × \{scene.height}",
-          ),
+          text("\{block_label(block)} · \{scene.width} × \{scene.height}"),
         ),
         @html.img(
           src=url,
@@ -367,7 +329,7 @@ fn markdown_inspector(
     rows.push(
       @html.div(attrs=@css.attrs(@styles.examples), [
         text(
-          "图块 \{block.index + 1} · \{if block.language is @cellnib.MarkdownLanguage::Bob { "bob" } else { "svgbob" }} · \{block.span.start_line}–\{block.span.end_line}",
+          "\{block_label(block)} · \{block.span.start_line}–\{block.span.end_line}",
         ),
         source_lines(emit, source, spans),
       ]),
@@ -387,8 +349,7 @@ fn view(emit : @rabbita.Emit[Msg], model : Model) -> @rabbita.Html {
   let (url, content) = match model.mode {
     DiagramMode => {
       let scene = @cellnib.parse(model.source, svgbob_text=model.svgbob_text)
-      let svg = scene.to_svg()
-      let url = "data:image/svg+xml;base64," + @base64.encode(@utf8.encode(svg))
+      let url = scene_url(scene)
       (
         Some(url),
         @html.div(attrs=@css.attrs(@styles.workbench), [

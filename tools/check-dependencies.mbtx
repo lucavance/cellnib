@@ -29,21 +29,8 @@ fn json_quote(value : String) -> String {
 }
 
 ///|
-async fn direct_modules(path : String) -> Array[String] {
-  let modules = []
-  for line in @fs.read_text(path).split("\n") {
-    let item = line.trim()
-    guard item.has_prefix("\"") else { continue }
-    guard item.split("\"").collect() is [_, value, ..] else { continue }
-    guard value.split("@").collect() is [package_name, _] else { continue }
-    modules.push(package_name.to_owned())
-  }
-  modules
-}
-
-///|
-async fn direct_specs(path : String) -> Array[String] {
-  let specs = []
+async fn direct_specs(path : String) -> Map[String, String] {
+  let specs = Map([])
   for line in @fs.read_text(path).split("\n") {
     let item = line.trim()
     guard item.has_prefix("\"") else { continue }
@@ -51,11 +38,8 @@ async fn direct_specs(path : String) -> Array[String] {
     guard value.split("@").collect() is [package_name, version] else {
       continue
     }
-    guard package_name != "lampclaw/cellnib" || path != "playground/moon.mod" else {
-      continue
-    }
     guard version.length() > 0 else { continue }
-    specs.push(value.to_owned())
+    specs[package_name.to_owned()] = value.to_owned()
   }
   specs
 }
@@ -141,16 +125,16 @@ fn write_rows(rows : Array[DependencyRow]) -> String {
 
 ///|
 async fn main {
-  let root_direct = direct_modules("moon.mod")
-  let playground_direct = direct_modules("playground/moon.mod")
   let root_specs = direct_specs("moon.mod")
   let playground_specs = direct_specs("playground/moon.mod")
   let rows = update("root")
   rows.append(update("playground", cwd="playground"))
-  for spec in root_specs {
+  for spec in root_specs.values() {
     fetch("root", spec)
   }
-  for spec in playground_specs {
+  for name, spec in playground_specs {
+    // The workspace supplies the local renderer without a registry fetch.
+    guard name != "lampclaw/cellnib" else { continue }
     fetch("playground", spec, cwd="playground")
   }
   guard rows.length() > 0 else {
@@ -164,9 +148,9 @@ async fn main {
   let mut direct_updates = 0
   for row in rows {
     let direct = if row.scope == "root" {
-      root_direct.contains(row.package_name)
+      root_specs.contains(row.package_name)
     } else {
-      playground_direct.contains(row.package_name)
+      playground_specs.contains(row.package_name)
     }
     if direct && row.update_available {
       direct_updates += 1

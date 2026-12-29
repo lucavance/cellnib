@@ -56,147 +56,46 @@ pub fn MarkdownBlock::to_svg(
 ///|
 /// Return the diagram body with line endings normalized for the renderer.
 pub fn MarkdownBlock::input(self : MarkdownBlock) -> String {
-  normalize_newlines(self.body)
+  self.body.replace_all(old="\r\n", new="\n").replace_all(old="\r", new="\n")
 }
 
 ///|
-fn horizontal_space(ch : Char) -> Bool {
-  ch == ' ' || ch == '\t'
-}
-
-///|
+/// Offsets into the original UTF-16 string, excluding and including the EOL.
 priv struct MarkdownLine {
-  text : String
-  ending : String
+  start : Int32
+  end : Int32
+  next : Int32
 }
 
 ///|
-fn split_markdown_lines(input : String) -> Array[MarkdownLine] {
-  let chars = input.iter().collect()
-  let lines = []
-  let mut builder = StringBuilder()
-  let mut i = 0
-  while i < chars.length() {
-    let ch = chars[i]
-    if ch == '\n' || ch == '\r' {
-      let ending = if ch == '\r' &&
-        i + 1 < chars.length() &&
-        chars[i + 1] == '\n' {
-        i += 1
-        "\r\n"
-      } else if ch == '\r' {
-        "\r"
-      } else {
-        "\n"
-      }
-      lines.push({ text: builder.to_string(), ending, })
-      builder = StringBuilder()
-    } else {
-      builder.write_char(ch)
-    }
-    i += 1
+fn markdown_line(input : String, start : Int32) -> MarkdownLine {
+  let mut end = start
+  while end < input.length() && input[end] != '\r' && input[end] != '\n' {
+    end += 1
   }
-  let tail = builder.to_string()
-  if !tail.is_empty() || lines.is_empty() {
-    lines.push({ text: tail, ending: "", })
+  let mut next = end
+  if next < input.length() && input[next] == '\r' {
+    next += 1
   }
-  lines
+  if next < input.length() && input[next] == '\n' {
+    next += 1
+  }
+  { start, end, next, }
 }
 
 ///|
-fn raw_line(line : MarkdownLine) -> String {
-  line.text + line.ending
-}
-
-///|
-fn any_fence_open(line : String) -> (Int32, String)? {
-  let chars = line.iter().collect()
-  let mut i = 0
-  while i < chars.length() && horizontal_space(chars[i]) {
-    i += 1
+/// Both opening and closing fences share the same indentation and marker rules.
+fn scan_fence(line : StringView) -> (Int32, Int32, StringView)? {
+  let mut start = 0
+  while start < line.length() && (line[start] == ' ' || line[start] == '\t') {
+    start += 1
   }
-  let start = i
-  while i < chars.length() && chars[i] == '`' {
-    i += 1
+  let mut end = start
+  while end < line.length() && line[end] == '`' {
+    end += 1
   }
-  guard i - start >= 3 else { return None }
-  let info = String::from_array(chars[i:].to_owned()).trim().to_owned()
-  Some((i - start, info))
-}
-
-///|
-/// Return the UTF-16 column at which a fence marker begins. Fence indentation
-/// is restricted to spaces and tabs, so each leading character contributes one
-/// UTF-16 code unit.
-fn fence_start_column(line : String) -> Int32 {
-  let chars = line.iter().collect()
-  let mut i = 0
-  while i < chars.length() && horizontal_space(chars[i]) {
-    i += 1
-  }
-  i
-}
-
-///|
-fn fence_open(line : String) -> (Int32, String, String, String)? {
-  guard any_fence_open(line) is Some((fence, raw_info)) else { return None }
-  guard !raw_info.is_empty() else { return None }
-  guard @markdown_helpers.fence_info(raw_info)
-    is Some((language, attributes, info)) else {
-    return None
-  }
-  Some((fence, language, attributes, info))
-}
-
-///|
-fn fence_close(line : String, minimum : Int32) -> Bool {
-  let chars = line.iter().collect()
-  let mut i = 0
-  while i < chars.length() && horizontal_space(chars[i]) {
-    i += 1
-  }
-  let start = i
-  while i < chars.length() && chars[i] == '`' {
-    i += 1
-  }
-  if i - start < minimum {
-    return false
-  }
-  while i < chars.length() && horizontal_space(chars[i]) {
-    i += 1
-  }
-  i == chars.length()
-}
-
-///|
-fn append_text(parts : Array[MarkdownPart], text : String) -> Unit {
-  if text.is_empty() {
-    return
-  }
-  if parts.length() > 0 && parts[parts.length() - 1] is Text(previous) {
-    parts[parts.length() - 1] = Text(previous + text)
-  } else {
-    parts.push(Text(text))
-  }
-}
-
-///|
-fn normalize_newlines(input : String) -> String {
-  let chars = input.iter().collect()
-  let out = StringBuilder()
-  let mut i = 0
-  while i < chars.length() {
-    if chars[i] == '\r' {
-      if i + 1 < chars.length() && chars[i + 1] == '\n' {
-        i += 1
-      }
-      out.write_char('\n')
-    } else {
-      out.write_char(chars[i])
-    }
-    i += 1
-  }
-  out.to_string()
+  guard end - start >= 3 else { return None }
+  Some((start, end - start, line[end:]))
 }
 
 ///|
@@ -222,93 +121,72 @@ pub fn MarkdownDocument::blocks_at_source(
 /// extracted. The returned parts can be joined with each block's `raw` field
 /// to reconstruct the original document.
 pub fn parse_markdown(input : String) -> MarkdownDocument raise {
-  let lines = split_markdown_lines(input)
-  let parts = []
+  let parts : Array[MarkdownPart] = []
   let blocks = []
-  let mut text = StringBuilder()
-  let mut i = 0
-  let mut index = 0
-  while i < lines.length() {
-    if fence_open(lines[i].text) is None {
-      // Keep an entire ordinary fence in the text stream. This matters for a
-      // no-language fence containing a line that happens to look like a
-      // supported CellNib opening fence. Markdown treats that inner line as
-      // fence content, so it must not become a diagram block of its own.
-      if any_fence_open(lines[i].text) is Some((fence, _)) {
-        text.write_string(raw_line(lines[i]))
-        i += 1
-        while i < lines.length() {
-          text.write_string(raw_line(lines[i]))
-          if fence_close(lines[i].text, fence) {
-            i += 1
-            break
-          }
-          i += 1
-        }
-      } else {
-        text.write_string(raw_line(lines[i]))
-        i += 1
-      }
+  let mut text_start = 0
+  let mut offset = 0
+  let mut line = 0
+  while offset < input.length() {
+    let open = markdown_line(input, offset)
+    line += 1
+    offset = open.next
+    guard scan_fence(input[open.start:open.end]) is Some((indent, width, rest)) else {
       continue
     }
-    let (fence, language, attributes, info) = fence_open(lines[i].text).unwrap()
-    append_text(parts, text.to_string())
-    text = StringBuilder()
-    let open_line = i + 1
-    let open = raw_line(lines[i])
-    let body_start = i + 1
-    let mut close = i + 1
-    while close < lines.length() && !fence_close(lines[close].text, fence) {
-      close += 1
+    let open_line = line
+    let diagram = @markdown_helpers.fence_info(rest.to_owned())
+    // Consume ordinary fences too, so their contents cannot start a diagram.
+    let mut closing = None
+    while offset < input.length() {
+      let candidate = markdown_line(input, offset)
+      line += 1
+      offset = candidate.next
+      if scan_fence(input[candidate.start:candidate.end])
+        is Some((_, count, tail)) &&
+        count >= width &&
+        tail.iter().all(ch => ch is (' ' | '\t')) {
+        closing = Some(candidate)
+        break
+      }
     }
-    guard close < lines.length() else {
+    guard diagram is Some((language, attributes, info)) else { continue }
+    guard closing is Some(close) else {
       raise Failure("unclosed Markdown diagram fence at line \{open_line}")
     }
-    let body_builder = StringBuilder()
-    for line_index in body_start..<close {
-      body_builder.write_string(raw_line(lines[line_index]))
+    if text_start < open.start {
+      parts.push(Text(input[text_start:open.start].to_owned()))
     }
-    let body = body_builder.to_string()
-    let close_line = close + 1
-    let close_raw = raw_line(lines[close])
-    let raw = open + body + close_raw
-    let language = if language == "bob" { Bob } else { Svgbob }
-    let body_span = if body_start < close {
-      {
-        start_line: body_start + 1,
-        start_column: 0,
-        end_line: close_line,
-        end_column: 0,
-      }
-    } else {
-      {
-        start_line: close_line,
-        start_column: 0,
-        end_line: close_line,
-        end_column: 0,
-      }
-    }
-    let block = {
-      index,
-      language,
+    let block : MarkdownBlock = {
+      index: blocks.length(),
+      language: if language == "bob" {
+        Bob
+      } else {
+        Svgbob
+      },
       info,
       attributes,
-      body,
-      raw,
+      body: input[open.next:close.start].to_owned(),
+      raw: input[open.start:close.next].to_owned(),
       span: {
         start_line: open_line,
-        start_column: fence_start_column(lines[open_line - 1].text),
-        end_line: close_line,
-        end_column: lines[close].text.length(),
+        start_column: indent,
+        end_line: line,
+        end_column: close.end - close.start,
       },
-      body_span,
+      body_span: {
+        start_line: open_line + 1,
+        start_column: 0,
+        end_line: line,
+        end_column: 0,
+      },
     }
     parts.push(Diagram(block))
     blocks.push(block)
-    index += 1
-    i = close + 1
+    text_start = close.next
   }
-  append_text(parts, text.to_string())
+  if text_start < input.length() {
+    parts.push(Text(input[text_start:].to_owned()))
+  }
   {
     parts: ReadOnlyArray::from_array(parts),
     blocks: ReadOnlyArray::from_array(blocks),

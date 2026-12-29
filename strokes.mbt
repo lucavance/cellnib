@@ -282,6 +282,41 @@ fn Grid::write_horizontal(
 }
 
 ///|
+fn write_line(
+  out : Array[Fragment],
+  x1 : Int32,
+  y1 : Int32,
+  x2 : Int32,
+  y2 : Int32,
+  style~ : Stroke = Solid,
+) -> Unit {
+  out.push(Segment((x1, y1), (x2, y2), style))
+}
+
+///|
+fn write_arrow(
+  out : Array[Fragment],
+  x : Int32,
+  y : Int32,
+  right~ : Bool,
+  filled~ : Bool,
+  outlined~ : Bool,
+) -> Unit {
+  let base = if right { x * CellWidth } else { (x + 1) * CellWidth }
+  let tip = if right { (x + 1) * CellWidth } else { x * CellWidth }
+  let center = y * CellHeight + CellHeight / 2
+  let top = center - CellHeight / 4
+  let bottom = center + CellHeight / 4
+  if filled {
+    out.push(Triangle((base, top), (tip, center), (base, bottom)))
+  }
+  if outlined {
+    write_line(out, base, top, tip, center)
+    write_line(out, tip, center, base, bottom)
+  }
+}
+
+///|
 fn write_vertical_arrow(
   out : Array[Fragment],
   x : Int32,
