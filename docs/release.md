@@ -4,6 +4,8 @@ CellNib 的公开源码仓库为 [github.com/lucavance/cellnib](https://github.c
 
 当前模块版本为 `0.16.2`，对应标签 `v0.16.2`。[项目结构](development.md) · [验证步骤](../verification/README.md)
 
+比赛验收期间，远程 `main` 保持冻结。后续兼容修复和 Playground 交互工作在本地分支 `local/0.16.3-0.17.0` 进行，只创建本地提交和标签，不执行 `git push` 或 `moon publish`。
+
 ## 发布前检查
 
 在源码根目录执行。首次构建需要准备 MoonBit、Cargo、CairoSVG 和 PyPNG 的依赖。已有固定版本缓存时可设置 `UV_OFFLINE=1`。浏览器验收需要支持内置 WebSocket 的 Node.js 和系统 Chrome 或 Chromium。
