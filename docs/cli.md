@@ -1,6 +1,6 @@
 # 用 CellNib 构建文档插图
 
-在源码仓库根目录运行。需要 MoonBit 工具链和本机 C 编译器。本轮已在 `moon 0.1.20261218`、`moonc v1.0.0-rc3+59b6157b9` 上验证。首次构建需要取得模块依赖。CLI 使用 MoonBit 标准库和项目中的渲染库，生成的程序可独立运行。
+在源码仓库根目录运行。需要 MoonBit 工具链和本机 C 编译器。[工具链版本](../toolchain.json)与 CI 一致。首次构建请联网运行 `moon update`。CLI 使用 MoonBit 标准库和项目中的渲染库，生成的程序可独立运行。
 
 ## 转换一张图
 
@@ -26,13 +26,13 @@ _build/bin/cellnib build --svgbob --input 'verification/fixtures/*.bob' --outdir
 
 `build` 在指定目录的第一层读取以小写 `.bob` 结尾的普通文件，跳过符号链接。可传目录或加引号的 `目录/*.bob`，省略 `-i` 时读取当前目录。每个 `name.bob` 生成一个 `name.svg`。省略 `-o` 时写到原稿旁，指定输出目录时会自动创建目录。遇错停止，已经写好的 SVG 会保留。单图的 `-o` 指文件，批处理的 `-o` 指目录，放在 `build` 之后。
 
-应用需要反复渲染时，可用 `cellnib serve` 在本机启动[HTTP 服务](http.md)。它也支持下列渲染选项。
+从 Markdown 生成插图可使用 [`cellnib markdown`](markdown.md)。应用需要反复渲染时，可用 `cellnib serve` 在本机启动[HTTP 服务](http.md)。它也支持下列渲染选项。
 
 ## 共用渲染选项
 
 | 选项 | 行为 |
 | --- | --- |
-| `--svgbob` | 复用上游旧图的文字排版和绘制顺序。新图默认按显示列排版，适合中文和代码标识符。[两种模式的差异](../README.md#选择文字排版方式) |
+| `--svgbob` | 复用上游旧图的文字排版和绘制顺序。新图默认按显示列排版，适合中文和代码标识符。[排版与兼容模式](../README.md#选择文字排版方式) |
 | `--svgbob-strict-elements` | 同时开启 `--svgbob`。当一个框线字符同时参与矩形和独立连线时，按 Svgbob 的规则保留重复笔画。适用于单图、批量、Markdown 和服务的默认设置。 |
 | `--scale` | 正数倍数，默认 1。传 2 时每列宽 16 像素、每行高 32 像素。库中对应的 `Settings.scale` 是每列像素宽度。 |
 | `--font-size`、`--font-family` | 默认 14 像素和 `Iosevka Fixed, monospace`。字号取正整数。 |

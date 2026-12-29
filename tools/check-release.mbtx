@@ -131,7 +131,7 @@ async fn check_reports() -> Unit {
 }
 
 ///|
-/// The RC2 publish dry run also contacts the registry. Inspect the actual
+/// The publish dry run also contacts the registry. Inspect the actual
 /// archive here with frozen, locally installed dependencies instead.
 async fn check_archive(version : String) -> Unit {
   let tmp = @fs.tmpdir(prefix="cellnib-release")
@@ -190,9 +190,11 @@ async fn main {
       ("README.md", "cellnib@\{version}`"),
       ("docs/http.md", "cellnib \{version}`"),
       ("demo/NOTICE", "CellNib \{version}\n"),
-      ("docs/development.md", "| `\{version}` |"),
-      ("docs/release.md", "候选版本为 `\{version}`"),
-      ("docs/release.md", "git tag -a \{expected_tag} -m 'CellNib \{version}'"),
+      ("docs/development.md", "`lampclaw/cellnib@\{version}`"),
+      (
+        "docs/release.md",
+        "模块版本为 `\{version}`，对应标签 `\{expected_tag}`",
+      ),
     ] {
     require_text(path, needle)
   }

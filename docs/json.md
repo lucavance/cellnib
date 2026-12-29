@@ -1,38 +1,31 @@
-# Versioned JSON APIs
+# JSON 与 JavaScript SDK
 
-CellNib exposes deterministic, one-way JSON views for the public scene and
-Markdown extraction APIs. The strings are compact JSON with stable object key
-order and array order. Consumers should dispatch on the schema field and
-reject schema identifiers they do not understand.
+从仓库根目录运行 `moon build --target js --release browser`，再在支持 ES 模块的 Node.js 中运行下面的示例。无需安装 npm 依赖。
 
-## Scene
+```sh
+node --input-type=module <<'JS'
+import * as api from "./_build/js/release/build/browser/browser.js"
+import { createCellNibClient } from "./browser/sdk.mjs"
 
-Scene::to_json() returns a document with
-"schema":"cellnib.scene.v1", canvas width and height, visible
-elements in paint order, legend entries, and annotations. Each annotation
-contains an element_index and source spans with one-based lines,
-zero-based UTF-16 columns, and half-open endpoints.
+const client = createCellNibClient(api)
+const scene = client.parseScene("A-->B")
+console.log(scene.schema, scene.elements.map(element => element.kind))
+JS
+```
 
-The element kind values are line, arc, rectangle, circle, polygon,
-and text. Numeric coordinates use the same default pixel coordinate system
-as Scene::elements.
+## 两种只读格式
 
-## Markdown
+| MoonBit 接口 | schema | 内容 |
+| --- | --- | --- |
+| `Scene::to_json()` | `cellnib.scene.v1` | 画布尺寸、按绘制顺序排列的图元、Legend 和来源标注 |
+| `MarkdownDocument::to_json()` | `cellnib.markdown.v1` | 保留原文的 `parts` 与图块列表 `blocks`，包括语言、属性、原始围栏、正文和位置 |
 
-MarkdownDocument::to_json() returns
-"schema":"cellnib.markdown.v1", lossless parts, and recognized blocks.
-Text parts contain the original text. Diagram parts refer to a block by its
-zero-based index. Blocks retain the language, information string,
-attributes, body, raw fence, and both source spans.
+图元的 `kind` 为 `line`、`arc`、`rectangle`、`circle`、`polygon` 或 `text`。坐标使用场景默认像素。标注以 `element_index` 关联图元，文档中的图块引用以 `index` 关联图块，索引都从 0 开始。来源区间采用一基行号、零基 UTF-16 列号，结束位置不计入区间。
 
-## JavaScript
+## 调用与解码
 
-浏览器包导出 toSvg、parseJson、parseJsonWithSvgbobText 和
-parseMarkdownJson。parseJson 的第二个参数可省略，省略时使用默认文字排版。
-两个场景函数返回 cellnib.scene.v1，Markdown 函数返回
-cellnib.markdown.v1。未闭合的 Markdown 围栏会返回带 Markdown schema
-和 error 字段的对象。
+[原始导出](../browser/export.mbt)返回字符串。用 `toSvg`、`toSvgWithModes` 渲染，用 `parseJson`、`parseJsonWithSvgbobText`、`parseJsonWithModes` 或 `parseMarkdownJson` 读取 JSON。输出紧凑，字段和数组顺序固定。
 
-## JavaScript helper
+[SDK](../browser/sdk.mjs) 提供 `renderSvg`、`parseScene`、`parseMarkdown`。前两个方法可传入 `{ svgbobText: true, strictElements: true }` 复刻旧图的重复笔画。[类型声明](../browser/index.d.ts)列出了完整参数和返回值。
 
-保留浏览器包的字符串导出后，可以从 `browser/sdk.mjs` 导入 `decodeSceneJson` 和 `decodeMarkdownJson`。helper 校验 `cellnib.scene.v1` 或 `cellnib.markdown.v1`，格式错误和 schema 不匹配抛出 `CellNibJsonError`。Markdown 解析失败仍返回带 `error` 字段的 v1 对象。
+已有 JSON 字符串时，用 `decodeSceneJson` 或 `decodeMarkdownJson` 解码。无效 JSON、未知 schema 或字段不合法时抛出 `CellNibJsonError`。未闭合的图块会返回带 `error` 的 Markdown v1 对象。运行 `node tools/check-sdk.mjs` 检查正常与错误路径。
