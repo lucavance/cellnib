@@ -144,7 +144,13 @@ fn editor(emit : @rabbita.Emit[Msg], source : String) -> @rabbita.Html {
 }
 
 ///|
-fn preview(width : Int32, height : Int32, url : String) -> @rabbita.Html {
+fn preview(
+  emit : @rabbita.Emit[Msg],
+  scene : @cellnib.Scene,
+  url : String,
+  selected : Int32?,
+) -> @rabbita.Html {
+  let (width, height) = scene.canvas_size()
   @html.section(
     attrs=@css.attrs(
       @styles.panel,
@@ -172,12 +178,31 @@ fn preview(width : Int32, height : Int32, url : String) -> @rabbita.Html {
           @styles.canvas.to_compiled(),
           @styles.preview.to_compiled(),
         ]),
-        @html.img(
-          id="image",
-          src=url,
-          alt="当前字符图的渲染结果",
-          width=width * 5 / 2,
-          attrs=@css.attrs(@styles.image),
+        @html.div(
+          attrs=@html.Attrs::build()
+            .style("position", "relative")
+            .style("display", "inline-block")
+            .style("max-width", "100%")
+            .style("width", "\{width * 5 / 2}px")
+            .style("height", "\{height * 5 / 2}px")
+            .style("pointer-events", "none"),
+          [
+            @html.img(
+              id="image",
+              src=url,
+              alt="当前字符图的渲染结果",
+              width=width * 5 / 2,
+              attrs=@css.attrs(@styles.image),
+            ),
+            element_overlay(
+              emit,
+              scene.element_views(),
+              width,
+              height,
+              selected,
+              None,
+            ),
+          ],
         ),
       ),
     ],
@@ -211,16 +236,123 @@ fn source_lines(
       line_index >= span.start_line && line_index <= span.end_line
     })
     let prefix = if highlighted { "▶ " } else { "  " }
+    let tokens = []
+    let mut column = 0
+    for ch in line {
+      let width = if ch.to_int() > 0xFFFF { 2 } else { 1 }
+      let source_column = column
+      let selected = spans.any(span => {
+        span.contains(line_number + 1, source_column)
+      })
+      let attrs = @html.Attrs::build()
+        .on_click(_ => emit(InspectSource(line_number + 1, source_column)))
+        .style("cursor", "pointer")
+        .style(
+          "background-color",
+          if selected {
+            "rgba(255, 214, 102, 0.45)"
+          } else {
+            "transparent"
+          },
+        )
+      tokens.push(@html.span(attrs~, text(String::from_array([ch]))))
+      column += width
+    }
     lines.push(
-      @html.button(
-        type_="button",
-        on_click=emit(InspectSource(line_number + 1, 0)),
-        attrs=@css.attrs(@styles.editor),
-        text(prefix + "\{line_number + 1}: " + line.to_owned()),
+      @html.div(
+        attrs=@html.Attrs::build()
+          .style("white-space", "pre")
+          .style("font-family", "inherit"),
+        [text(prefix + "\{line_number + 1}: "), @html.span(tokens)],
       ),
     )
   }
   @html.div(attrs=@css.attrs(@styles.editor), lines)
+}
+
+///|
+fn parse_element_index(value : String) -> Int32? {
+  Some(@string.parse_int(value)) catch {
+    _ => None
+  }
+}
+
+///|
+/// Render transparent hit targets over the immutable SVG preview.
+fn element_overlay(
+  emit : @rabbita.Emit[Msg],
+  views : ReadOnlyArray[@cellnib.ElementView],
+  width : Int32,
+  height : Int32,
+  selected : Int32?,
+  block : Int32?,
+) -> @rabbita.Html {
+  let targets = []
+  for view in views {
+    let bounds = view.bounds()
+    let x = bounds.min_x().to_int()
+    let y = bounds.min_y().to_int()
+    let w = bounds.width().to_int().max(1)
+    let h = bounds.height().to_int().max(1)
+    let index = view.index()
+    let attrs = @svg.Attrs::build()
+      .data_set("element-index", index.to_string())
+      .style("cursor", "pointer")
+      .pointer_events("all")
+    targets.push(
+      @svg.rect(
+        id="element-{index}",
+        x~,
+        y~,
+        width=w,
+        height=h,
+        fill="transparent",
+        stroke=if selected == Some(index) { "#f59e0b" } else { "transparent" },
+        stroke_width=2,
+        attrs~,
+      ),
+    )
+  }
+  @html.div(
+    attrs=@html.Attrs::build()
+      .style("position", "absolute")
+      .style("inset", "0")
+      .style("width", "100%")
+      .style("height", "100%")
+      .style("pointer-events", "none")
+      .on_click(event => {
+        let target = event.target().to_element()
+        let index = match target {
+          Some(element) =>
+            match element.closest("[data-element-index]") {
+              Some(hit) =>
+                match hit.get_attribute("data-element-index") {
+                  Some(value) => parse_element_index(value)
+                  None => None
+                }
+              None => None
+            }
+          None => None
+        }
+        match index {
+          Some(index) =>
+            match block {
+              Some(block_index) => emit(InspectBlock(block_index, index))
+              None => emit(Inspect(Some(index)))
+            }
+          None => emit(Inspect(None))
+        }
+      }),
+    @svg.svg(
+      id="element-overlay",
+      width=width * 5 / 2,
+      height=height * 5 / 2,
+      view_box="0 0 {width} {height}",
+      style=["position:absolute", "inset:0", "width:100%", "height:100%"],
+      attrs=@svg.Attrs::build().pointer_events("none"),
+      targets,
+    ),
+  )
 }
 
 ///|
@@ -274,28 +406,60 @@ fn block_label(block : @cellnib.MarkdownBlock) -> String {
 }
 
 ///|
-fn markdown_cards(document : @cellnib.MarkdownDocument) -> @rabbita.Html {
+fn markdown_cards(
+  emit : @rabbita.Emit[Msg],
+  document : @cellnib.MarkdownDocument,
+  selected_block : Int32?,
+  selected_element : Int32?,
+) -> @rabbita.Html {
   let cards = []
   for block in document.blocks {
     let scene = block.scene()
     let url = scene_url(scene)
+    let selected = if selected_block == Some(block.index) {
+      selected_element
+    } else {
+      None
+    }
+    let (width, height) = scene.canvas_size()
     cards.push(
       @html.section(attrs=@css.attrs(@styles.panel), [
         @html.h3(
           attrs=@css.attrs(@styles.panelTitle),
           text("\{block_label(block)} · \{scene.width} × \{scene.height}"),
         ),
-        @html.img(
-          src=url,
-          alt="Markdown 图块 \{block.index + 1}",
-          width=scene.width * 5 / 2,
-          attrs=@css.attrs(@styles.image),
+        @html.div(
+          attrs=@html.Attrs::build()
+            .style("position", "relative")
+            .style("display", "inline-block")
+            .style("max-width", "100%")
+            .style("width", "\{width * 5 / 2}px")
+            .style("height", "\{height * 5 / 2}px"),
+          [
+            @html.img(
+              src=url,
+              alt="Markdown 图块 \{block.index + 1}",
+              width=width * 5 / 2,
+              attrs=@css.attrs(@styles.image),
+            ),
+            element_overlay(
+              emit,
+              scene.element_views(),
+              width,
+              height,
+              selected,
+              Some(block.index),
+            ),
+          ],
         ),
         @html.a(
           href=url,
           download="cellnib-block-\{block.index + 1}.svg",
           escape=true,
-          attrs=@css.attrs(@styles.download),
+          attrs=@css.attrs(
+            @styles.download,
+            base=@html.Attrs::build().style("display", "inline-block"),
+          ),
           text("下载图块 SVG"),
         ),
       ]),
@@ -308,24 +472,50 @@ fn markdown_cards(document : @cellnib.MarkdownDocument) -> @rabbita.Html {
 fn markdown_content(
   emit : @rabbita.Emit[Msg],
   source : String,
+  selected_block : Int32?,
+  selected_element : Int32?,
 ) -> @rabbita.Html raise {
   let document = @cellnib.parse_markdown(source)
   @html.div(attrs=@css.attrs(@styles.workbench), [
     editor(emit, source),
-    markdown_cards(document),
-    markdown_inspector(emit, source, document),
+    markdown_cards(emit, document, selected_block, selected_element),
+    markdown_inspector(emit, source, document, selected_block, selected_element),
   ])
 }
+
+///|
+fn markdown_source_spans(
+  block : @cellnib.MarkdownBlock,
+  selected_block : Int32?,
+  selected_element : Int32?,
+) -> ReadOnlyArray[@cellnib.SourceSpan] {
+  guard selected_block == Some(block.index) else {
+    return ReadOnlyArray::from_array([block.span])
+  }
+  guard selected_element is Some(index) else {
+    return ReadOnlyArray::from_array([block.span])
+  }
+  let annotated = block.scene().annotated_elements()
+  guard index >= 0 && index < annotated.length() else {
+    return ReadOnlyArray::from_array([block.span])
+  }
+  let offset = block.body_span.start_line - 1
+  annotated[index].spans.map(span => span.translate_lines(offset))
+}
+
+///|
 
 ///|
 fn markdown_inspector(
   emit : @rabbita.Emit[Msg],
   source : String,
   document : @cellnib.MarkdownDocument,
+  selected_block : Int32?,
+  selected_element : Int32?,
 ) -> @rabbita.Html {
   let rows = []
   for block in document.blocks {
-    let spans = ReadOnlyArray::from_array([block.span])
+    let spans = markdown_source_spans(block, selected_block, selected_element)
     rows.push(
       @html.div(attrs=@css.attrs(@styles.examples), [
         text(
@@ -354,13 +544,18 @@ fn view(emit : @rabbita.Emit[Msg], model : Model) -> @rabbita.Html {
         Some(url),
         @html.div(attrs=@css.attrs(@styles.workbench), [
           editor(emit, model.source),
-          preview(scene.width, scene.height, url),
+          preview(emit, scene, url, model.selected_element),
           inspector(emit, model.source, scene, model.selected_element),
         ]),
       )
     }
     MarkdownMode => {
-      let content = markdown_content(emit, model.source) catch {
+      let content = markdown_content(
+        emit,
+        model.source,
+        model.selected_block,
+        model.selected_element,
+      ) catch {
         err =>
           @html.div([
             editor(emit, model.source),

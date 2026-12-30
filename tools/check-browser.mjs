@@ -246,10 +246,31 @@ async function runViewport(cdp, width, height) {
   await cdp.evaluate(button + ".find(b => b.textContent.endsWith('. line')).click()");
   await waitValue(cdp, "document.body.textContent.includes('▶ 1: a_b-->中')", Boolean);
   assert.equal(await cdp.evaluate(source), "a_b-->中");
+  const overlay = "svg#element-overlay rect[data-element-index]";
+  await waitValue(cdp, `document.querySelectorAll('${overlay}').length`, value => value > 0);
+  await cdp.evaluate(`(() => {
+    const token = [...document.querySelectorAll("span")]
+      .find(node => node.textContent === "a" && node.style.cursor === "pointer");
+    if (!token) throw new Error("source token for a was not rendered");
+    token.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  })()`);
+  await waitValue(cdp,
+    `document.querySelectorAll('svg#element-overlay rect[stroke="#f59e0b"]').length`,
+    value => value > 0);
+  await cdp.evaluate(`document.querySelector("${overlay}").dispatchEvent(new MouseEvent("click", { bubbles: true }))`);
+  await waitValue(cdp,
+    `document.querySelectorAll('svg#element-overlay rect[stroke="#f59e0b"]').length`,
+    value => value > 0);
+  await edit("  A --> B\n😀-->\ne\u0301-->");
+  await waitValue(cdp, source, value => value === "  A --> B\n😀-->\ne\u0301-->");
+  const sourceTokens = await cdp.evaluate(
+    `[...document.querySelectorAll("span")].filter(node => node.style.cursor === "pointer").length`,
+  );
+  assert.ok(sourceTokens >= 3, "Unicode source tokens were not rendered");
   const previousImage = await cdp.evaluate("document.querySelector('#image').src");
   await cdp.evaluate(button + ".find(b => b.textContent === '默认排版').click()");
   await waitValue(cdp, "document.querySelector('#image')?.src", value => value && value !== previousImage);
-  assert.ok(await cdp.evaluate(button + ".some(b => b.textContent === 'Svgbob 排版')"));
+  await waitValue(cdp, button + ".some(b => b.textContent === 'Svgbob 排版')", Boolean);
 
   await choose("markdown-guide");
   const count = "document.querySelectorAll('a[download^=cellnib-block-]').length";

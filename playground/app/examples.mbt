@@ -87,6 +87,7 @@ priv struct Model {
   mode : Mode
   svgbob_text : Bool
   selected_element : Int32?
+  selected_block : Int32?
 }
 
 ///|
@@ -96,6 +97,7 @@ priv enum Msg {
   Reset
   SetMode(Mode)
   Inspect(Int32?)
+  InspectBlock(Int32, Int32)
   InspectSource(Int32, Int32)
   ToggleLayout
 }
@@ -112,13 +114,55 @@ fn Model::from_example(example : Example) -> Model {
     },
     svgbob_text: false,
     selected_element: None,
+    selected_block: None,
   }
 }
 
 ///|
+fn Model::inspect_source(self : Model, line : Int32, column : Int32) -> Model {
+  if self.mode is MarkdownMode {
+    let document = @cellnib.parse_markdown(self.source) catch {
+      _ => return { ..self, selected_element: None, selected_block: None, }
+    }
+    for block in document.blocks {
+      guard block.body_span.start_line <= line &&
+        line <= block.body_span.end_line else {
+        continue
+      }
+      let local_line = line - block.body_span.start_line + 1
+      let indices = block.scene().elements_at_source(local_line, column)
+      return {
+        ..self,
+        selected_block: Some(block.index),
+        selected_element: if indices.length() > 0 {
+          Some(indices[0])
+        } else {
+          None
+        },
+      }
+    }
+    return { ..self, selected_element: None, selected_block: None, }
+  }
+  let scene = @cellnib.parse(self.source, svgbob_text=self.svgbob_text)
+  let indices = scene.elements_at_source(line, column)
+  {
+    ..self,
+    selected_block: None,
+    selected_element: if indices.length() > 0 {
+      Some(indices[0])
+    } else {
+      None
+    },
+  }
+}
+
+///|
+
+///|
 fn update(model : Model, message : Msg) -> Model {
   match message {
-    Edit(source) => { ..model, source, selected_element: None, }
+    Edit(source) =>
+      { ..model, source, selected_element: None, selected_block: None, }
     Choose(id) => {
       for (item, key, _) in examples {
         if key == id {
@@ -128,21 +172,19 @@ fn update(model : Model, message : Msg) -> Model {
       model
     }
     Reset => Model::from_example(model.example)
-    SetMode(mode) => { ..model, mode, selected_element: None, }
-    Inspect(index) => { ..model, selected_element: index, }
-    InspectSource(line, column) => {
-      let scene = @cellnib.parse(model.source, svgbob_text=model.svgbob_text)
-      let indices = scene.elements_at_source(line, column)
+    SetMode(mode) =>
+      { ..model, mode, selected_element: None, selected_block: None, }
+    Inspect(index) =>
+      { ..model, selected_element: index, selected_block: None, }
+    InspectBlock(block, index) =>
+      { ..model, selected_element: Some(index), selected_block: Some(block), }
+    InspectSource(line, column) => model.inspect_source(line, column)
+    ToggleLayout =>
       {
         ..model,
-        selected_element: if indices.length() > 0 {
-          Some(indices[0])
-        } else {
-          None
-        },
+        svgbob_text: !model.svgbob_text,
+        selected_element: None,
+        selected_block: None,
       }
-    }
-    ToggleLayout =>
-      { ..model, svgbob_text: !model.svgbob_text, selected_element: None, }
   }
 }
