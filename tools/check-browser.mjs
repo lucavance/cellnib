@@ -142,7 +142,7 @@ async function waitValue(cdp, expression, predicate, timeout = 15000) {
   throw new Error(`Timed out waiting for browser expression: ${expression}`);
 }
 
-const { toSvg, parseMarkdownJson, parseJsonWithSvgbobText } =
+const { toSvg, parseJson, parseMarkdownJson, parseJsonWithSvgbobText } =
   await import("../_build/js/release/build/browser/browser.js");
 
 function legacySvg(input) {
@@ -269,6 +269,36 @@ function highlightedSource(line) {
     .map(token => token.textContent).join('')`;
 }
 
+const unicodeHitSource = "中\ne\u0301|\n😀\nB";
+
+async function checkUnicodeHitBoxes(cdp, overlayId, elements, firstLine) {
+  // Click the second display column of wide labels. On the second row the
+  // adjacent vertical stroke must be selectable separately from the accent.
+  for (const [label, row, expectedWidth, clickX] of [
+    ["中", 0, 16, 12],
+    ["e\u0301", 1, 8, 4],
+    ["|", 1, 1, 0.5],
+    ["😀", 2, 16, 12],
+    ["B", 3, 8, 4],
+  ]) {
+    const index = elements.findIndex(element => label === "|"
+      ? element.kind === "line"
+      : element.kind === "text" && element.text === label);
+    assert.ok(index >= 0, "Missing fixture element: " + label);
+    const element = elements[index];
+    const selector = `#${overlayId} rect[data-element-index="${index}"]`;
+    const rect = `document.querySelector('${selector}')`;
+    assert.equal(await cdp.evaluate(rect + ".width.baseVal.value"), expectedWidth,
+      `Wrong width for ${label} in ${overlayId}`);
+    const point = element.kind === "line"
+      ? [element.x1 + clickX, (element.y1 + element.y2) / 2]
+      : [element.x + clickX, element.y - 5];
+    await clickElement(cdp, rect, label, point);
+    await waitValue(cdp, rect + ".getAttribute('stroke')", value => value === "#f59e0b");
+    await waitValue(cdp, highlightedSource(firstLine + row), value => value === label);
+  }
+}
+
 async function checkMarkdownSelection(cdp, block) {
   const { elements } = JSON.parse(parseJsonWithSvgbobText(block.body));
   const elementIndex = elements.findIndex(element => element.kind === "text" && element.text === "B");
@@ -352,6 +382,10 @@ async function runViewport(cdp, width, height) {
   await clickElement(cdp, sourceToken(1, "a"), "a in the diagram source");
   await waitValue(cdp, highlightedSource(1), value => value === "a_b");
 
+  await edit(unicodeHitSource);
+  await checkPreview(cdp, "image", toSvg(unicodeHitSource));
+  await checkUnicodeHitBoxes(cdp, "element-overlay", JSON.parse(parseJson(unicodeHitSource)).elements, 1);
+
   const wide = "  A --> B\n😀-->\ne\u0301-->\n" + "中Ab ".repeat(70) + "终";
   await edit(wide);
   await checkPreview(cdp, "image", toSvg(wide));
@@ -413,6 +447,17 @@ async function runViewport(cdp, width, height) {
   await waitValue(cdp, highlightedSource(7), value => value === "终");
   assert.ok(await cdp.evaluate("document.querySelector('[data-source-lines]').scrollLeft > 0"),
     "The Markdown source inspector could not scroll to the last character");
+
+  const unicodeMarkdown = ["# Unicode", "```bob", unicodeHitSource, "```", "",
+    "```svgbob", unicodeHitSource, "```"].join("\n");
+  await edit(unicodeMarkdown);
+  for (const block of JSON.parse(parseMarkdownJson(unicodeMarkdown)).blocks) {
+    const legacy = block.language === "svgbob";
+    await checkPreview(cdp, "image-" + block.index, legacy ? legacySvg(block.body) : toSvg(block.body));
+    const scene = JSON.parse(legacy ? parseJsonWithSvgbobText(block.body) : parseJson(block.body));
+    await checkUnicodeHitBoxes(cdp, "element-overlay-" + block.index, scene.elements,
+      block.body_span.start_line);
+  }
 
   assert.deepEqual(cdp.exceptions, []);
   console.log(`${width}×${height} passed 16 SVG download comparisons, layout and selection checks`);

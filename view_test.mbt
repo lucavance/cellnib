@@ -22,6 +22,38 @@ test "semantic scene views expose immutable geometry and provenance" {
 }
 
 ///|
+test "text bounds use visible columns while source spans count UTF-16 units" {
+  for legacy in [false, true] {
+    for
+      (label, width) in [
+        ("B", 8.0),
+        ("中", 16.0),
+        ("e\u{0301}", 8.0),
+        ("😀", 16.0),
+        ("⛑", 8.0),
+        ("⛑\u{FE0F}", 16.0),
+        ("B中e\u{0301}😀", 48.0),
+      ] {
+      // Quotes keep the mixed label in one SVG text element in both layouts.
+      let source = "  \"\{label}\""
+      let views = @cellnib.parse(source, svgbob_text=legacy).element_views()
+      assert_eq(views.length(), 1)
+      let view = views[0]
+      guard view.element() is Text(anchor, text, ..) else {
+        fail("expected text")
+      }
+      assert_eq(text, label)
+      assert_eq(view.bounds().min_x(), anchor.x())
+      assert_eq(view.bounds().width(), width)
+      let spans = view.source_spans()
+      assert_eq(spans.length(), 1)
+      assert_eq(spans[0].start_column, 2)
+      assert_eq(spans[0].end_column, source.length())
+    }
+  }
+}
+
+///|
 test "scene element lookup returns paint-order views and handles bounds" {
   let scene = @cellnib.parse("A-->B")
   let views = scene.element_views()

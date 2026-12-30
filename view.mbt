@@ -223,12 +223,12 @@ fn element_bounds(element : Element) -> Bounds {
     }
     Polygon(points) => polygon_bounds(points)
     Text(anchor, label, ..) => {
-      // Text is drawn on a 16px cell baseline. The width is deliberately an
-      // envelope based on display columns, so combining marks remain inside.
+      // The anchor already reflects the layout mode. Measure the visible
+      // label in display columns regardless of its UTF-16 source length.
       let (min_x, min_y, max_x, max_y) = @core.text_bounds(
         anchor.x,
         anchor.y,
-        label.length(),
+        @unicodewidth.str_width(label, cjk=false),
       )
       { min_x, min_y, max_x, max_y, }
     }

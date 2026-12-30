@@ -31,7 +31,7 @@ pub fn expanded_bounds(
 pub fn text_bounds(
   x : Double,
   y : Double,
-  length : Int32,
+  columns : Int32,
 ) -> (Double, Double, Double, Double) {
-  (x, y - 12.0, x + length.to_double() * 8.0, y + 4.0)
+  (x, y - 12.0, x + columns.to_double() * 8.0, y + 4.0)
 }

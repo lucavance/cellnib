@@ -81,7 +81,7 @@ fn diagram() -> String {
 | --- | --- |
 | [Google Comprehensive Rust 课程图](verification/course-report.md) | 28/28 逐像素一致，去重后 24/24 |
 | [圆与圆弧](verification/circles-report.md) · [字符与连线](verification/strokes-report.md) | 250/250 · 202/202 |
-| [四后端测试](verification/README.md#本地回归与方框样例) | Native 222/222 · JS 217/217 · Wasm 216/216 · Wasm GC 216/216 |
+| [四后端测试](verification/README.md#本地回归与方框样例) | Native 225/225 · JS 220/220 · Wasm 219/219 · Wasm GC 219/219 |
 | [CLI](verification/README.md#原生命令行工具) · [HTTP](verification/README.md#本地-http-服务) | 各 96 组样例与模式组合 |
 | [Chromium 实际下载](verification/README.md#浏览器实际下载) | 桌面和两种手机视口共 48 份 SVG |
 
