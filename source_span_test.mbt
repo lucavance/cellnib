@@ -323,3 +323,13 @@ test "source span point queries use half-open UTF16 ranges" {
   assert_false(span.contains(span.end_line, span.end_column))
   assert_false(span.contains(0, 0))
 }
+
+///|
+test "source spans can be translated for Markdown document coordinates" {
+  let span = @cellnib.parse("中-->").annotated_elements()[0].spans[0]
+  let shifted = span.translate_lines(5)
+  assert_eq(shifted.start_line, span.start_line + 5)
+  assert_eq(shifted.start_column, span.start_column)
+  assert_eq(shifted.end_line, span.end_line + 5)
+  assert_eq(shifted.end_column, span.end_column)
+}

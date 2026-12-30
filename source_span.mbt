@@ -25,6 +25,19 @@ pub struct AnnotatedElement {
 }
 
 ///|
+/// Return the same half-open range translated by a line offset.
+pub fn SourceSpan::translate_lines(
+  self : SourceSpan,
+  offset : Int32,
+) -> SourceSpan {
+  {
+    ..self,
+    start_line: self.start_line + offset,
+    end_line: self.end_line + offset,
+  }
+}
+
+///|
 /// Test whether a source position is inside this half-open range.
 /// Lines are one-based and columns are zero-based UTF-16 units.
 pub fn SourceSpan::contains(
