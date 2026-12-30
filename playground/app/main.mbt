@@ -173,38 +173,7 @@ fn preview(
           text("\{width} × \{height}"),
         ),
       ]),
-      @html.div(
-        attrs=@css.attrs_many([
-          @styles.canvas.to_compiled(),
-          @styles.preview.to_compiled(),
-        ]),
-        @html.div(
-          attrs=@html.Attrs::build()
-            .style("position", "relative")
-            .style("display", "inline-block")
-            .style("max-width", "100%")
-            .style("width", "\{width * 5 / 2}px")
-            .style("height", "\{height * 5 / 2}px")
-            .style("pointer-events", "none"),
-          [
-            @html.img(
-              id="image",
-              src=url,
-              alt="当前字符图的渲染结果",
-              width=width * 5 / 2,
-              attrs=@css.attrs(@styles.image),
-            ),
-            element_overlay(
-              emit,
-              scene.element_views(),
-              width,
-              height,
-              selected,
-              None,
-            ),
-          ],
-        ),
-      ),
+      diagram_preview(emit, scene, url, selected, None),
     ],
   )
 }
@@ -261,13 +230,22 @@ fn source_lines(
     lines.push(
       @html.div(
         attrs=@html.Attrs::build()
-          .style("white-space", "pre")
-          .style("font-family", "inherit"),
+          .data_set("source-line", (line_number + 1).to_string())
+          .style("white-space", "pre"),
         [text(prefix + "\{line_number + 1}: "), @html.span(tokens)],
       ),
     )
   }
-  @html.div(attrs=@css.attrs(@styles.editor), lines)
+  @html.div(
+    attrs=@css.attrs_many(
+      [@styles.editor.to_compiled(), @styles.sourceLines.to_compiled()],
+      base=@html.Attrs::build()
+        .data_set("source-lines", "")
+        .tabindex(0)
+        .aria_label("原稿与行号"),
+    ),
+    lines,
+  )
 }
 
 ///|
@@ -278,17 +256,37 @@ fn parse_element_index(value : String) -> Int32? {
 }
 
 ///|
-/// Render transparent hit targets over the immutable SVG preview.
-fn element_overlay(
+/// The SVG image and its hit targets share the scene's coordinate system.
+fn diagram_preview(
   emit : @rabbita.Emit[Msg],
-  views : ReadOnlyArray[@cellnib.ElementView],
-  width : Int32,
-  height : Int32,
+  scene : @cellnib.Scene,
+  url : String,
   selected : Int32?,
   block : Int32?,
 ) -> @rabbita.Html {
-  let targets = []
-  for view in views {
+  let (width, height) = scene.canvas_size()
+  let (preview_id, image_id, label) = match block {
+    Some(index) =>
+      (
+        "element-overlay-\{index}",
+        "image-\{index}",
+        "Markdown 图块 \{index + 1}",
+      )
+    None => ("element-overlay", "image", "当前字符图的渲染结果")
+  }
+  let contents = [
+    @svg.title([@svg.text(label)]),
+    @svg.image(
+      id=image_id,
+      href=url,
+      x=0,
+      y=0,
+      width~,
+      height~,
+      attrs=@svg.Attrs::build().pointer_events("none"),
+    ),
+  ]
+  for view in scene.element_views() {
     let bounds = view.bounds()
     let x = bounds.min_x().to_int()
     let y = bounds.min_y().to_int()
@@ -299,9 +297,9 @@ fn element_overlay(
       .data_set("element-index", index.to_string())
       .style("cursor", "pointer")
       .pointer_events("all")
-    targets.push(
+      .vector_effect("non-scaling-stroke")
+    contents.push(
       @svg.rect(
-        id="element-{index}",
         x~,
         y~,
         width=w,
@@ -313,48 +311,41 @@ fn element_overlay(
       ),
     )
   }
-  let overlay_id = match block {
-    Some(block_index) => "element-overlay-\{block_index}"
-    None => "element-overlay"
+  let styles = [@styles.preview.to_compiled()]
+  if block is None {
+    styles.push(@styles.canvas.to_compiled())
   }
   @html.div(
-    attrs=@html.Attrs::build()
-      .style("position", "absolute")
-      .style("inset", "0")
-      .style("width", "100%")
-      .style("height", "100%")
-      .style("pointer-events", "none")
-      .on_click(event => {
-        let target = event.target().to_element()
-        let index = match target {
-          Some(element) =>
-            match element.closest("[data-element-index]") {
-              Some(hit) =>
-                match hit.get_attribute("data-element-index") {
-                  Some(value) => parse_element_index(value)
-                  None => None
-                }
-              None => None
-            }
-          None => None
-        }
-        match index {
-          Some(index) =>
-            match block {
-              Some(block_index) => emit(InspectBlock(block_index, index))
-              None => emit(Inspect(Some(index)))
-            }
-          None => emit(Inspect(None))
-        }
-      }),
+    attrs=@css.attrs_many(
+      styles,
+      base=@html.Attrs::build()
+        .data_set("diagram-preview", "")
+        .on_click(event => {
+          let target = event.target().to_element()
+          let index = match target {
+            Some(element) =>
+              match element.get_attribute("data-element-index") {
+                Some(value) => parse_element_index(value)
+                None => None
+              }
+            None => None
+          }
+          match (block, index) {
+            (Some(block_index), Some(index)) =>
+              emit(InspectBlock(block_index, index))
+            (_, _) => emit(Inspect(index))
+          }
+        }),
+    ),
     @svg.svg(
-      id=overlay_id,
+      id=preview_id,
       width=width * 5 / 2,
       height=height * 5 / 2,
-      view_box="0 0 {width} {height}",
-      style=["position:absolute", "inset:0", "width:100%", "height:100%"],
-      attrs=@svg.Attrs::build().pointer_events("none"),
-      targets,
+      view_box="0 0 \{width} \{height}",
+      style=[
+        "display:block", "max-width:100%", "max-height:100%", "height:auto", "overflow:visible",
+      ],
+      contents,
     ),
   )
 }
@@ -389,7 +380,13 @@ fn inspector(
       @html.h2(attrs=@css.attrs(@styles.panelTitle), text("图元与来源")),
       text("\{annotated.length()} 个图元"),
     ]),
-    @html.div(attrs=@css.attrs(@styles.examples), entries),
+    @html.div(
+      attrs=@css.attrs(
+        @styles.examples,
+        base=@html.Attrs::build().data_set("element-list", ""),
+      ),
+      entries,
+    ),
     source_lines(emit, source, spans),
   ])
 }
@@ -428,34 +425,17 @@ fn markdown_cards(
     let (width, height) = scene.canvas_size()
     cards.push(
       @html.section(attrs=@css.attrs(@styles.panel), [
-        @html.h3(
-          attrs=@css.attrs(@styles.panelTitle),
-          text("\{block_label(block)} · \{scene.width} × \{scene.height}"),
-        ),
-        @html.div(
-          attrs=@html.Attrs::build()
-            .style("position", "relative")
-            .style("display", "inline-block")
-            .style("max-width", "100%")
-            .style("width", "\{width * 5 / 2}px")
-            .style("height", "\{height * 5 / 2}px"),
-          [
-            @html.img(
-              src=url,
-              alt="Markdown 图块 \{block.index + 1}",
-              width=width * 5 / 2,
-              attrs=@css.attrs(@styles.image),
-            ),
-            element_overlay(
-              emit,
-              scene.element_views(),
-              width,
-              height,
-              selected,
-              Some(block.index),
-            ),
-          ],
-        ),
+        @html.div(attrs=@css.attrs(@styles.panelHead), [
+          @html.h3(
+            attrs=@css.attrs(@styles.panelTitle),
+            text(block_label(block)),
+          ),
+          @html.span(
+            attrs=@css.attrs(@styles.dimensions),
+            text("\{width} × \{height}"),
+          ),
+        ]),
+        diagram_preview(emit, scene, url, selected, Some(block.index)),
         @html.a(
           href=url,
           download="cellnib-block-\{block.index + 1}.svg",
@@ -489,13 +469,16 @@ fn markdown_content(
 
 ///|
 fn markdown_source_spans(
-  block : @cellnib.MarkdownBlock,
+  document : @cellnib.MarkdownDocument,
   selected_block : Int32?,
   selected_element : Int32?,
 ) -> ReadOnlyArray[@cellnib.SourceSpan] {
-  guard selected_block == Some(block.index) else {
-    return ReadOnlyArray::from_array([block.span])
+  guard selected_block is Some(block_index) &&
+    block_index >= 0 &&
+    block_index < document.blocks.length() else {
+    return document.blocks.map(block => block.span)
   }
+  let block = document.blocks[block_index]
   guard selected_element is Some(index) else {
     return ReadOnlyArray::from_array([block.span])
   }
@@ -508,8 +491,6 @@ fn markdown_source_spans(
 }
 
 ///|
-
-///|
 fn markdown_inspector(
   emit : @rabbita.Emit[Msg],
   source : String,
@@ -517,24 +498,13 @@ fn markdown_inspector(
   selected_block : Int32?,
   selected_element : Int32?,
 ) -> @rabbita.Html {
-  let rows = []
-  for block in document.blocks {
-    let spans = markdown_source_spans(block, selected_block, selected_element)
-    rows.push(
-      @html.div(attrs=@css.attrs(@styles.examples), [
-        text(
-          "\{block_label(block)} · \{block.span.start_line}–\{block.span.end_line}",
-        ),
-        source_lines(emit, source, spans),
-      ]),
-    )
-  }
+  let spans = markdown_source_spans(document, selected_block, selected_element)
   @html.section(attrs=@css.attrs(@styles.panel), [
     @html.div(attrs=@css.attrs(@styles.panelHead), [
       @html.h2(attrs=@css.attrs(@styles.panelTitle), text("Markdown 来源")),
       text("\{document.blocks.length()} 个图块"),
     ]),
-    @html.div(attrs=@css.attrs(@styles.examples), rows),
+    source_lines(emit, source, spans),
   ])
 }
 

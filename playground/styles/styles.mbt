@@ -64,6 +64,7 @@ pub fn registry() -> @css.Registry {
     .color(muted),
     @css.rule("toolbar")
     .display(flex)
+    .flex_wrap(@css.FlexWrap::FlexWrapWrap)
     .align_items(centered)
     .justify_content(spread)
     .gap(@css.px(12))
@@ -71,6 +72,7 @@ pub fn registry() -> @css.Registry {
     .margin_bottom(@css.px(15)),
     @css.rule("examples")
     .display(flex)
+    .flex_wrap(@css.FlexWrap::FlexWrapWrap)
     .align_items(centered)
     .gap(@css.px(10))
     .font_size(@css.px(14)),
@@ -98,8 +100,16 @@ pub fn registry() -> @css.Registry {
     @css.rule("workbench")
     .display(@css.Display::Grid)
     .gap(@css.px(15))
-    .grid_template_columns(@css.grid_tracks([@css.fr(0.9), @css.fr(1.1)]))
-    .grid_template_columns(@css.grid_tracks([@css.fr(1.0)]), when=small),
+    .grid_template_columns(
+      @css.grid_tracks([
+        @css.minmax(zero_track, @css.fr(0.9)),
+        @css.minmax(zero_track, @css.fr(1.1)),
+      ]),
+    )
+    .grid_template_columns(
+      @css.grid_tracks([@css.minmax(zero_track, @css.fr(1.0))]),
+      when=small,
+    ),
     @css.rule("panel")
     .min_width(@css.zero())
     .overflow(@css.Overflow::Hidden)
@@ -155,6 +165,9 @@ pub fn registry() -> @css.Registry {
     .font_size(@css.px(13), when=compact)
     .font_size(@css.px(11), when=narrow)
     .line_height(1.45),
+    @css.rule("sourceLines")
+    .box_sizing(border_box)
+    .overflow_x(@css.Overflow::Auto),
     @css.rule("preview")
     .display(@css.Display::Grid)
     .place_items(@css.PlaceItems::Center)
@@ -175,11 +188,6 @@ pub fn registry() -> @css.Registry {
       ]),
     )
     .background_size(@css.background_size(tile, tile)),
-    @css.rule("image")
-    .display(@css.Display::Block)
-    .max_width(@css.percent(100))
-    .max_height(@css.percent(100))
-    .object_fit(@css.ObjectFit::ObjectFitContain),
     @css.rule("footer")
     .display(flex)
     .flex_wrap(@css.FlexWrap::FlexWrapWrap)

@@ -142,7 +142,8 @@ async function waitValue(cdp, expression, predicate, timeout = 15000) {
   throw new Error(`Timed out waiting for browser expression: ${expression}`);
 }
 
-const { toSvg, parseMarkdownJson } = await import("../_build/js/release/build/browser/browser.js");
+const { toSvg, parseMarkdownJson, parseJsonWithSvgbobText } =
+  await import("../_build/js/release/build/browser/browser.js");
 
 function legacySvg(input) {
   const result = spawnSync("moon", ["run", "--target", "native", "verification", "--", "--svgbob", input],
@@ -160,28 +161,22 @@ async function setValue(cdp, selector, value, event) {
   })()`);
 }
 
-async function checkDownload(cdp, folder, name, expected) {
-  // Each click uses an empty directory. A stale file or Chrome's automatic
-  // "(1)" name suffix must never satisfy the check.
-  await mkdir(folder);
-  await cdp.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: folder });
+async function clickElement(cdp, expression, label, svgPoint = null) {
   const target = await cdp.evaluate(`(async () => {
-    const link = document.querySelector('a[download="${name}"]');
-    const image = link.id === 'download'
-      ? document.querySelector('#image') : link.closest('section').querySelector('img');
-    await image.decode();
-    link.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+    const element = ${expression};
+    if (!element) throw new Error("Click target was not rendered");
+    element.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
     await new Promise(requestAnimationFrame);
-    const rect = link.getBoundingClientRect();
-    const x = rect.left + rect.width / 2;
-    const y = rect.top + rect.height / 2;
+    const rect = element.getBoundingClientRect();
+    const point = ${JSON.stringify(svgPoint)};
+    const { x, y } = point
+      ? new DOMPoint(...point).matrixTransform(element.getScreenCTM())
+      : { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
     const { scale, offsetLeft, offsetTop } = visualViewport;
     return { x: (x - offsetLeft) * scale, y: (y - offsetTop) * scale,
-      preview: image.src, hit: link.contains(document.elementFromPoint(x, y)) };
+      hit: element.contains(document.elementFromPoint(x, y)) };
   })()`);
-  assert.ok(target.hit, "Download link is obscured: " + name);
-  const preview = "data:image/svg+xml;base64," + Buffer.from(expected).toString("base64");
-  assert.ok(target.preview === preview, "Preview differs from the renderer for " + folder);
+  assert.ok(target.hit, "Click target is obscured: " + label);
   const point = { x: target.x, y: target.y };
   if (await cdp.evaluate("navigator.maxTouchPoints > 0")) {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
@@ -191,6 +186,63 @@ async function checkDownload(cdp, folder, name, expected) {
     await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", ...click });
     await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...click });
   }
+}
+
+function svgUrl(svg) {
+  return "data:image/svg+xml;base64," + Buffer.from(svg).toString("base64");
+}
+
+function previewUrl(id) {
+  return `document.getElementById(${JSON.stringify(id)})?.getAttribute('href')`;
+}
+
+async function checkPreview(cdp, id, expected) {
+  const expectedUrl = svgUrl(expected);
+  await waitValue(cdp, previewUrl(id), value => value === expectedUrl);
+  const sizes = await cdp.evaluate(`(async () => {
+    const image = document.getElementById(${JSON.stringify(id)});
+    const original = new Image();
+    original.src = image.getAttribute('href');
+    await original.decode();
+    const svg = image.ownerSVGElement;
+    const view = svg.viewBox.baseVal;
+    const frame = svg.closest('[data-diagram-preview]').getBoundingClientRect();
+    const rendered = image.getBoundingClientRect();
+    const list = document.querySelector('[data-element-list]');
+    const listBounds = list?.getBoundingClientRect();
+    const clippedButtons = list ? [...list.querySelectorAll('button')].filter(button => {
+      const rect = button.getBoundingClientRect();
+      return rect.left < listBounds.left - 1 || rect.right > listBounds.right + 1;
+    }).map(button => button.textContent) : [];
+    return {
+      original: [original.naturalWidth, original.naturalHeight],
+      viewBox: [view.x, view.y, view.width, view.height],
+      frame: frame.toJSON(),
+      rendered: rendered.toJSON(),
+      page: document.documentElement.scrollWidth,
+      viewport: document.documentElement.clientWidth,
+      clippedButtons,
+    };
+  })()`);
+  assert.deepEqual(sizes.viewBox, [0, 0, ...sizes.original], "Preview has the wrong viewBox");
+  const { frame, rendered } = sizes;
+  assert.ok(rendered.width > 0 && rendered.height > 0, "Preview has no visible area: " + id);
+  assert.ok(rendered.left >= frame.left - 1 && rendered.right <= frame.right + 1 &&
+    rendered.top >= frame.top - 1 && rendered.bottom <= frame.bottom + 1,
+  "Preview is clipped: " + id + " " + JSON.stringify(sizes));
+  assert.ok(Math.abs(rendered.width - rendered.height * sizes.original[0] / sizes.original[1]) < 1,
+    "Preview aspect ratio changed: " + id);
+  assert.ok(sizes.page <= sizes.viewport + 1, "Page overflows horizontally: " + id);
+  assert.deepEqual(sizes.clippedButtons, [], "Some element buttons extend outside the list");
+}
+
+async function checkDownload(cdp, folder, name, expected, previewId = "image") {
+  await checkPreview(cdp, previewId, expected);
+  // Each click uses an empty directory. A stale file or Chrome's automatic
+  // "(1)" name suffix must never satisfy the check.
+  await mkdir(folder);
+  await cdp.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: folder });
+  await clickElement(cdp, `document.querySelector('a[download="${name}"]')`, name);
   const deadline = Date.now() + 10000;
   const path = join(folder, name);
   while (Date.now() < deadline) {
@@ -204,6 +256,56 @@ async function checkDownload(cdp, folder, name, expected) {
     await sleep(50);
   }
   throw new Error("Download did not finish: " + path);
+}
+
+function sourceToken(line, text) {
+  return `[...document.querySelectorAll('[data-source-line="${line}"] span > span')]
+    .find(token => token.textContent === ${JSON.stringify(text)})`;
+}
+
+function highlightedSource(line) {
+  return `[...document.querySelectorAll('[data-source-line="${line}"] span > span')]
+    .filter(token => token.style.backgroundColor === 'rgba(255, 214, 102, 0.45)')
+    .map(token => token.textContent).join('')`;
+}
+
+async function checkMarkdownSelection(cdp, block) {
+  const { elements } = JSON.parse(parseJsonWithSvgbobText(block.body));
+  const elementIndex = elements.findIndex(element => element.kind === "text" && element.text === "B");
+  assert.notEqual(elementIndex, -1);
+  const text = elements[elementIndex];
+  const line = block.body_span.start_line;
+  const target = `svg#element-overlay-${block.index} rect[data-element-index="${elementIndex}"]`;
+  const selected = `document.querySelector('${target}[stroke="#f59e0b"]') !== null`;
+
+  // First exercise the original document coordinates and inspect the box.
+  await clickElement(cdp, sourceToken(line, "B"), "B in the Markdown source");
+  await waitValue(cdp, selected, Boolean);
+  await waitValue(cdp, highlightedSource(line), value => value === "B");
+  const box = await cdp.evaluate(`(() => {
+    const rect = document.querySelector('${target}');
+    const image = rect.ownerSVGElement.querySelector('image');
+    const bounds = rect.getBoundingClientRect();
+    const project = (x, y) => new DOMPoint(x, y).matrixTransform(image.getScreenCTM());
+    const topLeft = project(${text.x}, ${text.y - 12});
+    const bottomRight = project(${text.x + 8}, ${text.y + 4});
+    return {
+      actual: [bounds.left, bounds.top, bounds.right, bounds.bottom],
+      expected: [topLeft.x, topLeft.y, bottomRight.x, bottomRight.y],
+    };
+  })()`);
+  assert.ok(box.actual.every((value, index) => Math.abs(value - box.expected[index]) < 1),
+    "The yellow box does not enclose B: " + JSON.stringify(box));
+
+  // Change selection first so a missed preview tap cannot pass the assertion.
+  await clickElement(cdp, sourceToken(line, "A"), "A in the Markdown source");
+  await waitValue(cdp, highlightedSource(line), value => value === "A");
+  await clickElement(cdp, `document.querySelector('${target}')`, "B in the SVG",
+    [text.x + 4, text.y - 4]);
+  await waitValue(cdp, selected, Boolean);
+  await waitValue(cdp, highlightedSource(line), value => value === "B");
+  assert.equal(await cdp.evaluate(
+    "document.querySelector('svg#element-overlay-0 rect[stroke=\"#f59e0b\"]') === null"), true);
 }
 
 async function runViewport(cdp, width, height) {
@@ -240,36 +342,34 @@ async function runViewport(cdp, width, height) {
     }
   }
   await edit("a_b-->中");
-  await waitValue(cdp, "document.querySelector('#image')?.src", value =>
-    value === "data:image/svg+xml;base64," + Buffer.from(toSvg("a_b-->中")).toString("base64"));
+  await checkPreview(cdp, "image", toSvg("a_b-->中"));
   const button = "[...document.querySelectorAll('button')]";
-  await cdp.evaluate(button + ".find(b => b.textContent.endsWith('. line')).click()");
+  await clickElement(cdp, button + ".find(b => b.textContent.endsWith('. line'))",
+    "line in the element list");
   await waitValue(cdp, "document.body.textContent.includes('▶ 1: a_b-->中')", Boolean);
+  await waitValue(cdp, highlightedSource(1), value => value === "--");
   assert.equal(await cdp.evaluate(source), "a_b-->中");
-  const overlay = "svg#element-overlay rect[data-element-index]";
-  await waitValue(cdp, `document.querySelectorAll('${overlay}').length`, value => value > 0);
-  await cdp.evaluate(`(() => {
-    const token = [...document.querySelectorAll("span")]
-      .find(node => node.textContent === "a" && node.style.cursor === "pointer");
-    if (!token) throw new Error("source token for a was not rendered");
-    token.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-  })()`);
-  await waitValue(cdp,
-    `document.querySelectorAll('svg#element-overlay rect[stroke="#f59e0b"]').length`,
-    value => value > 0);
-  await cdp.evaluate(`document.querySelector("${overlay}").dispatchEvent(new MouseEvent("click", { bubbles: true }))`);
-  await waitValue(cdp,
-    `document.querySelectorAll('svg#element-overlay rect[stroke="#f59e0b"]').length`,
-    value => value > 0);
-  await edit("  A --> B\n😀-->\ne\u0301-->");
-  await waitValue(cdp, source, value => value === "  A --> B\n😀-->\ne\u0301-->");
-  const sourceTokens = await cdp.evaluate(
-    `[...document.querySelectorAll("span")].filter(node => node.style.cursor === "pointer").length`,
-  );
-  assert.ok(sourceTokens >= 3, "Unicode source tokens were not rendered");
-  const previousImage = await cdp.evaluate("document.querySelector('#image').src");
+  await clickElement(cdp, sourceToken(1, "a"), "a in the diagram source");
+  await waitValue(cdp, highlightedSource(1), value => value === "a_b");
+
+  const wide = "  A --> B\n😀-->\ne\u0301-->\n" + "中Ab ".repeat(70) + "终";
+  await edit(wide);
+  await checkPreview(cdp, "image", toSvg(wide));
+  await clickElement(cdp, sourceToken(2, "😀"), "emoji in the source");
+  await waitValue(cdp, highlightedSource(2), value => value === "😀");
+  await clickElement(cdp, sourceToken(4, "终"), "end of the long source line");
+  await waitValue(cdp, highlightedSource(4), value => value === "终");
+  assert.ok(await cdp.evaluate("document.querySelector('[data-source-lines]').scrollLeft > 0"),
+    "The source inspector did not scroll to the end of its long line");
+  const tall = Array.from({ length: 45 }, (_, i) => `${i} 中`).join("\n");
+  await edit(tall);
+  await checkPreview(cdp, "image", toSvg(tall));
+
+  await edit("a_b-->中");
+  await checkPreview(cdp, "image", toSvg("a_b-->中"));
+  const previousImage = await cdp.evaluate(previewUrl("image"));
   await cdp.evaluate(button + ".find(b => b.textContent === '默认排版').click()");
-  await waitValue(cdp, "document.querySelector('#image')?.src", value => value && value !== previousImage);
+  await waitValue(cdp, previewUrl("image"), value => value && value !== previousImage);
   await waitValue(cdp, button + ".some(b => b.textContent === 'Svgbob 排版')", Boolean);
 
   await choose("markdown-guide");
@@ -283,23 +383,12 @@ async function runViewport(cdp, width, height) {
     const n = block.index + 1;
     const expected = block.language === "svgbob" ? legacySvg(block.body) : toSvg(block.body);
     await checkDownload(cdp, join(profile, width + "-markdown-" + n),
-      "cellnib-block-" + n + ".svg", expected);
+      "cellnib-block-" + n + ".svg", expected, "image-" + block.index);
   }
-  const markdownOverlay = "svg[id^=element-overlay-] rect[data-element-index]";
-  await waitValue(cdp, `document.querySelectorAll('${markdownOverlay}').length`, value => value > 0);
-  await cdp.evaluate(`document.querySelector("svg#element-overlay-0 rect[data-element-index]").dispatchEvent(new MouseEvent("click", { bubbles: true }))`);
-  await waitValue(cdp,
-    `[...document.querySelectorAll("span")].filter(node => node.style.backgroundColor === "rgba(255, 214, 102, 0.45)").length`,
-    value => value > 0);
-  await cdp.evaluate(`(() => {
-    const token = [...document.querySelectorAll("span")]
-      .find(node => node.textContent === "A" && node.style.cursor === "pointer");
-    if (!token) throw new Error("Markdown source token was not rendered");
-    token.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-  })()`);
-  await waitValue(cdp,
-    `document.querySelectorAll('svg#element-overlay-0 rect[stroke="#f59e0b"]').length`,
-    value => value > 0);
+  assert.equal(await cdp.evaluate("document.querySelectorAll('[data-source-lines]').length"), 1);
+  assert.equal(await cdp.evaluate("document.querySelectorAll('[data-source-line]').length"),
+    markdown.split("\n").length);
+  await checkMarkdownSelection(cdp, blocks[1]);
   // The stock arrow looks alike in both layouts. Use an identifier to
   // catch a renderer accidentally ignoring the svgbob fence language.
   const edited = markdown.replace("A--->B", "a_b--->B");
@@ -307,17 +396,26 @@ async function runViewport(cdp, width, height) {
   const legacy = legacySvg(changedBlock.body);
   assert.notEqual(legacy, toSvg(changedBlock.body));
   await edit(edited);
-  await waitValue(cdp, "document.querySelectorAll('a[download]')[1]?.href",
-    value => value === "data:image/svg+xml;base64," + Buffer.from(legacy).toString("base64"));
-  await checkDownload(cdp, join(profile, width + "-markdown-edit"), "cellnib-block-2.svg", legacy);
+  await checkDownload(cdp, join(profile, width + "-markdown-edit"), "cellnib-block-2.svg",
+    legacy, "image-1");
   await edit(markdown.trimEnd().slice(0, -3));
   await waitValue(cdp, "document.body.textContent.includes('Markdown 解析失败')", Boolean);
   assert.equal(await cdp.evaluate(count), 0);
   await cdp.evaluate("document.querySelector('#reset').click()");
   await waitValue(cdp, count, n => n === 2);
   assert.equal(await cdp.evaluate(source), markdown);
+
+  const fences = ["# 大图", "", "```bob", wide, "```", "", "```bob", tall, "```"];
+  await edit(fences.join("\n"));
+  await checkPreview(cdp, "image-0", toSvg(wide + "\n"));
+  await checkPreview(cdp, "image-1", toSvg(tall + "\n"));
+  await clickElement(cdp, sourceToken(7, "终"), "end of the long Markdown source line");
+  await waitValue(cdp, highlightedSource(7), value => value === "终");
+  assert.ok(await cdp.evaluate("document.querySelector('[data-source-lines]').scrollLeft > 0"),
+    "The Markdown source inspector could not scroll to the last character");
+
   assert.deepEqual(cdp.exceptions, []);
-  console.log(`${width}×${height} passed 16 on-disk SVG comparisons and inspector checks`);
+  console.log(`${width}×${height} passed 16 SVG download comparisons, layout and selection checks`);
 }
 
 const { server, port: serverPort } = await serveDemo();
