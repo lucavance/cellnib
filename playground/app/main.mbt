@@ -313,6 +313,10 @@ fn element_overlay(
       ),
     )
   }
+  let overlay_id = match block {
+    Some(block_index) => "element-overlay-\{block_index}"
+    None => "element-overlay"
+  }
   @html.div(
     attrs=@html.Attrs::build()
       .style("position", "absolute")
@@ -344,7 +348,7 @@ fn element_overlay(
         }
       }),
     @svg.svg(
-      id="element-overlay",
+      id=overlay_id,
       width=width * 5 / 2,
       height=height * 5 / 2,
       view_box="0 0 {width} {height}",

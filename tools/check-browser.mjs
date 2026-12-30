@@ -285,6 +285,21 @@ async function runViewport(cdp, width, height) {
     await checkDownload(cdp, join(profile, width + "-markdown-" + n),
       "cellnib-block-" + n + ".svg", expected);
   }
+  const markdownOverlay = "svg[id^=element-overlay-] rect[data-element-index]";
+  await waitValue(cdp, `document.querySelectorAll('${markdownOverlay}').length`, value => value > 0);
+  await cdp.evaluate(`document.querySelector("svg#element-overlay-0 rect[data-element-index]").dispatchEvent(new MouseEvent("click", { bubbles: true }))`);
+  await waitValue(cdp,
+    `[...document.querySelectorAll("span")].filter(node => node.style.backgroundColor === "rgba(255, 214, 102, 0.45)").length`,
+    value => value > 0);
+  await cdp.evaluate(`(() => {
+    const token = [...document.querySelectorAll("span")]
+      .find(node => node.textContent === "A" && node.style.cursor === "pointer");
+    if (!token) throw new Error("Markdown source token was not rendered");
+    token.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  })()`);
+  await waitValue(cdp,
+    `document.querySelectorAll('svg#element-overlay-0 rect[stroke="#f59e0b"]').length`,
+    value => value > 0);
   // The stock arrow looks alike in both layouts. Use an identifier to
   // catch a renderer accidentally ignoring the svgbob fence language.
   const edited = markdown.replace("A--->B", "a_b--->B");
