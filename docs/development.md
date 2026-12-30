@@ -1,6 +1,6 @@
 # CellNib 项目结构
 
-`lampclaw/cellnib@0.16.2` 的渲染核心位于根包，供 Native、JavaScript、Wasm 和 Wasm GC 共用。公开类型由根包定义，调用方只需导入 `lampclaw/cellnib`。[接口签名](../pkg.generated.mbti) · [可运行示例](../scene.mbt.md)
+`lampclaw/cellnib@0.16.3` 的渲染核心位于根包，供 Native、JavaScript、Wasm 和 Wasm GC 共用。公开类型由根包定义，调用方只需导入 `lampclaw/cellnib`。[接口签名](../pkg.generated.mbti) · [可运行示例](../scene.mbt.md)
 
 ## 从字符到 SVG
 
