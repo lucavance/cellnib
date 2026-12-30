@@ -2,7 +2,7 @@
 
 CellNib 的公开源码仓库为 [github.com/lucavance/cellnib](https://github.com/lucavance/cellnib)。发布检查生成候选包和本地 Git 标签，推送与注册表发布均由维护者显式执行。
 
-当前模块版本为 `0.16.3`，对应标签 `v0.16.3`。[项目结构](development.md) · [验证步骤](../verification/README.md)
+当前模块版本为 `0.17.0`，对应标签 `v0.17.0`。[项目结构](development.md) · [验证步骤](../verification/README.md)
 
 比赛验收期间，远程 `main` 保持冻结。后续兼容修复和 Playground 交互工作在本地分支 `local/0.16.3-0.17.0` 进行，只创建本地提交和标签，不执行 `git push` 或 `moon publish`。
 
