@@ -4,7 +4,7 @@ Render ASCII and Unicode diagrams as SVG with MoonBit.
 
 CellNib 把纯文本或 Markdown 里的字符图转换成 SVG。它移植了 [Rust Svgbob 0.7.6](https://github.com/ivanceras/svgbob/tree/04a9d85c4b1879051f205e9e434e058864c3d36f) 的图形识别规则，并让文档构建工具和浏览器编辑器共用一份 MoonBit 渲染核心。
 
-[源码仓库](https://github.com/lucavance/cellnib) · 开发版本 `lampclaw/cellnib@0.18.0` · [公开接口](pkg.generated.mbti) · [项目结构](docs/development.md)
+[源码仓库](https://github.com/lucavance/cellnib) · 版本 `lampclaw/cellnib@0.18.0` · [公开接口](pkg.generated.mbti) · [项目结构](docs/development.md)
 
 ## 用这份 README 生成一张图
 
