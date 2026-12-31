@@ -97,10 +97,16 @@ pub struct ElementView {
   source_spans : ReadOnlyArray[SourceSpan]
 }
 pub fn ElementView::bounds(Self) -> Bounds
+pub fn ElementView::classes(Self) -> ReadOnlyArray[String]
+pub fn ElementView::contains(Self, Double, Double) -> Bool
 pub fn ElementView::element(Self) -> Element
 pub fn ElementView::index(Self) -> Int32
+pub fn ElementView::is_dashed(Self) -> Bool
+pub fn ElementView::is_filled(Self) -> Bool
 pub fn ElementView::kind(Self) -> ElementKind
+pub fn ElementView::marker(Self) -> Marker?
 pub fn ElementView::source_spans(Self) -> ReadOnlyArray[SourceSpan]
+pub fn ElementView::text_content(Self) -> String?
 
 pub struct MarkdownBlock {
   index : Int32
@@ -193,9 +199,11 @@ pub(all) struct Settings {
   include_backdrop : Bool
   include_styles : Bool
   include_defs : Bool
+  custom_styles : ReadOnlyArray[(String, String)]
 }
 pub fn Settings::default() -> Self
 pub fn Settings::for_debug() -> Self
+pub fn Settings::with_custom_styles(Self, ReadOnlyArray[(String, String)]) -> Self
 
 #derive(Eq)
 pub struct SourceSpan {

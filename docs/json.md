@@ -29,3 +29,5 @@ JS
 [SDK](../browser/sdk.mjs) 提供 `renderSvg`、`parseScene`、`parseMarkdown`。前两个方法可传入 `{ svgbobText: true, strictElements: true }` 复刻旧图的重复笔画。[类型声明](../browser/index.d.ts)列出了完整参数和返回值。
 
 已有 JSON 字符串时，用 `decodeSceneJson` 或 `decodeMarkdownJson` 解码。无效 JSON、未知 schema 或字段不合法时抛出 `CellNibJsonError`。未闭合的图块会返回带 `error` 的 Markdown v1 对象。运行 `node tools/check-sdk.mjs` 检查正常与错误路径。
+
+渲染库的只读 `ElementView` 还可以直接读取图元标记、虚线和填充状态、class、文字内容、来源区间以及包围盒命中结果。SVG 样式扩展使用 `Settings::with_custom_styles`，它只接受单个 CSS class 名称和对应声明体，不会改变 `cellnib.scene.v1` 的字段。

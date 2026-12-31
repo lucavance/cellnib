@@ -80,3 +80,40 @@ test "point and diagram getters keep render values stable" {
   assert_true(start.x() <= end.x())
   assert_eq(start.y(), end.y())
 }
+
+///|
+test "element views expose semantic paint properties and conservative hits" {
+  let scene = @cellnib.parse("--o\n\"Box\"")
+  let views = scene.element_views()
+  let line = views.filter(view => view.kind() is LineElement)[0]
+  assert_true(line.marker() is Some(Open))
+  assert_false(line.is_dashed())
+  assert_false(line.is_filled())
+  assert_true(line.contains(4.0, 8.0))
+  assert_eq(line.text_content(), None)
+
+  let text = views.filter(view => view.kind() is TextElement)[0]
+  assert_eq(text.text_content(), Some("Box"))
+  assert_eq(text.classes().length(), 0)
+  assert_true(text.contains(text.bounds().min_x(), text.bounds().min_y()))
+}
+
+///|
+test "external class styles are appended and invalid names are ignored" {
+  let settings = @cellnib.Settings::default().with_custom_styles(
+    ReadOnlyArray::from_array([
+      ("accent", "stroke: purple;"),
+      ("bad selector", "stroke: red;"),
+    ]),
+  )
+  let svg = @cellnib.to_svg_with_settings(
+    "{accent}\n# Legend:\naccent = {stroke: blue;}", settings,
+  )
+  let style = @xml.Document::read_from(svg).root
+    .element("style")
+    .unwrap()
+    .text_content()
+  assert_true(style.contains(".cellnib .accent {stroke: blue;}"))
+  assert_true(style.contains(".cellnib .accent {stroke: purple;}"))
+  assert_false(style.contains("bad selector"))
+}

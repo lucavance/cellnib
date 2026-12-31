@@ -72,3 +72,32 @@ test "export a preview and a full-size drawing" {
 `settings.scale` 表示导出时每列的像素宽度，几何坐标乘以 `scale / 8`。单独指定 `width` 或 `height` 只改变视口，未指定的一边按比例自动计算。字体大小和笔画宽度由各自的设置控制。
 
 迁移旧稿时使用 `@cellnib.parse(input, svgbob_text=true)`，它与 `to_svg_with_svgbob_text` 采用相同的文字合并、线段分段和绘制顺序。两种模式都返回只读结果，图元可通过 `Scene::annotated_elements` 读取只读源区间，但仍没有反向编辑能力。
+
+## 读取图元视图和扩展样式
+
+`element_views()` 在绘制顺序中返回只读图元视图。视图提供图元类型、边界、来源区间、标记、虚线、填充、class、文字内容和包围盒命中查询。
+
+```moonbit nocheck
+///|
+let scene = @cellnib.parse("--o")
+
+///|
+let arrow = scene.element_views()[0]
+
+///|
+let has_marker = arrow.marker() is Some(@cellnib.Open)
+
+///|
+let hit = arrow.contains(4.0, 8.0)
+
+///|
+let styles = ReadOnlyArray::from_array([("accent", "stroke: purple;")])
+
+///|
+let settings = @cellnib.Settings::default().with_custom_styles(styles)
+
+///|
+let svg = scene.to_svg(settings~)
+```
+
+追加样式使用单个 CSS class 名称，规则在图中的 `# Legend:` 规则之后输出。图元命中查询使用保守包围盒，适合来源检查器和预览选择。

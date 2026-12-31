@@ -107,6 +107,66 @@ pub fn ElementView::source_spans(
 }
 
 ///|
+/// Test a render-coordinate point against this element's conservative bounds.
+/// This is suitable for editor overlays and keeps hit selection deterministic.
+pub fn ElementView::contains(
+  self : ElementView,
+  x : Double,
+  y : Double,
+) -> Bool {
+  self.bounds.contains(x, y)
+}
+
+///|
+/// Return the line marker at the second endpoint, if this element has one.
+pub fn ElementView::marker(self : ElementView) -> Marker? {
+  match self.element {
+    Line(_, _, marker~, ..) => marker
+    _ => None
+  }
+}
+
+///|
+/// Return whether the element uses a dashed stroke.
+pub fn ElementView::is_dashed(self : ElementView) -> Bool {
+  match self.element {
+    Line(_, _, dashed~, ..) => dashed
+    Rectangle(_, dashed~, ..) => dashed
+    _ => false
+  }
+}
+
+///|
+/// Return whether the element is filled.
+pub fn ElementView::is_filled(self : ElementView) -> Bool {
+  match self.element {
+    Rectangle(_, filled~, ..) => filled
+    Circle(_, filled~, ..) => filled
+    Polygon(_) => true
+    _ => false
+  }
+}
+
+///|
+/// Return user CSS classes attached to this element.
+pub fn ElementView::classes(self : ElementView) -> ReadOnlyArray[String] {
+  match self.element {
+    Rectangle(_, classes~, ..) => classes
+    Circle(_, classes~, ..) => classes
+    _ => ReadOnlyArray::from_array([])
+  }
+}
+
+///|
+/// Return text content for a text element.
+pub fn ElementView::text_content(self : ElementView) -> String? {
+  match self.element {
+    Text(_, text, ..) => Some(text)
+    _ => None
+  }
+}
+
+///|
 /// A semantic read-only scene snapshot. Element views are in SVG paint order.
 pub struct SceneView {
   width : Int32

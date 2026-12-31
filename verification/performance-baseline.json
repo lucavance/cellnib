@@ -1,6 +1,6 @@
 {
   "schema": "cellnib.performance.baseline.v1",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "toolchain": {
     "moon": "0.1.20261218 (6ec65ea 2026-12-18)",
     "moonc": "v1.0.0-rc3+59b6157b9"

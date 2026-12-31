@@ -17,6 +17,9 @@ pub(all) struct Settings {
   include_backdrop : Bool
   include_styles : Bool
   include_defs : Bool
+  /// Additional class rules emitted after the diagram Legend rules.
+  /// Invalid class names are ignored during SVG serialization.
+  custom_styles : ReadOnlyArray[(String, String)]
 }
 
 ///|
@@ -32,7 +35,19 @@ pub fn Settings::default() -> Settings {
     include_backdrop: true,
     include_styles: true,
     include_defs: true,
+    custom_styles: [],
   }
+}
+
+///|
+/// Return settings with additional class-scoped CSS rules for SVG output.
+/// Rules are emitted after `# Legend:` rules, so callers can override a
+/// matching Legend declaration without changing the diagram source.
+pub fn Settings::with_custom_styles(
+  self : Settings,
+  styles : ReadOnlyArray[(String, String)],
+) -> Settings {
+  { ..self, custom_styles: styles, }
 }
 
 ///|
@@ -81,6 +96,10 @@ fn Settings::write_styles(
   for rule in rules {
     css.write_string(".cellnib .\{rule.0} {\{rule.1}}\n")
   }
+  for rule in self.custom_styles {
+    guard valid_style_class(rule.0) else { continue }
+    css.write_string(".cellnib .\{rule.0} {\{rule.1}}\n")
+  }
   out.write_string("<style>")
   for ch in css.to_string() {
     if ch is ('\n' | '\r' | '\t') {
@@ -90,4 +109,16 @@ fn Settings::write_styles(
     }
   }
   out.write_string("</style>\n")
+}
+
+///|
+fn valid_style_class(name : String) -> Bool {
+  let chars = name.iter()
+  guard chars.next() is Some(first) &&
+    (first == '_' || first.is_ascii_alphabetic()) else {
+    return false
+  }
+  chars.all(ch => {
+    ch == '_' || ch == '-' || ch.is_ascii_alphabetic() || ch.is_ascii_digit()
+  })
 }

@@ -1,6 +1,6 @@
 # CellNib 项目结构
 
-`lampclaw/cellnib@0.17.0` 的渲染核心位于根包，供 Native、JavaScript、Wasm 和 Wasm GC 共用。公开类型由根包定义，调用方只需导入 `lampclaw/cellnib`。[接口签名](../pkg.generated.mbti) · [可运行示例](../scene.mbt.md)
+`lampclaw/cellnib@0.18.0` 的渲染核心位于根包，供 Native、JavaScript、Wasm 和 Wasm GC 共用。公开类型由根包定义，调用方只需导入 `lampclaw/cellnib`。[接口签名](../pkg.generated.mbti) · [可运行示例](../scene.mbt.md)
 
 ## 从字符到 SVG
 
@@ -11,7 +11,7 @@
 
 [Markdown 入口](../markdown.mbt)保留文档正文和围栏原文。每个图块按语言选择排版模式，再复用上述解析过程。内部包 `internal/core`、`internal/markdown`、`internal/json` 分别处理边界计算、围栏信息和 JSON 辅助操作。
 
-Playground 只读工作台把 `Scene::element_views()`、`Scene::annotated_elements()` 和 `SourceSpan` 组合成来源检查器。原稿字符、图元列表和预览 overlay 共用同一套 UTF-16 行列坐标。预览 overlay 只负责选择图元，不改变 `Scene::to_svg()` 的下载内容。
+Playground 只读工作台把 `Scene::element_views()`、`Scene::annotated_elements()` 和 `SourceSpan` 组合成来源检查器。原稿字符、图元列表和预览 overlay 共用同一套 UTF-16 行列坐标。预览 overlay 只负责选择图元，不改变 `Scene::to_svg()` 的下载内容。`ElementView` 还提供标记、虚线、填充、CSS class、文字内容和包围盒命中查询。`Settings::with_custom_styles` 可在 Legend 规则之后追加 class 样式。
 
 ## 应用与验证
 

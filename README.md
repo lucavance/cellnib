@@ -4,7 +4,7 @@ Render ASCII and Unicode diagrams as SVG with MoonBit.
 
 CellNib 把纯文本或 Markdown 里的字符图转换成 SVG。它移植了 [Rust Svgbob 0.7.6](https://github.com/ivanceras/svgbob/tree/04a9d85c4b1879051f205e9e434e058864c3d36f) 的图形识别规则，并让文档构建工具和浏览器编辑器共用一份 MoonBit 渲染核心。
 
-[源码仓库](https://github.com/lucavance/cellnib) · 模块 `lampclaw/cellnib@0.17.0` · [公开接口](pkg.generated.mbti) · [项目结构](docs/development.md)
+[源码仓库](https://github.com/lucavance/cellnib) · 开发版本 `lampclaw/cellnib@0.18.0` · [公开接口](pkg.generated.mbti) · [项目结构](docs/development.md)
 
 ## 用这份 README 生成一张图
 
@@ -39,6 +39,10 @@ CellNib 把纯文本或 Markdown 里的字符图转换成 SVG。它移植了 [Ru
 2. **从图元找到原稿**　先在同一行点 `A`，再点第二张 SVG 里的 `B`。原稿高亮会从 `A` 切回第 12 行的 `B`，即原 Markdown 文档的 UTF-16 列区间 `[5, 6)`（从 0 计数）。
 
 在单图模式下，也可以点击「图元与来源」列表定位原稿。高亮只用于查看，下载的 SVG 仅包含图形本身。
+
+### 0.18.0 只读图元视图与样式扩展
+
+库接口在保留 `Scene::element_views()` 的基础上增加了图元的标记、虚线、填充、CSS class、文字内容和保守包围盒命中查询。渲染方可以用 `Settings::with_custom_styles` 追加 class 规则，规则会在 `# Legend:` 样式之后输出。样式名只接受字母、数字、下划线和短横线组成的 CSS class 名称。
 
 ## MoonBit 在这里做了什么
 
